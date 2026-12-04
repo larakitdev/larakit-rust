@@ -553,6 +553,10 @@ fn plugins_are_checked() {
             form: "modal".into(),
             ..Default::default()
         },
+        larakit::Layout {
+            groups: "folded".into(),
+            ..Default::default()
+        },
     ] {
         assert!(bad(panel().layout(layout)).contains("unknown layout"));
     }
@@ -808,7 +812,8 @@ async fn every_address_asks_can(app: Application) {
         .routes()
         .iter()
         .filter(|r| r.uri.starts_with("/admin/"))
-        .filter(|r| r.uri != "/admin/api/panel")
+        // The definition and the search ask each screen: see below and `search_asks_can`.
+        .filter(|r| r.uri != "/admin/api/panel" && r.uri != "/admin/api/search")
         // A plugin's own requests check for themselves.
         .filter(|r| !r.uri.starts_with("/admin/api/plugins/") || r.uri.contains("/pages/"))
         .map(|r| (r.methods.clone(), fill(&r.uri)))
@@ -837,6 +842,25 @@ async fn every_address_asks_can(app: Application) {
         assert_eq!(panel[part], serde_json::json!([]), "{part}");
     }
     assert_eq!(panel["notifications"], Value::Null);
+}
+
+fn search_denied() -> Application {
+    let panel = Panel::new("x", "/admin", |_| true)
+        .plugin(app::stars())
+        .screen(app::posts().globally_searchable())
+        .can(|_, _| false);
+    app::configure_with(panel)
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+/// The search finds nothing on a screen the visitor may not see.
+#[laravel::test(app = search_denied)]
+async fn search_asks_can(app: Application) {
+    let body: Value = app.get("/admin/api/search?q=post").await.json();
+    assert_eq!(body["groups"], serde_json::json!([]));
 }
 
 fn one_permission() -> Application {
@@ -1260,4 +1284,62 @@ async fn buttons_are_described(app: Application) {
     assert_eq!(posts["table"]["editButton"]["color"], "gray");
     assert_eq!(posts["table"]["editButton"]["noIcon"], true);
     assert_eq!(posts["table"]["editButton"]["inMenu"], true);
+}
+
+fn searched(hide: &'static str) -> Application {
+    let posts = app::posts()
+        .globally_searchable()
+        .allow_view_record(move |_, post: &app::Post| post.title != hide);
+    app::configure_with(
+        Panel::new("x", "/admin", |_| true)
+            .plugin(app::stars())
+            .screen(posts),
+    )
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+fn search_shows_all() -> Application {
+    searched("")
+}
+
+fn search_hides_one() -> Application {
+    searched("Post 07")
+}
+
+#[laravel::test(app = search_shows_all)]
+async fn global_search_finds_records(app: Application) {
+    let panel: Value = app.get("/admin/api/panel").await.json();
+    assert_eq!(panel["resources"][0]["globalSearch"], true);
+    let body: Value = app.get("/admin/api/search?q=post%2007").await.json();
+    assert_eq!(body["groups"][0]["screen"], "posts");
+    assert_eq!(body["groups"][0]["label"], "Posts");
+    assert_eq!(body["groups"][0]["results"][0]["title"], "Post 07");
+    let one: Value = app.get("/admin/api/search?q=p").await.json();
+    assert_eq!(one["groups"], serde_json::json!([]));
+    let long = format!("/admin/api/search?q={}", "a".repeat(101));
+    let too_long = app.get(&long).header("accept", "application/json").await;
+    assert_eq!(too_long.status().as_u16(), 422);
+}
+
+#[laravel::test(app = search_hides_one)]
+async fn global_search_keeps_hidden_records(app: Application) {
+    let body: Value = app.get("/admin/api/search?q=post%2007").await.json();
+    assert_eq!(body["groups"], serde_json::json!([]));
+}
+
+#[test]
+fn global_search_needs_a_searchable_column() {
+    let posts = larakit::Resource::new("posts", "Posts", app::Post::query)
+        .columns(vec![text("title", "Title", |p: &app::Post| {
+            p.title.clone()
+        })])
+        .globally_searchable();
+    let err = Panel::new("x", "/admin", |_| true)
+        .screen(posts)
+        .check()
+        .unwrap_err();
+    assert!(err.contains("needs a searchable column"), "{err}");
 }

@@ -414,6 +414,7 @@ pub struct Resource<M: Model> {
     table: Map<String, Value>,
     buttons: Vec<(&'static str, Button)>,
     viewable: bool,
+    global: bool,
     delete: Option<Remove<M>>,
     may_delete: Arc<std::sync::RwLock<Option<RecordRule<M>>>>,
     create: Option<Create<M>>,
@@ -453,6 +454,7 @@ impl<M: Model> Resource<M> {
             table: Map::new(),
             buttons: Vec::new(),
             viewable: false,
+            global: false,
             delete: None,
             may_delete: Arc::default(),
             create: None,
@@ -635,6 +637,13 @@ impl<M: Model> Resource<M> {
     /// who may change it can go on to edit it.
     pub fn viewable(mut self) -> Self {
         self.viewable = true;
+        self
+    }
+
+    /// Lets the panel's search box find the screen's records, by its searchable columns. The
+    /// first of them is the result's title, the others are below it.
+    pub fn globally_searchable(mut self) -> Self {
+        self.global = true;
         self
     }
 
@@ -1112,7 +1121,7 @@ fn pairs(request: &Request) -> impl Iterator<Item = (String, String)> {
 }
 
 /// Every value of a name. It may come many times, which a query struct can't say.
-fn all(request: &Request, name: &str) -> Vec<String> {
+pub(crate) fn all(request: &Request, name: &str) -> Vec<String> {
     pairs(request)
         .filter(|(key, _)| key == name)
         .map(|(_, value)| value)
@@ -1201,7 +1210,16 @@ pub trait Screen: Send + Sync + 'static {
     /// What the screen lets people do.
     fn permissions(&self) -> Vec<Permission>;
     fn routes(self: Arc<Self>, route: &mut Router, prefix: &str);
+    /// Finds a few records for the panel's search. It is `None` when the screen is not searched.
+    fn lookup<'a>(
+        &'a self,
+        request: &'a Request,
+        text: &'a str,
+    ) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<Option<Value>>> + Send + 'a>>;
 }
+
+/// How many records of a screen the panel's search shows.
+const FOUND: u64 = 5;
 
 impl<M: Model> Screen for Resource<M> {
     fn name(&self) -> &'static str {
@@ -1219,6 +1237,12 @@ impl<M: Model> Screen for Resource<M> {
         if self.viewable && self.fields.is_empty() {
             return Err(format!(
                 "larakit: {} is viewable, so it needs a form",
+                self.name
+            ));
+        }
+        if self.global && !self.columns.iter().any(|c| c.search.is_some()) {
+            return Err(format!(
+                "larakit: {} is globally searchable, so it needs a searchable column",
                 self.name
             ));
         }
@@ -1341,8 +1365,54 @@ impl<M: Model> Screen for Resource<M> {
             .collect()
     }
 
+    fn lookup<'a>(
+        &'a self,
+        request: &'a Request,
+        text: &'a str,
+    ) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<Option<Value>>> + Send + 'a>> {
+        Box::pin(async move {
+            if !self.global || !self.visible(request) {
+                return Ok(None);
+            }
+            let searched: Vec<&Column<M>> =
+                self.columns.iter().filter(|c| c.search.is_some()).collect();
+            let found = searched.iter().filter_map(|c| c.search.as_ref());
+            let items = (self.query)()
+                .filter(db::any(found.map(|s| s(text))))
+                .order_by(M::META.key.desc())
+                .limit(FOUND)
+                .get()
+                .await?;
+            let results: Vec<Value> = items
+                .iter()
+                .filter(|m| (self.can_view_record)(request, m))
+                .map(|m| {
+                    let shown = cells(&self.columns, m);
+                    let mut said: Vec<String> = searched
+                        .iter()
+                        .filter_map(|c| match &shown[c.key] {
+                            Value::Null => None,
+                            Value::String(s) if s.is_empty() => None,
+                            Value::String(s) => Some(s.clone()),
+                            other => Some(other.to_string()),
+                        })
+                        .collect();
+                    let key = M::META.key.get(m).to_string();
+                    if said.is_empty() {
+                        said.push(format!("#{key}"));
+                    }
+                    let title = said.remove(0);
+                    json!({ "id": key, "title": title, "details": said })
+                })
+                .collect();
+            Ok(Some(
+                json!({ "screen": self.name, "label": self.label, "results": results }),
+            ))
+        })
+    }
+
     fn define(&self, request: &Request) -> Value {
-        json!({
+        let mut v = json!({
             "name": self.name,
             "label": self.label,
             "icon": self.icon,
@@ -1376,7 +1446,11 @@ impl<M: Model> Screen for Resource<M> {
             "perPage": self.size(),
             "perPages": self.sizes(),
             "table": self.table,
-        })
+        });
+        if self.global {
+            v["globalSearch"] = true.into();
+        }
+        v
     }
 
     fn visible(&self, request: &Request) -> bool {

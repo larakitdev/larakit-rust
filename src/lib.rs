@@ -412,6 +412,35 @@ fn asset(namespace: &str, name: &str) -> String {
         .map_or(url.clone(), |at| url[at..].to_owned())
 }
 
+/// Finds records of every screen that may be searched, for the box at the top.
+async fn search(
+    screens: &[Arc<dyn Screen>],
+    request: &Request,
+) -> laravel::Result<serde_json::Value> {
+    let text = resource::all(request, "q")
+        .into_iter()
+        .next()
+        .unwrap_or_default();
+    let text = text.trim();
+    let mut groups = Vec::new();
+    if text.chars().count() < 2 {
+        return Ok(json!({ "groups": groups }));
+    }
+    if text.chars().count() > 100 {
+        return Err(laravel::validation::InvalidInput::new()
+            .with("q", "Search for 100 letters at most.")
+            .into());
+    }
+    for screen in screens {
+        if let Some(group) = screen.lookup(request, text).await?
+            && group["results"].as_array().is_some_and(|r| !r.is_empty())
+        {
+            groups.push(group);
+        }
+    }
+    Ok(json!({ "groups": groups }))
+}
+
 // The tables of the roles.
 laravel::db::migrations!(fn role_migrations = "migrations");
 
@@ -555,6 +584,11 @@ impl ServiceProvider for Panel {
                         async move { page.data(&request).await.map(Json) }
                     });
                 }
+                let searched = screens.clone();
+                route.get(&format!("{path}/api/search"), move |request: Request| {
+                    let screens = searched.clone();
+                    async move { search(&screens, &request).await.map(Json) }
+                });
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
                 let (signs_out, base) = (logout.is_some(), path.clone());
                 route.get(&format!("{path}/api/panel"), move |request: Request| {

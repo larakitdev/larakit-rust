@@ -16,6 +16,9 @@ pub struct Layout {
     /// `dialog`, in the middle of the page, `drawer`, at its side, or `page`: each record has pages
     /// of its own to create, view and edit it, with addresses that can be shared.
     pub form: String,
+    /// `fixed` or `collapsible`: a click on a heading of the side menu folds its group away, and
+    /// the browser remembers it.
+    pub groups: String,
 }
 
 impl Default for Layout {
@@ -25,6 +28,7 @@ impl Default for Layout {
             topbar: "on".into(),
             width: "full".into(),
             form: "dialog".into(),
+            groups: "fixed".into(),
         }
     }
 }
@@ -36,6 +40,7 @@ impl Layout {
             ("topbar", &self.topbar, &["on", "off"]),
             ("width", &self.width, &["full", "narrow"]),
             ("form", &self.form, &["dialog", "drawer", "page"]),
+            ("groups", &self.groups, &["fixed", "collapsible"]),
         ] {
             if !known.contains(&value.as_str()) {
                 return Err(format!("larakit: unknown layout {name} {value:?}"));
