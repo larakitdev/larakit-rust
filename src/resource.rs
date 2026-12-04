@@ -877,8 +877,10 @@ impl<M: Model> Resource<M> {
         };
         let mut q = self.narrow(request, (self.query)())?;
         let sort = list.sort.as_deref().filter(|s| !s.is_empty());
+        let mut backwards = false;
         if let Some(sort) = sort.or(Some(self.sort).filter(|s| !s.is_empty())) {
             let (key, desc) = sort.strip_prefix('-').map_or((sort, false), |k| (k, true));
+            backwards = desc;
             match self
                 .columns
                 .iter()
@@ -893,8 +895,13 @@ impl<M: Model> Resource<M> {
                 }
             }
         }
-        // The key makes the order, and so the pages, stable.
-        let page = q.order_by(M::META.key.asc()).paginate(size).await?;
+        // The key makes the order, and so the pages, stable. It goes the same way, so one index
+        // serves both.
+        let key = match backwards {
+            true => M::META.key.desc(),
+            false => M::META.key.asc(),
+        };
+        let page = q.order_by(key).paginate(size).await?;
         let rows: Vec<Value> = page
             .items()
             .iter()
