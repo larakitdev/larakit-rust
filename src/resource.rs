@@ -919,8 +919,10 @@ impl<M: Model> Resource<M> {
     async fn show(&self, request: &Request, key: &str) -> laravel::Result<Value> {
         let m = self.found(request, key).await?;
         let (version, values) = self.state(request, &m);
+        // The cells show it as the table does, such as on a view page.
+        let cells = cells(&self.columns, &m);
         Ok(
-            json!({ "id": M::META.key.get(&m).to_string(), "version": version, "values": values, "can": self.can(request, &m) }),
+            json!({ "id": M::META.key.get(&m).to_string(), "version": version, "values": values, "cells": cells, "can": self.can(request, &m) }),
         )
     }
 

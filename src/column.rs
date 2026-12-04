@@ -10,6 +10,7 @@ pub(crate) const TONES: [&str; 6] = ["gray", "primary", "info", "success", "warn
 pub(crate) struct Look<M> {
     settings: Map<String, Value>,
     colors: BTreeMap<&'static str, &'static str>,
+    labels: BTreeMap<&'static str, &'static str>,
     below: Option<Read<M>>,
 }
 
@@ -18,6 +19,7 @@ impl<M> Default for Look<M> {
         Self {
             settings: Map::new(),
             colors: BTreeMap::new(),
+            labels: BTreeMap::new(),
             below: None,
         }
     }
@@ -136,6 +138,16 @@ impl<M> Column<M> {
         self
     }
 
+    /// Sets the text a badge shows for each value, such as Shipped for shipped. A badge of a
+    /// field with options already shows their labels.
+    pub fn labels(
+        mut self,
+        labels: impl IntoIterator<Item = (&'static str, &'static str)>,
+    ) -> Self {
+        self.look.labels = labels.into_iter().collect();
+        self
+    }
+
     /// Shows a picture as a circle.
     pub fn round(self) -> Self {
         self.set("round", true)
@@ -167,6 +179,9 @@ impl<M> Column<M> {
         if l.contains_key("format") && self.kind != "text" && self.kind != "badge" {
             return fail("only a text or a badge has a format");
         }
+        if !self.look.labels.is_empty() && self.kind != "badge" {
+            return fail("only a badge has labels");
+        }
         if !self.look.colors.is_empty() && self.kind != "badge" {
             return fail("only a badge has colors");
         }
@@ -182,6 +197,9 @@ impl<M> Column<M> {
             v["props"] = props.clone();
         }
         let mut look = self.look.settings.clone();
+        if !self.look.labels.is_empty() {
+            look.insert("labels".into(), json!(self.look.labels));
+        }
         if !self.look.colors.is_empty() {
             look.insert("colors".into(), json!(self.look.colors));
         }
