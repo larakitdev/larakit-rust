@@ -226,6 +226,14 @@ impl Plugin {
             if page.label.is_empty() || self.pages[..i].iter().any(|p| p.name == name) {
                 return fail(format!("the page {name} has no label or is used twice"));
             }
+            if page.load.is_none() {
+                return fail(format!("the page {name} has no load"));
+            }
+            if !page.widgets.is_empty() || !page.actions.is_empty() {
+                return fail(format!(
+                    "the page {name} has widgets or actions, which are for a page of the panel"
+                ));
+            }
         }
         for name in self.presets.keys() {
             if !segment(name) {

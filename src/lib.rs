@@ -65,6 +65,7 @@ pub struct Panel {
     layout: Layout,
     screens: Vec<Arc<dyn Screen>>,
     dashboard: Vec<Widget>,
+    pages: Vec<Page>,
     dates: u32,
     plugins: Vec<Plugin>,
     user: Option<FindVisitor>,
@@ -155,6 +156,7 @@ impl Panel {
             layout: Layout::default(),
             screens: Vec::new(),
             dashboard: Vec::new(),
+            pages: Vec::new(),
             dates: 0,
             plugins: Vec::new(),
             user: None,
@@ -211,6 +213,7 @@ impl Panel {
             .iter()
             .flat_map(|s| s.permissions())
             .collect();
+        list.extend(self.pages.iter().flat_map(Page::permissions));
         let installed = Installed::new(&self.plugins).map(|i| i.manifests);
         let ids = installed.unwrap_or_default();
         for (plugin, manifest) in self.plugins.iter().zip(&ids) {
@@ -312,6 +315,12 @@ impl Panel {
         self
     }
 
+    /// Adds a page of its own to the menu, after the screens: a heading, buttons and widgets.
+    pub fn page(mut self, page: Page) -> Self {
+        self.pages.push(page);
+        self
+    }
+
     /// Puts a date filter on the dashboard, which starts with this many last days. Widgets read
     /// the choice with [`dates()`].
     pub fn dates(mut self, days: u32) -> Self {
@@ -388,6 +397,19 @@ impl Panel {
             }
             for (place, kind) in screen.types() {
                 installed.check(place, kind)?;
+            }
+        }
+        for page in &self.pages {
+            if !segment(page.name) || seen.contains(&page.name) {
+                return Err(format!(
+                    "larakit: page name {:?} is invalid, or a screen or page has it",
+                    page.name
+                ));
+            }
+            seen.push(page.name);
+            page.check(&installed)?;
+            for icon in page.icons() {
+                bar::check_icon(&self.icons, icon)?;
             }
         }
         Ok(())
@@ -521,6 +543,11 @@ impl ServiceProvider for Panel {
         for screen in &screens {
             screen.bind(gate.clone());
         }
+        let mut own = self.pages.clone();
+        for page in &mut own {
+            page.bind(gate.clone());
+        }
+        let own = Arc::new(own);
         app.routing().assets("larakit", laravel::embed!("assets"));
         app.middleware().append(packed::Packed);
         app.routing().web(move |route| {
@@ -590,6 +617,7 @@ impl ServiceProvider for Panel {
                     async move { search(&screens, &request).await.map(Json) }
                 });
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
+                let listed = own.clone();
                 let (signs_out, base) = (logout.is_some(), path.clone());
                 route.get(&format!("{path}/api/panel"), move |request: Request| {
                     let plugins: Vec<_> = manifests
@@ -606,10 +634,14 @@ impl ServiceProvider for Panel {
                             })
                         })
                         .collect();
-                    let pages: Vec<_> = pages
+                    let pages: Vec<_> = listed
+                        .iter()
+                        .filter(|page| page.allowed(&request))
+                        .map(|page| page.define(&request))
+                        .chain(pages
                         .iter()
                         .filter(|(_, page)| page.allowed(&request))
-                        .map(|(id, page)| json!({ "type": format!("{id}/{}", page.name), "label": page.label, "icon": page.icon, "group": page.group }))
+                        .map(|(id, page)| json!({ "type": format!("{id}/{}", page.name), "label": page.label, "icon": page.icon, "group": page.group })))
                         .collect();
                     let mut body = json!({
                         "logo": logo, "logoDark": logo_dark, "icons": icons,
@@ -632,6 +664,9 @@ impl ServiceProvider for Panel {
                 });
                 for screen in screens {
                     screen.routes(route, &path);
+                }
+                for page in own.iter() {
+                    page.routes(route, &path);
                 }
                 for (routes, prefix) in plugin_routes {
                     routes(route, &prefix);

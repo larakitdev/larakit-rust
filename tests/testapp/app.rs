@@ -5,8 +5,8 @@ use larakit::action::{Action, Bulk};
 mod stars;
 
 use larakit::{
-    Choice, DateRange, EDIT, Layout, Link, Notification, Notifications, Panel, Point, Resource,
-    Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series, contains, custom,
+    Choice, DateRange, EDIT, Layout, Link, Notification, Notifications, Page, Panel, Point,
+    Resource, Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series, contains, custom,
     custom_field, date_filter, date_picker, date_time_picker, dates, file_upload, image, items,
     line_chart, line_series, list, nothing, radio, section, select, select_filter,
     select_filter_from, select_from, select_many, stats, tab, tabs, text, text_input, textarea,
@@ -610,6 +610,33 @@ pub fn panel(access: impl Fn(&Request) -> bool + Send + Sync + 'static) -> Panel
         .plugin(stars())
         .screen(posts())
         .screen(topics())
+        .page(reports())
+}
+
+/// A page of the panel with a widget and buttons, and one of each that nobody sees.
+fn reports() -> Page {
+    Page::new("reports", "Reports")
+        .icon("chart")
+        .group("Content")
+        .description("How the blog is doing.")
+        .widgets([
+            stats("totals", "Totals", || async {
+                let all = Post::query().count().await?;
+                Ok(vec![Stat::new("Posts", all)])
+            }),
+            stats("secret", "Secret", || async { Ok(vec![]) }).allow(|_| false),
+        ])
+        .actions([
+            Action::ask(
+                "export",
+                "Export",
+                [text_input("text", "File name", nothing).required()],
+                |_: (), input: NoteInput| async move { Ok(format!("Exported {}.", input.text)) },
+            )
+            .icon("download"),
+            Action::new("hidden", "Hidden", |_: ()| async { Ok(String::new()) })
+                .authorize(|_, _| false),
+        ])
 }
 
 /// Only for admins. The demo has none, so nobody sees the screen.

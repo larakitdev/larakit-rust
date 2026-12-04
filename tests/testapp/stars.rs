@@ -32,7 +32,8 @@ where
             data.clone(),
         ))
         .page(
-            Page::new("ratings", "Ratings", data)
+            Page::new("ratings", "Ratings")
+                .load(data)
                 .icon("star")
                 .group("Content"),
         )

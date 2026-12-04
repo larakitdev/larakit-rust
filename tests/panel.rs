@@ -603,10 +603,33 @@ fn plugins_are_checked() {
     assert!(bad(panel().plugin(name.files(files))).contains("a/b"));
     assert!(bad(panel().plugin(app::stars()).plugin(app::stars())).contains("twice"));
     assert!(bad(panel().plugin(app::stars().preset("A b", Preset::default()))).contains("preset"));
-    let page = || larakit::Page::new("ratings", "x", || async { Ok(Value::Null) });
+    let page = || larakit::Page::new("ratings", "x").load(|| async { Ok(Value::Null) });
     assert!(bad(panel().plugin(app::stars().page(page()))).contains("used twice"));
-    let other = larakit::Page::new("other", "x", || async { Ok(Value::Null) });
+    let other = larakit::Page::new("other", "x").load(|| async { Ok(Value::Null) });
     assert!(bad(panel().plugin(app::stars().page(other))).contains("does not list the page"));
+    let page = || larakit::Page::new("a", "A");
+    let chart = || bar_chart("b", "", || async { Ok(vec![]) });
+    let act = || larakit::action::Action::new("b", "B", |_: ()| async { Ok(String::new()) });
+    let with_page = |page: larakit::Page| {
+        Plugin::new(
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","pages":["a"]}"#,
+        )
+        .files(laravel::embed!("tests/testapp/stars/assets"))
+        .page(page)
+    };
+    assert!(bad(panel().plugin(with_page(page()))).contains("no load"));
+    let busy = page().load(|| async { Ok(Value::Null) }).widgets([chart()]);
+    assert!(bad(panel().plugin(with_page(busy))).contains("for a page of the panel"));
+    let loads = page().load(|| async { Ok(Value::Null) });
+    assert!(bad(panel().page(loads)).contains("only a plugin's page"));
+    assert!(bad(panel().page(larakit::Page::new("a", ""))).contains("no label"));
+    assert!(bad(panel().page(larakit::Page::new("A b", "A"))).contains("page name"));
+    assert!(bad(panel().page(larakit::Page::new("dashboard", "A"))).contains("page name"));
+    assert!(bad(panel().page(page()).page(page())).contains("page name"));
+    assert!(bad(panel().page(page().icon("nope"))).contains("nope"));
+    assert!(bad(panel().page(page().widgets([chart(), chart()]))).contains("unique name"));
+    assert!(bad(panel().page(page().actions([act(), act()]))).contains("two actions"));
+    assert!(bad(panel().page(page().actions([act().color("pink")]))).contains("pink"));
     assert!(bad(panel().screen(app::posts())).contains("no installed plugin has the column"));
     let widget = larakit::custom_widget("stars/stars", "a", "", || async { Ok(Value::Null) });
     assert!(bad(panel().plugin(app::stars()).dashboard([widget])).contains("widget type"));
@@ -757,9 +780,15 @@ fn hidden() -> Application {
         r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","pages":["open","shut"]}"#,
     )
     .files(laravel::embed!("tests/testapp/stars/assets"))
-    .page(larakit::Page::new("open", "Open", || async { Ok(serde_json::json!({})) }))
-    .page(larakit::Page::new("shut", "Shut", || async { Ok(serde_json::json!({})) }).allow(|_| false));
-    app::configure_with(app::panel(|_| true).plugin(plugin))
+    .page(larakit::Page::new("open", "Open").load(|| async { Ok(serde_json::json!({})) }))
+    .page(larakit::Page::new("shut", "Shut").load(|| async { Ok(serde_json::json!({})) }).allow(|_| false));
+    let closed = larakit::Page::new("closed", "Closed")
+        .allow(|_| false)
+        .widgets([bar_chart("a", "", || async { Ok(vec![]) })])
+        .actions([larakit::action::Action::new("b", "B", |_: ()| async {
+            Ok(String::new())
+        })]);
+    app::configure_with(app::panel(|_| true).plugin(plugin).page(closed))
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database())
         .refresh_database()
@@ -772,9 +801,21 @@ async fn pages_are_guarded(app: Application) {
         let url = format!("/admin/api/plugins/x/pages/{name}");
         assert_eq!(app.get(url).await.status().as_u16(), status, "{name}");
     }
+    assert_eq!(
+        app.get("/admin/api/closed/widgets/a")
+            .await
+            .status()
+            .as_u16(),
+        403
+    );
+    let act = app
+        .post("/admin/api/closed/actions/b")
+        .json(serde_json::json!({}))
+        .await;
+    assert_eq!(act.status().as_u16(), 403);
     let body: Value = app.get("/admin/api/panel").await.json();
-    assert_eq!(dig(&body, "pages.1.type"), Some(&Value::from("x/open")));
-    assert_eq!(dig(&body, "pages.2"), None);
+    assert_eq!(dig(&body, "pages.2.type"), Some(&Value::from("x/open")));
+    assert_eq!(dig(&body, "pages.3"), None);
 }
 
 #[test]
@@ -1032,6 +1073,9 @@ fn permissions_come_from_the_panel() {
         "posts.action.hello",
         "posts.bulk.publish",
         "topics.view",
+        "page.reports",
+        "page.reports.action.export",
+        "page.reports.action.hidden",
         "page.stars/ratings",
         "widget.overview",
         "widget.by-status",

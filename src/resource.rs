@@ -71,7 +71,13 @@ pub struct Button {
 }
 
 /// Checks how an action's button looks.
-fn looks(kind: &str, name: &str, color: &str, icon_only: bool, icon: &str) -> Result<(), String> {
+pub(crate) fn looks(
+    kind: &str,
+    name: &str,
+    color: &str,
+    icon_only: bool,
+    icon: &str,
+) -> Result<(), String> {
     if !color.is_empty() && !TONES.contains(&color) {
         return Err(format!("larakit: {kind} {name:?} has no color {color:?}"));
     }
@@ -83,7 +89,7 @@ fn looks(kind: &str, name: &str, color: &str, icon_only: bool, icon: &str) -> Re
     Ok(())
 }
 
-fn define_action<M: 'static>(a: &Action<M>, request: &Request) -> Value {
+pub(crate) fn define_action<M: 'static>(a: &Action<M>, request: &Request) -> Value {
     let mut v = json!({ "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon });
     if !a.color.is_empty() {
         v["color"] = a.color.into();
