@@ -398,6 +398,7 @@ pub fn posts() -> Resource<Post> {
         |_: (), input: NoteInput| async move { Ok(format!("Hello, {}.", input.text)) },
     )
     .icon("help")])
+    .record_pages([history()])
     .deletable(remove)
     .allow_delete(|_, post: &Post| post.id != 1)
     .bulk_actions([Bulk::new(
@@ -613,6 +614,24 @@ pub fn panel(access: impl Fn(&Request) -> bool + Send + Sync + 'static) -> Panel
         .screen(topics())
         .page(reports())
         .page(settings())
+}
+
+/// A page of each post, whose widget and button read the post.
+fn history() -> Page {
+    Page::new("history", "History")
+        .icon("clock")
+        .description("What happened to the post.")
+        .widgets([stats("about", "About", || async {
+            let post = larakit::record::<Post>()?;
+            Ok(vec![
+                Stat::new("Title", post.title),
+                Stat::new("Status", post.status),
+            ])
+        })])
+        .actions([Action::new("look", "Look", |_: ()| async {
+            let post = larakit::record::<Post>()?;
+            Ok(format!("Looked at {}.", post.title))
+        })])
 }
 
 /// The form of the settings page.

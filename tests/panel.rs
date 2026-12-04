@@ -649,6 +649,11 @@ fn plugins_are_checked() {
         |_: app::SettingsInput| async { Ok(String::new()) },
     );
     assert!(bad(panel().plugin(with_page(both))).contains("or a form"));
+    let posts = || larakit::Resource::new("posts", "Posts", app::Post::query);
+    let edit = posts().record_pages([larakit::Page::new("edit", "Edit")]);
+    assert!(bad(panel().screen(edit)).contains("other than edit and new"));
+    let formed = posts().record_pages([form(vec![text()])]);
+    assert!(bad(panel().screen(formed)).contains("only a page of the panel"));
     assert!(bad(panel().screen(app::posts())).contains("no installed plugin has the column"));
     let widget = larakit::custom_widget("stars/stars", "a", "", || async { Ok(Value::Null) });
     assert!(bad(panel().plugin(app::stars()).dashboard([widget])).contains("widget type"));
@@ -1125,6 +1130,8 @@ fn permissions_come_from_the_panel() {
         "posts.action.delete",
         "posts.action.hello",
         "posts.bulk.publish",
+        "posts.page.history",
+        "posts.page.history.action.look",
         "topics.view",
         "page.reports",
         "page.reports.action.export",

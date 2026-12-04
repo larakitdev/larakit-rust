@@ -48,7 +48,7 @@ use plugin::{Installed, segment};
 pub use plugin::{Plugin, Preset};
 pub use resource::{
     Button, Column, Field, Resource, Screen, badge, boolean, color, contains, custom, custom_field,
-    file_upload, image, text, text_input, textarea,
+    file_upload, image, record, text, text_input, textarea,
 };
 pub use roles::{Role, Roles, delete_role, give_role, roles_of, save_role, take_role};
 use serde_json::json;

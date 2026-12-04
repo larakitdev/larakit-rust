@@ -18,7 +18,9 @@ use crate::filter::Filter;
 use crate::form::{CREATE, EDIT, Form, Item, Place, guard, layout};
 use crate::permission::{Gate, Permission, allows, twice};
 
+mod record;
 mod upload;
+pub use record::record;
 pub(crate) use upload::FileSettings;
 pub use upload::file_upload;
 
@@ -459,6 +461,8 @@ pub struct Resource<M: Model> {
     /// The file fields, known once the screen is checked, for the delete actions.
     kept: Arc<OnceLock<Vec<upload::Kept<M>>>>,
     count: Option<Count>,
+    record_pages: Vec<crate::page::Page>,
+    bound_pages: OnceLock<Arc<Vec<crate::page::Page>>>,
     create: Option<Create<M>>,
     update: Option<Update<M>>,
     can_create: Rule,
@@ -502,6 +506,8 @@ impl<M: Model> Resource<M> {
             may_delete: Arc::default(),
             kept: Arc::default(),
             count: None,
+            record_pages: Vec::new(),
+            bound_pages: OnceLock::new(),
             create: None,
             update: None,
             can_create: Arc::new(|_| true),
@@ -1329,6 +1335,7 @@ impl<M: Model> Screen for Resource<M> {
 
     fn check(&self) -> Result<(), String> {
         let _ = self.kept.set(self.kept());
+        self.check_pages()?;
         for c in &self.columns {
             c.check()?;
         }
@@ -1452,6 +1459,7 @@ impl<M: Model> Screen for Resource<M> {
                     .flat_map(|a| a.form.iter().flat_map(|f| f.1.iter()))
                     .map(|k| ("field", *k)),
             )
+            .chain(self.record_pages.iter().flat_map(|p| p.types()))
             .collect()
     }
 
@@ -1464,6 +1472,7 @@ impl<M: Model> Screen for Resource<M> {
             .chain(headers)
             .chain(self.buttons.iter().map(|(_, b)| b.icon))
             .chain([self.icon])
+            .chain(self.record_pages.iter().flat_map(|p| p.icons()))
             .collect()
     }
 
@@ -1564,6 +1573,9 @@ impl<M: Model> Screen for Resource<M> {
         if self.global {
             v["globalSearch"] = true.into();
         }
+        if !self.record_pages.is_empty() {
+            v["pages"] = self.define_pages(request);
+        }
         if self.count.is_some() {
             v["badge"] = true.into();
         }
@@ -1576,6 +1588,7 @@ impl<M: Model> Screen for Resource<M> {
 
     fn bind(&self, gate: Gate) {
         // A screen belongs to one panel, so the first check stays.
+        self.bind_pages(gate.clone());
         let _ = self.gate.set(gate);
     }
 
@@ -1617,11 +1630,17 @@ impl<M: Model> Screen for Resource<M> {
                 list.push(Permission::new(name, a.label, group));
             }
         }
+        for p in self.record_pages.iter() {
+            list.extend(p.permissions_as(format!("{}.page.{}", self.name, p.name), group, p.label));
+        }
         list
     }
 
     fn routes(self: Arc<Self>, route: &mut Router, prefix: &str) {
         let base = format!("{prefix}/api/{}", self.name);
+        if !self.record_pages.is_empty() {
+            self.route_pages(route, &base);
+        }
         let s = self.clone();
         route.get(&base, move |request: Request| {
             let s = s.clone();

@@ -253,9 +253,19 @@ pub(crate) struct Installed {
     /// Such as `column stars/stars`.
     types: BTreeSet<String>,
     pub presets: BTreeMap<String, Preset>,
+    /// Takes every type, for checks whose types the panel checks itself.
+    any: bool,
 }
 
 impl Installed {
+    /// Takes every type: the panel checks them on its own.
+    pub fn any() -> Self {
+        Self {
+            any: true,
+            ..Self::default()
+        }
+    }
+
     pub fn new(plugins: &[Plugin]) -> Result<Self, String> {
         let mut all = Self::default();
         for plugin in plugins {
@@ -295,7 +305,7 @@ impl Installed {
             "field" => crate::resource::FIELD_TYPES,
             _ => &["stats", "bar", "line", "column", "doughnut", "list"],
         };
-        if built_in.contains(&kind) || self.types.contains(&format!("{place} {kind}")) {
+        if self.any || built_in.contains(&kind) || self.types.contains(&format!("{place} {kind}")) {
             return Ok(());
         }
         if !kind

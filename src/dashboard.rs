@@ -450,6 +450,14 @@ impl Widget {
         self
     }
 
+    /// The component types the widget uses, such as `("widget", "stars/average")`.
+    pub(crate) fn types(&self) -> Vec<(&'static str, &'static str)> {
+        let columns = self.types.iter().map(|k| ("column", *k));
+        std::iter::once(("widget", self.kind))
+            .chain(columns)
+            .collect()
+    }
+
     pub(crate) fn check(&self, installed: &Installed) -> Result<(), String> {
         installed.check("widget", self.kind)?;
         if !self.screen.is_empty() && self.kind != "list" {

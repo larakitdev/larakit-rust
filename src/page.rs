@@ -262,26 +262,50 @@ impl Page {
         Ok(())
     }
 
+    /// The component types the page uses, which the panel checks.
+    pub(crate) fn types(&self) -> Vec<(&'static str, &'static str)> {
+        let widgets = self.widgets.iter().flat_map(Widget::types);
+        let actions = self
+            .actions
+            .iter()
+            .flat_map(|a| a.form.iter().flat_map(|f| f.1.iter()));
+        widgets.chain(actions.map(|k| ("field", *k))).collect()
+    }
+
     pub(crate) fn icons(&self) -> impl Iterator<Item = &'static str> + '_ {
         std::iter::once(self.icon).chain(self.actions.iter().map(|a| a.icon))
     }
 
     pub(crate) fn bind(&mut self, gate: Gate) {
+        self.bind_as(gate, format!("page.{}", self.name));
+    }
+
+    /// Gives the page its permission, which its buttons' start with.
+    pub(crate) fn bind_as(&mut self, gate: Gate, permission: String) {
         self.gate = gate;
-        self.permission = format!("page.{}", self.name);
+        self.permission = permission;
     }
 
     pub(crate) fn permissions(&self) -> Vec<Permission> {
-        let name = format!("page.{}", self.name);
+        self.permissions_as(format!("page.{}", self.name), self.label, "View")
+    }
+
+    /// The permissions of the page, named `name` and its buttons below it, in `group`.
+    pub(crate) fn permissions_as(
+        &self,
+        name: String,
+        group: &'static str,
+        label: &'static str,
+    ) -> Vec<Permission> {
         let actions = self
             .actions
             .iter()
-            .map(|a| Permission::new(format!("{name}.action.{}", a.name), a.label, self.label));
+            .map(|a| Permission::new(format!("{name}.action.{}", a.name), a.label, group));
         let save = self
             .form
             .as_ref()
-            .map(|_| Permission::new(format!("{name}.save"), "Save", self.label));
-        std::iter::once(Permission::new(name.clone(), "View", self.label))
+            .map(|_| Permission::new(format!("{name}.save"), "Save", group));
+        std::iter::once(Permission::new(name.clone(), label, group))
             .chain(save)
             .chain(actions)
             .collect()
@@ -322,15 +346,7 @@ impl Page {
             &format!("{base}/widgets/{{widget}}"),
             move |Params(name): Params<String>, request: Request| {
                 let page = page.clone();
-                async move {
-                    if !page.allowed(&request) {
-                        return Err(laravel::abort(403));
-                    }
-                    match page.widgets.iter().find(|w| w.name == name) {
-                        Some(widget) => widget.data(0, &request).await.map(Json),
-                        None => Err(laravel::abort(404)),
-                    }
-                }
+                async move { page.widget(&name, &request).await.map(Json) }
             },
         );
         if self.form.is_some() {
@@ -350,20 +366,33 @@ impl Page {
             &format!("{base}/actions/{{action}}"),
             move |Params(name): Params<String>, request: Request| {
                 let page = page.clone();
-                async move {
-                    if !page.allowed(&request) {
-                        return Err(laravel::abort(403));
-                    }
-                    let exists = page.actions.iter().any(|a| a.name == name);
-                    let permission = format!("{}.action.{name}", page.permission);
-                    if exists && !allows(&page.gate, &request, &permission) {
-                        return Err(laravel::abort(403));
-                    }
-                    execute(&page.actions, &name, request, ())
-                        .await
-                        .map(|message| Json(json!({ "message": message })))
-                }
+                async move { page.act(&name, request).await.map(Json) }
             },
         );
+    }
+
+    /// What a widget of the page shows.
+    pub(crate) async fn widget(&self, name: &str, request: &Request) -> laravel::Result<Value> {
+        if !self.allowed(request) {
+            return Err(laravel::abort(403));
+        }
+        match self.widgets.iter().find(|w| w.name == name) {
+            Some(widget) => widget.data(0, request).await,
+            None => Err(laravel::abort(404)),
+        }
+    }
+
+    /// Runs a button of the page.
+    pub(crate) async fn act(&self, name: &str, request: Request) -> laravel::Result<Value> {
+        if !self.allowed(&request) {
+            return Err(laravel::abort(403));
+        }
+        let exists = self.actions.iter().any(|a| a.name == name);
+        let permission = format!("{}.action.{name}", self.permission);
+        if exists && !allows(&self.gate, &request, &permission) {
+            return Err(laravel::abort(403));
+        }
+        let message = execute(&self.actions, name, request, ()).await?;
+        Ok(json!({ "message": message }))
     }
 }
