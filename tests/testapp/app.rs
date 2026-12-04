@@ -612,6 +612,38 @@ pub fn panel(access: impl Fn(&Request) -> bool + Send + Sync + 'static) -> Panel
         .screen(posts())
         .screen(topics())
         .page(reports())
+        .page(settings())
+}
+
+/// The form of the settings page.
+#[laravel::input]
+#[validate(anyone)]
+pub struct SettingsInput {
+    #[validate(required, max_length(50))]
+    pub name: String,
+    pub open: bool,
+}
+
+/// The settings are kept in memory: the test application has no table for them.
+static KEPT: Mutex<Option<(String, bool)>> = Mutex::new(None);
+
+/// A page of the panel with a form.
+fn settings() -> Page {
+    Page::new("settings", "Settings").icon("gear").form(
+        [
+            text_input("name", "Blog name", nothing).required(),
+            toggle("open", "Open", |_: &()| false),
+        ],
+        || async {
+            let kept = KEPT.lock().unwrap().clone();
+            let (name, open) = kept.unwrap_or(("Blog".into(), true));
+            Ok(serde_json::json!({ "name": name, "open": open }))
+        },
+        |input: SettingsInput| async move {
+            *KEPT.lock().unwrap() = Some((input.name, input.open));
+            Ok("Saved.".to_string())
+        },
+    )
 }
 
 /// A page of the panel with a widget and buttons, and one of each that nobody sees.

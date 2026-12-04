@@ -229,9 +229,9 @@ impl Plugin {
             if page.load.is_none() {
                 return fail(format!("the page {name} has no load"));
             }
-            if !page.widgets.is_empty() || !page.actions.is_empty() {
+            if !page.widgets.is_empty() || !page.actions.is_empty() || page.form.is_some() {
                 return fail(format!(
-                    "the page {name} has widgets or actions, which are for a page of the panel"
+                    "the page {name} has widgets, actions or a form, which are for a page of the panel"
                 ));
             }
         }

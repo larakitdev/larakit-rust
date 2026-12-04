@@ -630,6 +630,25 @@ fn plugins_are_checked() {
     assert!(bad(panel().page(page().widgets([chart(), chart()]))).contains("unique name"));
     assert!(bad(panel().page(page().actions([act(), act()]))).contains("two actions"));
     assert!(bad(panel().page(page().actions([act().color("pink")]))).contains("pink"));
+    let form = |fields: Vec<larakit::Field<()>>| {
+        page().form(
+            fields,
+            || async { Ok(Value::Null) },
+            |_: app::SettingsInput| async { Ok(String::new()) },
+        )
+    };
+    assert!(bad(panel().page(form(vec![]))).contains("no fields"));
+    let file = larakit::file_upload("f", "F", |_: &()| Value::Null);
+    assert!(bad(panel().page(form(vec![file]))).contains("upload files"));
+    let text = || larakit::text_input("a", "A", |_: &()| Value::Null);
+    assert!(bad(panel().page(form(vec![text(), text()]))).contains("two fields"));
+    let loads = page().load(|| async { Ok(Value::Null) });
+    let both = loads.form(
+        [text()],
+        || async { Ok(Value::Null) },
+        |_: app::SettingsInput| async { Ok(String::new()) },
+    );
+    assert!(bad(panel().plugin(with_page(both))).contains("or a form"));
     assert!(bad(panel().screen(app::posts())).contains("no installed plugin has the column"));
     let widget = larakit::custom_widget("stars/stars", "a", "", || async { Ok(Value::Null) });
     assert!(bad(panel().plugin(app::stars()).dashboard([widget])).contains("widget type"));
@@ -814,8 +833,8 @@ async fn pages_are_guarded(app: Application) {
         .await;
     assert_eq!(act.status().as_u16(), 403);
     let body: Value = app.get("/admin/api/panel").await.json();
-    assert_eq!(dig(&body, "pages.2.type"), Some(&Value::from("x/open")));
-    assert_eq!(dig(&body, "pages.3"), None);
+    assert_eq!(dig(&body, "pages.3.type"), Some(&Value::from("x/open")));
+    assert_eq!(dig(&body, "pages.4"), None);
 }
 
 #[test]
@@ -1017,6 +1036,34 @@ fn one_permission() -> Application {
         .create()
 }
 
+fn may_open_settings() -> Application {
+    app::configure_with(app::panel(|_| true).can(|_, name| name == "page.settings"))
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+/// A visitor who may open the page but not save sees the form read only.
+#[laravel::test(app = may_open_settings)]
+async fn form_page_needs_save(app: Application) {
+    let body: Value = app.get("/admin/api/panel").await.json();
+    assert_eq!(dig(&body, "pages.0.name"), Some(&Value::from("settings")));
+    assert_eq!(
+        dig(&body, "pages.0.form.canSave"),
+        Some(&Value::from(false))
+    );
+    assert_eq!(
+        app.get("/admin/api/settings/form").await.status().as_u16(),
+        200
+    );
+    let save = app
+        .post("/admin/api/settings/form")
+        .json(serde_json::json!({ "name": "x" }))
+        .await;
+    assert_eq!(save.status().as_u16(), 403);
+}
+
 /// Gives only what `can` names.
 #[laravel::test(app = one_permission)]
 async fn can_opens_one_permission(app: Application) {
@@ -1082,6 +1129,8 @@ fn permissions_come_from_the_panel() {
         "page.reports",
         "page.reports.action.export",
         "page.reports.action.hidden",
+        "page.settings",
+        "page.settings.save",
         "page.stars/ratings",
         "widget.overview",
         "widget.by-status",

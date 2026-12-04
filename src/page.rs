@@ -3,15 +3,27 @@ use std::sync::Arc;
 
 use laravel::http::{Json, Request};
 use laravel::routing::{Params, Router};
-use serde_json::{Value, json};
+use laravel::validation::ValidatesRequest;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value, json};
 
 use crate::action::{Action, BoxFuture, execute};
 use crate::dashboard::Widget;
 use crate::permission::{Gate, Permission, allows};
 use crate::plugin::{Installed, segment};
-use crate::resource::{define_action, looks};
+use crate::resource::{Field, define_action, looks};
 
 type Load = Arc<dyn Fn() -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
+type Save = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
+
+/// A form on a page of the panel: its fields, the values it starts with, and what saves it.
+#[derive(Clone)]
+pub(crate) struct PageForm {
+    fields: Arc<Vec<Field<()>>>,
+    load: Load,
+    save: Save,
+}
 
 /// A page of its own in the menu.
 ///
@@ -29,6 +41,7 @@ pub struct Page {
     pub(crate) actions: Arc<Vec<Action<()>>>,
     allow: Arc<dyn Fn(&Request) -> bool + Send + Sync>,
     pub(crate) load: Option<Load>,
+    pub(crate) form: Option<PageForm>,
     pub(crate) gate: Gate,
     pub(crate) permission: String,
 }
@@ -47,6 +60,7 @@ impl Page {
             actions: Arc::new(Vec::new()),
             allow: Arc::new(|_| true),
             load: None,
+            form: None,
             gate: None,
             permission: String::new(),
         }
@@ -100,6 +114,81 @@ impl Page {
         self
     }
 
+    /// Puts a form on the page, with a Save button. `load` gives the values the form starts with,
+    /// by their names; `save` gets what the visitor typed, validated by the rules of `In`, and
+    /// answers with a message. Saving needs the permission `page.{page}.save`; without it, the
+    /// form is shown read only.
+    pub fn form<In, V, L, LF, S, SF>(
+        mut self,
+        fields: impl IntoIterator<Item = Field<()>>,
+        load: L,
+        save: S,
+    ) -> Self
+    where
+        In: DeserializeOwned + ValidatesRequest + Send + 'static,
+        V: Serialize,
+        L: Fn() -> LF + Send + Sync + 'static,
+        LF: Future<Output = laravel::Result<V>> + Send + 'static,
+        S: Fn(In) -> SF + Send + Sync + 'static,
+        SF: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
+        let save = Arc::new(save);
+        self.form = Some(PageForm {
+            fields: Arc::new(fields.into_iter().collect()),
+            load: Arc::new(move || {
+                let values = load();
+                Box::pin(async move { Ok(serde_json::to_value(values.await?)?) })
+            }),
+            save: Arc::new(move |request: Request| {
+                let save = save.clone();
+                Box::pin(async move {
+                    let input = request.validate::<In>().await?;
+                    save(input).await
+                })
+            }),
+        });
+        self
+    }
+
+    fn can_save(&self, request: &Request) -> bool {
+        allows(&self.gate, request, &format!("{}.save", self.permission))
+    }
+
+    /// The values the form starts with. A secret field, such as a password, starts empty.
+    async fn values(&self, request: &Request) -> laravel::Result<Value> {
+        let Some(form) = &self.form else {
+            return Err(laravel::abort(404));
+        };
+        if !self.allowed(request) {
+            return Err(laravel::abort(403));
+        }
+        let all = (form.load)().await?;
+        let Value::Object(all) = all else {
+            return Err(laravel::Error::msg(format!(
+                "larakit: the form of the page {} loads a value that is not an object",
+                self.name
+            )));
+        };
+        let values: Map<String, Value> = form
+            .fields
+            .iter()
+            .filter(|f| !f.form.secret())
+            .map(|f| (f.key.into(), all.get(f.key).cloned().unwrap_or(Value::Null)))
+            .collect();
+        Ok(json!({ "values": values }))
+    }
+
+    async fn save(&self, request: Request) -> laravel::Result<Value> {
+        let Some(form) = &self.form else {
+            return Err(laravel::abort(404));
+        };
+        if !self.allowed(&request) || !self.can_save(&request) {
+            return Err(laravel::abort(403));
+        }
+        let message = (form.save)(request).await?;
+        Ok(json!({ "message": message }))
+    }
+
     pub(crate) fn allowed(&self, request: &Request) -> bool {
         allows(&self.gate, request, &self.permission) && (self.allow)(request)
     }
@@ -146,6 +235,30 @@ impl Page {
                 installed.check("field", kind)?;
             }
         }
+        if let Some(form) = &self.form {
+            if form.fields.is_empty() {
+                return Err(format!(
+                    "larakit: the form of the page {} has no fields",
+                    self.name
+                ));
+            }
+            for (i, f) in form.fields.iter().enumerate() {
+                if form.fields[..i].iter().any(|g| g.key == f.key) {
+                    return Err(format!(
+                        "larakit: the form of the page {} has two fields named {}",
+                        self.name, f.key
+                    ));
+                }
+                let odd = f.choosing.remote.is_some() || f.choosing.creating.is_some();
+                if odd || f.file.is_some() || f.kind == "hidden" {
+                    return Err(format!(
+                        "larakit: page {}: a field of a page's form can't be remote, create options, be hidden or upload files",
+                        self.name
+                    ));
+                }
+                installed.check("field", f.kind)?;
+            }
+        }
         Ok(())
     }
 
@@ -164,7 +277,12 @@ impl Page {
             .actions
             .iter()
             .map(|a| Permission::new(format!("{name}.action.{}", a.name), a.label, self.label));
+        let save = self
+            .form
+            .as_ref()
+            .map(|_| Permission::new(format!("{name}.save"), "Save", self.label));
         std::iter::once(Permission::new(name.clone(), "View", self.label))
+            .chain(save)
             .chain(actions)
             .collect()
     }
@@ -188,8 +306,13 @@ impl Page {
             .filter(|w| w.allowed(request))
             .map(Widget::define)
             .collect();
-        json!({ "name": self.name, "label": self.label, "icon": self.icon, "group": self.group,
-            "description": self.description, "actions": actions, "widgets": widgets })
+        let mut v = json!({ "name": self.name, "label": self.label, "icon": self.icon, "group": self.group,
+            "description": self.description, "actions": actions, "widgets": widgets });
+        if let Some(form) = &self.form {
+            let fields: Vec<_> = form.fields.iter().map(|f| f.define(request)).collect();
+            v["form"] = json!({ "fields": fields, "canSave": self.can_save(request) });
+        }
+        v
     }
 
     pub(crate) fn routes(&self, route: &mut Router, prefix: &str) {
@@ -210,6 +333,18 @@ impl Page {
                 }
             },
         );
+        if self.form.is_some() {
+            let page = self.clone();
+            route.get(&format!("{base}/form"), move |request: Request| {
+                let page = page.clone();
+                async move { page.values(&request).await.map(Json) }
+            });
+            let page = self.clone();
+            route.post(&format!("{base}/form"), move |request: Request| {
+                let page = page.clone();
+                async move { page.save(request).await.map(Json) }
+            });
+        }
         let page = self.clone();
         route.post(
             &format!("{base}/actions/{{action}}"),
