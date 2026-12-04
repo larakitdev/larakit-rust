@@ -1596,3 +1596,139 @@ fn cents_are_for_money() {
     let got = panel(title().number(2).cents()).unwrap_err();
     assert!(got.contains("only money"), "{got}");
 }
+
+#[test]
+fn locales_match_the_protocol() {
+    let Some(raw) = protocol_file("../protocol/locales.json") else {
+        return;
+    };
+    let proto: Value = serde_json::from_str(&raw).unwrap();
+    let expected: Vec<&str> = proto["locales"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(larakit::LOCALES, expected.as_slice());
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct ComposeIn {
+    body: String,
+    color: String,
+}
+
+fn localized_panel() -> Application {
+    let tmp = std::env::temp_dir().join(format!("larakit-rust-lang-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    std::fs::write(
+        tmp.join("tr.json"),
+        r#"{"nav.dashboard": "Kontrol Paneli"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        tmp.join("eo.json"),
+        r#"{"_dir": "rtl", "nav.dashboard": "Panelo"}"#,
+    )
+    .unwrap();
+
+    let page = larakit::Page::new("compose", "Compose")
+        .form(
+            [larakit::section(
+                "Content",
+                [
+                    larakit::rich_editor("body", "Body", larakit::nothing)
+                        .toolbar(["bold", "italic", "link"]),
+                    larakit::text_input("color", "Accent", larakit::nothing).color(),
+                ],
+            )
+            .columns(2)],
+            || async {
+                Ok(serde_json::json!({
+                    "body": "<p>Hi</p>",
+                    "color": "#0e7a4d",
+                }))
+            },
+            |_: ComposeIn| async { Ok("Saved.".into()) },
+        )
+        .form_columns(2);
+
+    let panel = Panel::new("Larakit", "/admin", |_| true)
+        .lang_dir(tmp.to_string_lossy().into_owned())
+        .locale("eo")
+        .locale_by(|r| {
+            r.uri()
+                .query()
+                .and_then(|q| {
+                    q.split('&')
+                        .find_map(|p| p.strip_prefix("lang="))
+                        .map(str::to_string)
+                })
+                .unwrap_or_default()
+        })
+        .translations("tr", [("form.save", "Kaydet Özel")])
+        .translations_by(|r, _| {
+            if r.uri().query().is_some_and(|q| q.contains("req=1")) {
+                std::collections::HashMap::from([("form.save".into(), "İstek Özel".into())])
+            } else {
+                std::collections::HashMap::new()
+            }
+        })
+        .layout(larakit::Layout {
+            loading_delay: 0,
+            ..larakit::Layout::default()
+        })
+        .page(page);
+
+    app::configure_with(panel)
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .create()
+}
+
+#[laravel::test(app = localized_panel)]
+async fn locales_are_checked_and_served(app: Application) {
+    assert!(
+        Panel::new("x", "/admin", |_| true)
+            .no_lang_dir()
+            .locale("xx_NOPE")
+            .check()
+            .is_err()
+    );
+
+    let html = app.get("/admin?lang=ar").await.text();
+    assert!(
+        html.contains(r#"<html lang="ar" dir="rtl""#),
+        "missing RTL html attrs: {html}"
+    );
+    assert!(
+        html.contains(r#"data-loading-delay="0""#),
+        "missing data-loading-delay: {html}"
+    );
+
+    let eo: Value = app.get("/admin/api/panel").await.json();
+    assert_eq!(eo["locale"], "eo");
+    assert_eq!(eo["dir"], "rtl");
+    assert_eq!(eo["messages"]["nav.dashboard"], "Panelo");
+    assert_eq!(eo["messages"]["_dir"], Value::Null);
+    assert_eq!(eo["messages"]["form.cancel"], "Cancel");
+    assert_eq!(eo["layout"]["loadingDelay"], 0);
+    assert_eq!(eo["pages"][0]["form"]["columns"], 2);
+    assert_eq!(eo["pages"][0]["form"]["items"][0]["type"], "section");
+    assert_eq!(eo["pages"][0]["form"]["fields"][0]["type"], "rich");
+    assert_eq!(
+        eo["pages"][0]["form"]["fields"][1]["look"]["input"],
+        "color"
+    );
+
+    let tr: Value = app.get("/admin/api/panel?lang=tr-TR").await.json();
+    assert_eq!(tr["locale"], "tr");
+    assert_eq!(tr["dir"], "ltr");
+    assert_eq!(tr["messages"]["nav.dashboard"], "Kontrol Paneli");
+    assert_eq!(tr["messages"]["form.save"], "Kaydet Özel");
+
+    let tr_req: Value = app.get("/admin/api/panel?lang=tr&req=1").await.json();
+    assert_eq!(tr_req["messages"]["form.save"], "İstek Özel");
+}

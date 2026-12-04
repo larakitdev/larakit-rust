@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::action::{Action, BoxFuture, execute};
 use crate::dashboard::Widget;
+use crate::form::{self, Item, Place};
 use crate::permission::{Gate, Permission, allows};
 use crate::plugin::{Installed, segment};
 use crate::resource::{Field, define_action, looks};
@@ -17,10 +18,12 @@ use crate::resource::{Field, define_action, looks};
 type Load = Arc<dyn Fn() -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
 type Save = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
 
-/// A form on a page of the panel: its fields, the values it starts with, and what saves it.
+/// A form on a page of the panel: its fields, layout groups, the values it starts with, and what saves it.
 #[derive(Clone)]
 pub(crate) struct PageForm {
     fields: Arc<Vec<Field<()>>>,
+    places: Arc<Vec<Place>>,
+    columns: u8,
     load: Load,
     save: Save,
 }
@@ -114,17 +117,17 @@ impl Page {
         self
     }
 
-    /// Puts a form on the page, with a Save button. `load` gives the values the form starts with,
-    /// by their names; `save` gets what the visitor typed, validated by the rules of `In`, and
-    /// answers with a message. Saving needs the permission `page.{page}.save`; without it, the
-    /// form is shown read only.
-    pub fn form<In, V, L, LF, S, SF>(
+    /// Puts a form on the page, with a Save button. `items` accepts fields and layout groups
+    /// such as [`section`](crate::section), [`tabs`](crate::tabs), [`fieldset`](crate::fieldset)
+    /// and [`grid`](crate::grid).
+    pub fn form<In, V, L, LF, S, SF, I>(
         mut self,
-        fields: impl IntoIterator<Item = Field<()>>,
+        items: impl IntoIterator<Item = I>,
         load: L,
         save: S,
     ) -> Self
     where
+        I: Into<Item<()>>,
         In: DeserializeOwned + ValidatesRequest + Send + 'static,
         V: Serialize,
         L: Fn() -> LF + Send + Sync + 'static,
@@ -133,8 +136,13 @@ impl Page {
         SF: Future<Output = laravel::Result<String>> + Send + 'static,
     {
         let save = Arc::new(save);
+        let items: Vec<Item<()>> = items.into_iter().map(Into::into).collect();
+        let mut fields = Vec::new();
+        let places = form::layout(items, &mut fields);
         self.form = Some(PageForm {
-            fields: Arc::new(fields.into_iter().collect()),
+            fields: Arc::new(fields),
+            places: Arc::new(places),
+            columns: 1,
             load: Arc::new(move || {
                 let values = load();
                 Box::pin(async move { Ok(serde_json::to_value(values.await?)?) })
@@ -147,6 +155,14 @@ impl Page {
                 })
             }),
         });
+        self
+    }
+
+    /// How many fields sit side by side on top level of the page form.
+    pub fn form_columns(mut self, n: u8) -> Self {
+        if let Some(form) = &mut self.form {
+            form.columns = n;
+        }
         self
     }
 
@@ -242,6 +258,13 @@ impl Page {
                     self.name
                 ));
             }
+            if !(1..=12).contains(&form.columns) {
+                return Err(format!(
+                    "larakit: page {}: a form has from 1 to 12 columns",
+                    self.name
+                ));
+            }
+            form::check(self.name, &form.fields, &form.places)?;
             for (i, f) in form.fields.iter().enumerate() {
                 if form.fields[..i].iter().any(|g| g.key == f.key) {
                     return Err(format!(
@@ -334,7 +357,12 @@ impl Page {
             "description": self.description, "actions": actions, "widgets": widgets });
         if let Some(form) = &self.form {
             let fields: Vec<_> = form.fields.iter().map(|f| f.define(request)).collect();
-            v["form"] = json!({ "fields": fields, "canSave": self.can_save(request) });
+            v["form"] = json!({
+                "fields": fields,
+                "items": Place::define(&form.places),
+                "columns": form.columns,
+                "canSave": self.can_save(request),
+            });
         }
         v
     }

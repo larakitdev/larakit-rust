@@ -9,6 +9,7 @@ mod dates;
 mod filter;
 mod form;
 mod layout;
+mod locale;
 mod packed;
 mod page;
 mod permission;
@@ -17,6 +18,7 @@ mod resource;
 mod roles;
 mod theme;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use bar::FindVisitor;
@@ -42,13 +44,14 @@ use laravel::http::{IntoResponse, Json, Middleware, Next, Request, Response};
 use laravel::routing::Params;
 use laravel::view::Html;
 pub use layout::{Layout, PARTS};
+pub use locale::LOCALES;
 pub use page::Page;
 pub use permission::{Permission, user_id};
 use plugin::{Installed, segment};
 pub use plugin::{Plugin, Preset};
 pub use resource::{
     Button, Column, Field, Resource, Screen, badge, boolean, color, contains, custom, custom_field,
-    file_upload, image, record, text, text_input, textarea,
+    file_upload, image, record, rich_editor, text, text_input, textarea,
 };
 pub use roles::{Role, Roles, delete_role, give_role, roles_of, save_role, take_role};
 use serde_json::json;
@@ -81,6 +84,7 @@ pub struct Panel {
     login: Option<String>,
     logout: Option<bar::SignOut>,
     csp: String,
+    locale: locale::LocaleConfig,
 }
 
 #[derive(Clone)]
@@ -172,7 +176,63 @@ impl Panel {
             login: None,
             logout: None,
             csp: CSP.into(),
+            locale: locale::LocaleConfig::default(),
         }
+    }
+
+    /// Picks one of the 64 built-in languages (see [`LOCALES`]) or a custom locale defined via
+    /// [`Panel::lang_dir`] or [`Panel::translations`]. Defaults to `"en"`.
+    pub fn locale(mut self, code: impl Into<String>) -> Self {
+        self.locale.locale = code.into();
+        self
+    }
+
+    /// Chooses the language per request (for example from the user or session).
+    pub fn locale_by(
+        mut self,
+        choose: impl Fn(&Request) -> String + Send + Sync + 'static,
+    ) -> Self {
+        self.locale.locale_by = Some(Arc::new(choose));
+        self
+    }
+
+    /// Sets the directory holding `<locale>.json` override or custom language files.
+    /// By default Larakit checks `lang/vendor/larakit` (and `lang/larakit`) if present.
+    pub fn lang_dir(mut self, dir: impl Into<String>) -> Self {
+        self.locale.lang_dir = Some(dir.into());
+        self
+    }
+
+    /// Disables automatic filesystem lookups in `lang/vendor/larakit`.
+    pub fn no_lang_dir(mut self) -> Self {
+        self.locale.lang_dir = Some("-".into());
+        self
+    }
+
+    /// Overrides individual UI strings (or defines custom locales) for `locale`.
+    pub fn translations<K, V, I>(mut self, locale: impl Into<String>, entries: I) -> Self
+    where
+        K: Into<String>,
+        V: Into<String>,
+        I: IntoIterator<Item = (K, V)>,
+    {
+        self.locale.translations.insert(
+            locale.into(),
+            entries
+                .into_iter()
+                .map(|(k, v)| (k.into(), v.into()))
+                .collect(),
+        );
+        self
+    }
+
+    /// Returns per-request translation overrides for the resolved locale.
+    pub fn translations_by(
+        mut self,
+        f: impl Fn(&Request, &str) -> HashMap<String, String> + Send + Sync + 'static,
+    ) -> Self {
+        self.locale.translations_by = Some(Arc::new(f));
+        self
     }
 
     /// Replaces the Content-Security-Policy of the panel's page, which is [`CSP`]. An empty
@@ -351,6 +411,7 @@ impl Panel {
         let installed = Installed::new(&self.plugins)?;
         self.theme.resolve(&installed.presets)?;
         self.layout.check()?;
+        self.locale.check()?;
         if self.dates > 366 {
             return Err("larakit: the date filter can start with up to 366 days".into());
         }
@@ -563,6 +624,7 @@ impl ServiceProvider for Panel {
             page.bind(gate.clone());
         }
         let own = Arc::new(own);
+        let locale = self.locale.clone();
         app.routing().assets("larakit", laravel::embed!("assets"));
         app.middleware().append(packed::Packed);
         app.routing().web(move |route| {
@@ -579,12 +641,14 @@ impl ServiceProvider for Panel {
             route.middleware(guard).group(|route| {
                 let title = name.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
                 let root = path.clone();
-                route.get(&path, move || {
+                let (shell_locale, delay) = (locale.clone(), layout.loading_delay);
+                route.get(&path, move |request: Request| {
                     let (title, path, icon) = (title.clone(), root.clone(), favicon.clone());
+                    let (_, lang, dir, _) = shell_locale.resolve(Some(&request));
                     async move {
                         let (style, script) = (asset("larakit", "style.css"), asset("larakit", "app.js"));
                         Html::raw(format!(
-                            r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>{icon}<link rel="stylesheet" href="{style}"></head><body><div id="larakit" data-path="{path}"></div><script type="module" src="{script}"></script></body></html>"#
+                            r#"<!doctype html><html lang="{lang}" dir="{dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>{icon}<link rel="stylesheet" href="{style}"></head><body><div id="larakit" data-path="{path}" data-loading-delay="{delay}"></div><script type="module" src="{script}"></script></body></html>"#
                         ))
                         .into_response()
                         .with_header("cache-control", "no-cache")
@@ -639,7 +703,13 @@ impl ServiceProvider for Panel {
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
                 let listed = own.clone();
                 let (signs_out, base) = (logout.is_some(), path.clone());
+                let panel_locale = locale.clone();
                 route.get(&format!("{path}/api/panel"), move |request: Request| {
+                    let (locale, _, dir, messages) = panel_locale.resolve(Some(&request));
+                    let logout_label = messages
+                        .get("nav.logout")
+                        .cloned()
+                        .unwrap_or_else(|| "Log out".into());
                     let plugins: Vec<_> = manifests
                         .iter()
                         .map(|m| {
@@ -665,7 +735,8 @@ impl ServiceProvider for Panel {
                         .collect();
                     let mut body = json!({
                         "logo": logo, "logoDark": logo_dark, "icons": icons,
-                        "userMenu": Link::define(&user_menu, &request).into_iter().chain(signs_out.then(|| json!({ "label": "Log out", "href": format!("{base}/logout"), "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
+                        "locale": locale, "dir": dir, "messages": messages,
+                        "userMenu": Link::define(&user_menu, &request).into_iter().chain(signs_out.then(|| json!({ "label": logout_label, "href": format!("{base}/logout"), "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
                         "notifications": notifications.as_ref().filter(|n| n.allowed(&request)).map(Notifications::define),
                         "pages": pages,
                         "plugins": plugins,

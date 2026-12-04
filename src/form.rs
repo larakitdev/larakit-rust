@@ -167,6 +167,9 @@ impl Form {
         if kind != "textarea" && (has("rows") || has("autosize")) {
             return fail("only a textarea has rows");
         }
+        if has("toolbar") && kind != "rich" {
+            return fail("only a rich editor has a toolbar");
+        }
         let colors = self.look.get("colors").and_then(Value::as_object);
         let all = colors
             .into_iter()
@@ -696,9 +699,20 @@ impl<M> Field<M> {
     pub(crate) fn value(&self, m: &M) -> Value {
         let text = self.kind == "text" && self.form.input() != "number";
         match (self.read)(m) {
-            Value::Null if text || self.kind == "textarea" => json!(""),
+            Value::Null if text || self.kind == "textarea" || self.kind == "rich" => json!(""),
             v => v,
         }
+    }
+
+    /// Sets which formatting buttons appear in a [`rich_editor`](crate::rich_editor).
+    pub fn toolbar(self, buttons: impl IntoIterator<Item = &'static str>) -> Self {
+        let list: Vec<&'static str> = buttons.into_iter().collect();
+        self.look("toolbar", json!(list))
+    }
+
+    /// Picks a hex color with a swatch and text input.
+    pub fn color(self) -> Self {
+        self.look("input", "color")
     }
 
     /// Sends a whole number.

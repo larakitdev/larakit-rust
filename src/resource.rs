@@ -27,6 +27,7 @@ pub use upload::file_upload;
 pub(crate) const FIELD_TYPES: &[&str] = &[
     "text",
     "textarea",
+    "rich",
     "select",
     "checkbox",
     "toggle",
@@ -389,6 +390,15 @@ pub fn textarea<M, V: Into<Value>>(
     read: impl Fn(&M) -> V + Send + Sync + 'static,
 ) -> Field<M> {
     field("textarea", key, label, read)
+}
+
+/// A rich prose editor that sends sanitized HTML.
+pub fn rich_editor<M, V: Into<Value>>(
+    key: &'static str,
+    label: &'static str,
+    read: impl Fn(&M) -> V + Send + Sync + 'static,
+) -> Field<M> {
+    field("rich", key, label, read)
 }
 
 /// Edits a value with a plugin's component. `kind` is `plugin/name`.
