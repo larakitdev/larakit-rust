@@ -83,6 +83,8 @@ pub struct Visitor {
     pub avatar: String,
 }
 
+pub(crate) type SignOut = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<()>> + Send + Sync>;
+
 pub(crate) type FindVisitor =
     Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Option<Visitor>>> + Send + Sync>;
 

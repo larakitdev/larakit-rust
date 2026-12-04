@@ -78,6 +78,7 @@ pub struct Panel {
     can: permission::Gate,
     roles: Option<Roles>,
     login: Option<String>,
+    logout: Option<bar::SignOut>,
     csp: String,
 }
 
@@ -167,6 +168,7 @@ impl Panel {
             can: None,
             roles: None,
             login: None,
+            logout: None,
             csp: CSP.into(),
         }
     }
@@ -239,7 +241,19 @@ impl Panel {
         self
     }
 
-    /// Adds lines to the user menu, such as a profile or logging out.
+    /// Puts "Log out" at the end of the user menu, for people who sign in as `U`. They sign out
+    /// with a POST to the panel's path and `/logout`, and go to [`Panel::login`], or to `/`.
+    pub fn logout<U: laravel::auth::Authenticatable>(mut self) -> Self {
+        self.logout = Some(Arc::new(|request: Request| {
+            Box::pin(async move {
+                let (parts, _) = request.into_http().into_parts();
+                laravel::auth::Auth::<U>::of(&parts).await?.logout().await
+            })
+        }));
+        self
+    }
+
+    /// Adds lines to the user menu, such as a profile.
     pub fn user_menu(mut self, links: impl IntoIterator<Item = Link>) -> Self {
         self.user_menu = links.into_iter().collect();
         self
@@ -456,6 +470,10 @@ impl ServiceProvider for Panel {
             n.gate = gate.clone();
         }
         let (user_menu, links) = (self.user_menu.clone(), self.links.clone());
+        let (logout, gone) = (
+            self.logout.clone(),
+            self.login.clone().unwrap_or_else(|| "/".into()),
+        );
         let (logo, logo_dark, icons) = (self.logo, self.logo_dark, self.icons.clone());
         let favicon = match self.favicon {
             "" => String::new(),
@@ -477,6 +495,16 @@ impl ServiceProvider for Panel {
         app.routing().assets("larakit", laravel::embed!("assets"));
         app.middleware().append(packed::Packed);
         app.routing().web(move |route| {
+            if let Some(logout) = &logout {
+                let (logout, gone) = (logout.clone(), gone.clone());
+                route.post(&format!("{path}/logout"), move |request: Request| {
+                    let (logout, gone) = (logout.clone(), gone.clone());
+                    async move {
+                        logout(request).await?;
+                        Ok::<_, laravel::Error>(laravel::http::Redirect::to(&gone).into_response())
+                    }
+                });
+            }
             route.middleware(guard).group(|route| {
                 let title = name.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
                 let root = path.clone();
@@ -528,6 +556,7 @@ impl ServiceProvider for Panel {
                     });
                 }
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
+                let (signs_out, base) = (logout.is_some(), path.clone());
                 route.get(&format!("{path}/api/panel"), move |request: Request| {
                     let plugins: Vec<_> = manifests
                         .iter()
@@ -550,7 +579,7 @@ impl ServiceProvider for Panel {
                         .collect();
                     let mut body = json!({
                         "logo": logo, "logoDark": logo_dark, "icons": icons,
-                        "userMenu": Link::define(&user_menu, &request), "links": Link::define(&links, &request),
+                        "userMenu": Link::define(&user_menu, &request).into_iter().chain(signs_out.then(|| json!({ "label": "Log out", "href": format!("{base}/logout"), "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
                         "notifications": notifications.as_ref().filter(|n| n.allowed(&request)).map(Notifications::define),
                         "pages": pages,
                         "plugins": plugins,
