@@ -1645,7 +1645,7 @@ dependencies = [
 
 [[package]]
 name = "larakit"
-version = "0.1.0-beta.2"
+version = "0.1.0"
 dependencies = [
  "brotli-decompressor",
  "flate2",
