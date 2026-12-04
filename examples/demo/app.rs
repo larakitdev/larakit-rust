@@ -9,7 +9,7 @@ use larakit::{
     Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series, contains, custom,
     custom_field, date_filter, date_picker, date_time_picker, dates, items, line_chart,
     line_series, list, nothing, radio, section, select, select_filter, select_filter_from,
-    select_from, select_many, stats, text, text_input, textarea, toggle, toggle_buttons,
+    select_from, select_many, stats, tab, tabs, text, text_input, textarea, toggle, toggle_buttons,
     toggle_filter, yes_no_filter,
 };
 use laravel::Application;
@@ -57,6 +57,14 @@ pub struct Post {
 pub struct Topic {
     pub id: i64,
     pub name: String,
+}
+
+/// What the note actions ask for.
+#[laravel::input]
+#[validate(anyone)]
+pub struct NoteInput {
+    #[validate(required, max_length(200))]
+    pub text: String,
 }
 
 #[laravel::input]
@@ -186,118 +194,131 @@ pub fn posts() -> Resource<Post> {
     .per_page([10, 25, 50])
     .default_per_page(25)
     .empty("No posts found", "Try another search or fewer filters.")
+    .viewable()
     .form(
-        items![
-            text_input("title", "Title", |p: &Post| p.title.clone()),
-            select_from("user_id", "Author", User::query, User::name, |p: &Post| {
-                p.user_id
-            })
-            .default_value("1")
-            .creating(
-                [text_input("name", "Name", nothing)],
-                |input: TopicInput| async move {
-                    let user = create!(User { name: input.name }).await?;
-                    Ok(Choice::new(user.id, user.name))
-                },
-            )
-            .allow_creating(|_| false),
-            select("status", "Status", &[], |p: &Post| p.status.clone())
-                .choices([
-                    Choice::new("draft", "Draft").description("Only you can see it"),
-                    Choice::new("published", "Published").description("Everyone can read it"),
-                    Choice::new("archived", "Archived")
-                        .description("Not possible yet")
-                        .disabled(),
-                ])
-                .default_value("draft"),
-            select("category", "Category", &[], |p: &Post| p.category.clone())
-                .choices([
-                    Choice::new("guide", "Guide").group("Articles"),
-                    Choice::new("story", "Story").group("Articles"),
-                    Choice::new("fix", "Bug fix").group("Releases"),
-                    Choice::new("feature", "New feature").group("Releases"),
-                ])
-                .searchable()
-                .clearable()
-                .placeholder("No category"),
-            select("tags", "Tags", &TAGS, |p: &Post| {
-                p.tags.as_ref().map(|t| t.0.clone())
-            })
-            .multiple()
-            .searchable()
-            .max_items(3),
-            select_many("topics", "Topics", Topic::query, Topic::name, |p: &Post| {
-                p.topics.iter().map(|t| t.id).collect()
-            })
-            .max_items(5)
-            .creating(
-                [text_input("name", "Name", nothing)],
-                |input: TopicInput| async move {
-                    let topic = create!(Topic { name: input.name }).await?;
-                    Ok(Choice::new(topic.id, topic.name))
-                },
+        items![tabs([
+            tab(
+                "Post",
+                items![
+                    text_input("title", "Title", |p: &Post| p.title.clone()),
+                    select_from("user_id", "Author", User::query, User::name, |p: &Post| {
+                        p.user_id
+                    })
+                    .default_value("1")
+                    .creating(
+                        [text_input("name", "Name", nothing)],
+                        |input: TopicInput| async move {
+                            let user = create!(User { name: input.name }).await?;
+                            Ok(Choice::new(user.id, user.name))
+                        },
+                    )
+                    .allow_creating(|_| false),
+                    select("status", "Status", &[], |p: &Post| p.status.clone())
+                        .choices([
+                            Choice::new("draft", "Draft").description("Only you can see it"),
+                            Choice::new("published", "Published")
+                                .description("Everyone can read it"),
+                            Choice::new("archived", "Archived")
+                                .description("Not possible yet")
+                                .disabled(),
+                        ])
+                        .default_value("draft"),
+                    select("category", "Category", &[], |p: &Post| p.category.clone())
+                        .choices([
+                            Choice::new("guide", "Guide").group("Articles"),
+                            Choice::new("story", "Story").group("Articles"),
+                            Choice::new("fix", "Bug fix").group("Releases"),
+                            Choice::new("feature", "New feature").group("Releases"),
+                        ])
+                        .searchable()
+                        .clearable()
+                        .placeholder("No category"),
+                    select("tags", "Tags", &TAGS, |p: &Post| {
+                        p.tags.as_ref().map(|t| t.0.clone())
+                    })
+                    .multiple()
+                    .searchable()
+                    .max_items(3),
+                    select_many("topics", "Topics", Topic::query, Topic::name, |p: &Post| {
+                        p.topics.iter().map(|t| t.id).collect()
+                    })
+                    .max_items(5)
+                    .creating(
+                        [text_input("name", "Name", nothing)],
+                        |input: TopicInput| async move {
+                            let topic = create!(Topic { name: input.name }).await?;
+                            Ok(Choice::new(topic.id, topic.name))
+                        },
+                    ),
+                    textarea("note", "Publishing note", |p: &Post| p.note.clone())
+                        .visible_when("status", "published"),
+                    custom_field("stars/stars", "rating", "Rating", |p: &Post| {
+                        p.rating.clone()
+                    })
+                    .props(serde_json::json!({ "max": 5 })),
+                ]
             ),
-            textarea("note", "Publishing note", |p: &Post| p.note.clone())
-                .visible_when("status", "published"),
-            custom_field("stars/stars", "rating", "Rating", |p: &Post| {
-                p.rating.clone()
-            })
-            .props(serde_json::json!({ "max": 5 })),
-            section(
+            tab(
                 "Publishing",
                 items![
-                    toggle("featured", "Featured", |p: &Post| p.featured)
-                        .on_color("success")
-                        .helper("Shown first on the home page."),
-                    text_input("priority", "Priority", |p: &Post| p.priority)
-                        .integer()
-                        .min(0)
-                        .max(10)
-                        .suffix("of 10")
-                        .default_value(0)
-                        .visible_when("featured", "true"),
-                    radio("visibility", "Visible to", &[], |p: &Post| p
-                        .visibility
-                        .clone())
-                    .choices([
-                        Choice::new("everyone", "Everyone").description("Also without an account"),
-                        Choice::new("members", "Members"),
-                        Choice::new("nobody", "Nobody").disabled(),
-                    ])
-                    .default_value("everyone"),
-                    toggle_buttons("layout", "Layout", &["narrow", "wide"], |p: &Post| {
-                        p.layout.clone()
-                    })
-                    .grouped()
-                    .colors([("wide", "info")])
-                    .default_value("narrow"),
-                    date_picker("publish_on", "Publish on", |p: &Post| {
-                        p.publish_on.map(|d| d.to_string())
-                    })
-                    .required_when("featured", "true"),
-                    date_time_picker("remind_at", "Remind at", |p: &Post| {
-                        p.remind_at.map(|t| t.to_string())
-                    })
-                    .hint("Your time"),
-                    text_input("code", "Code", |p: &Post| p.code.clone())
-                        .mask("aa-999")
-                        .copyable()
-                        .placeholder("AB-123")
-                        .disabled_on(EDIT),
-                    text_input("pass", "Password", |_: &Post| "never sent")
-                        .password()
-                        .revealable()
-                        .span_full(),
-                    text_input("internal", "Internal", |p: &Post| p.internal.clone())
-                        .default_value("kept")
-                        .allow_see(|_| false),
-                ],
-            )
-            .description("When and to whom the post is shown")
-            .columns(2)
-            .collapsible()
-            .span_full(),
-        ],
+                    section(
+                        "Publishing",
+                        items![
+                            toggle("featured", "Featured", |p: &Post| p.featured)
+                                .on_color("success")
+                                .helper("Shown first on the home page."),
+                            text_input("priority", "Priority", |p: &Post| p.priority)
+                                .integer()
+                                .min(0)
+                                .max(10)
+                                .suffix("of 10")
+                                .default_value(0)
+                                .visible_when("featured", "true"),
+                            radio("visibility", "Visible to", &[], |p: &Post| p
+                                .visibility
+                                .clone())
+                            .choices([
+                                Choice::new("everyone", "Everyone")
+                                    .description("Also without an account"),
+                                Choice::new("members", "Members"),
+                                Choice::new("nobody", "Nobody").disabled(),
+                            ])
+                            .default_value("everyone"),
+                            toggle_buttons("layout", "Layout", &["narrow", "wide"], |p: &Post| {
+                                p.layout.clone()
+                            })
+                            .grouped()
+                            .colors([("wide", "info")])
+                            .default_value("narrow"),
+                            date_picker("publish_on", "Publish on", |p: &Post| {
+                                p.publish_on.map(|d| d.to_string())
+                            })
+                            .required_when("featured", "true"),
+                            date_time_picker("remind_at", "Remind at", |p: &Post| {
+                                p.remind_at.map(|t| t.to_string())
+                            })
+                            .hint("Your time"),
+                            text_input("code", "Code", |p: &Post| p.code.clone())
+                                .mask("aa-999")
+                                .copyable()
+                                .placeholder("AB-123")
+                                .disabled_on(EDIT),
+                            text_input("pass", "Password", |_: &Post| "never sent")
+                                .password()
+                                .revealable()
+                                .span_full(),
+                            text_input("internal", "Internal", |p: &Post| p.internal.clone())
+                                .default_value("kept")
+                                .allow_see(|_| false),
+                        ],
+                    )
+                    .description("When and to whom the post is shown")
+                    .columns(2)
+                    .collapsible()
+                    .span_full(),
+                ]
+            ),
+        ])],
         |input: PostInput| async move {
             let post = create!(Post {
                 user_id: input.user_id.unwrap_or(1),
@@ -351,16 +372,28 @@ pub fn posts() -> Resource<Post> {
             Ok(post)
         },
     )
-    .actions([Action::new("delete", "Delete", |post: Post| async move {
-        remove(post).await?;
-        Ok("Post deleted.".to_string())
-    })
-    .icon("trash")
-    .confirm("Delete this post?")
-    .danger()
-    .authorize(|_, post: &Post| post.id != 1)])
-    .bulk_actions([
-        Bulk::new("publish", "Publish", |posts: Vec<Post>| async move {
+    .actions([Action::ask(
+        "note",
+        "Note",
+        [textarea("text", "Note", nothing).required()],
+        |post: Post, input: NoteInput| async move {
+            Ok(format!("Noted on {}: {}", post.title, input.text))
+        },
+    )
+    .icon("edit")])
+    .header_actions([Action::ask(
+        "hello",
+        "Say hello",
+        [text_input("text", "Name", nothing).required()],
+        |_: (), input: NoteInput| async move { Ok(format!("Hello, {}.", input.text)) },
+    )
+    .icon("help")])
+    .deletable(remove)
+    .allow_delete(|_, post: &Post| post.id != 1)
+    .bulk_actions([Bulk::new(
+        "publish",
+        "Publish",
+        |posts: Vec<Post>| async move {
             let done = posts.len();
             for mut post in posts {
                 update!(post {
@@ -369,19 +402,8 @@ pub fn posts() -> Resource<Post> {
                 .await?;
             }
             Ok(format!("{done} published."))
-        }),
-        Bulk::new("delete", "Delete", |posts: Vec<Post>| async move {
-            let done = posts.len();
-            for post in posts {
-                remove(post).await?;
-            }
-            Ok(format!("{done} deleted."))
-        })
-        .icon("trash")
-        .confirm("Delete the chosen posts?")
-        .danger()
-        .authorize(|_, post: &Post| post.id != 1),
-    ])
+        },
+    )])
     // A post titled "Hidden" is kept from everyone, to show a rule for one record.
     .allow_view_record(|_, post: &Post| post.title != "Hidden")
 }

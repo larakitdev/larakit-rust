@@ -574,6 +574,42 @@ fn plugins_are_checked() {
     assert!(app::stars().preset("x", dark).check().is_err());
 }
 
+#[laravel::test(app = create)]
+async fn security_headers(app: Application) {
+    let page = app.get("/admin").await;
+    let csp = page.headers()["content-security-policy"].to_str().unwrap().to_string();
+    assert!(csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"), "{csp}");
+    let api = app.get("/admin/api/posts").await;
+    let headers = api.headers();
+    assert_eq!(headers["cache-control"], "no-store");
+    assert_eq!(headers["x-content-type-options"], "nosniff");
+    assert_eq!(headers["x-frame-options"], "DENY");
+    assert!(headers.get("content-security-policy").is_none());
+}
+
+fn signed_out() -> Application {
+    app::configure_with(app::panel(|_| false).login("/login"))
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+#[laravel::test(app = signed_out)]
+async fn login_keeps_the_form_open(app: Application) {
+    let page = app.get("/admin").await;
+    assert_eq!(page.status().as_u16(), 302);
+    assert_eq!(page.headers()["location"], "/login");
+    let saved = app
+        .put("/admin/api/posts/1")
+        .json(serde_json::json!({}))
+        .await;
+    assert_eq!(saved.status().as_u16(), 401);
+    let body: Value = saved.json();
+    assert_eq!(body["login"], "/login");
+    assert_eq!(app.get("/admin/api/panel").await.status().as_u16(), 401);
+}
+
 fn night() -> Application {
     let mut theme = Theme {
         preset: "stars/night".into(),
@@ -863,7 +899,9 @@ fn permissions_come_from_the_panel() {
         "posts.view",
         "posts.create",
         "posts.update",
+        "posts.action.note",
         "posts.action.delete",
+        "posts.action.hello",
         "posts.bulk.publish",
         "topics.view",
         "page.stars/ratings",

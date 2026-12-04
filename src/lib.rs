@@ -1,5 +1,6 @@
 //! Admin panels for Laravel for Rust.
 pub mod action;
+mod ask;
 mod bar;
 mod choice;
 mod column;
@@ -32,7 +33,7 @@ pub use filter::{
 };
 pub use form::{
     CREATE, EDIT, FILLED, Group, Item, OneOf, checkbox, checkbox_list, date_picker,
-    date_time_picker, fieldset, grid, hidden_field, radio, section, time_picker, toggle,
+    date_time_picker, fieldset, grid, hidden_field, radio, section, tab, tabs, time_picker, toggle,
     toggle_buttons,
 };
 use laravel::container::Registrar;
@@ -76,22 +77,62 @@ pub struct Panel {
     icons: bar::Icons,
     can: permission::Gate,
     roles: Option<Roles>,
+    login: Option<String>,
+    csp: String,
 }
 
 #[derive(Clone)]
-struct Guard(Access, Option<Roles>);
+struct Guard {
+    access: Access,
+    roles: Option<Roles>,
+    login: Option<Arc<str>>,
+    /// The panel's own path, and its API's.
+    page: Arc<str>,
+    api: Arc<str>,
+    csp: Arc<str>,
+}
+
+/// The policy of the panel's page: only its own scripts, and nothing may frame it.
+pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 impl Middleware for Guard {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let request = permission::log_in(request).await;
-        if !(self.0)(&request) {
-            return Err(laravel::abort(403));
+        let (api, page) = (request.path().starts_with(&*self.api), request.path() == &*self.page);
+        if !(self.access)(&request) {
+            return match &self.login {
+                // The UI keeps an open form and says where to sign in again.
+                Some(login) if api => Ok(Json(
+                    json!({ "message": "Please sign in again.", "login": &**login }),
+                )
+                .into_response()
+                .with_status(401)),
+                Some(login) => Ok(laravel::http::Redirect::to(&**login).into_response()),
+                None => Err(laravel::abort(403)),
+            };
         }
-        let request = match &self.1 {
+        let request = match &self.roles {
             Some(roles) => roles.grant(request).await,
             None => request,
         };
-        Ok(next.run(request).await)
+        let mut response = next.run(request).await;
+        let headers = response.headers_mut();
+        let mut set = |name: &'static str, value: &str| {
+            if let Ok(value) = value.parse() {
+                headers.entry(name).or_insert(value);
+            }
+        };
+        set("x-content-type-options", "nosniff");
+        set("referrer-policy", "same-origin");
+        set("x-frame-options", "DENY");
+        if page && !self.csp.is_empty() {
+            set("content-security-policy", &self.csp);
+        }
+        if api {
+            // What an admin saw is not kept on a shared computer.
+            set("cache-control", "no-store");
+        }
+        Ok(response)
     }
 }
 
@@ -122,7 +163,24 @@ impl Panel {
             icons: bar::Icons::new(),
             can: None,
             roles: None,
+            login: None,
+            csp: CSP.into(),
         }
+    }
+
+    /// Replaces the Content-Security-Policy of the panel's page, which is [`CSP`]. An empty
+    /// one sends none. Widen it, such as for images of another site, rather than drop it.
+    pub fn csp(mut self, policy: impl Into<String>) -> Self {
+        self.csp = policy.into();
+        self
+    }
+
+    /// Where people sign in, such as `/login`. A visitor that `access` refuses is sent
+    /// there from the panel, and the panel's requests answer 401, so that the UI keeps
+    /// an open form and asks them to sign in again in another tab.
+    pub fn login(mut self, path: impl Into<String>) -> Self {
+        self.login = Some(path.into());
+        self
     }
 
     /// Decides permissions by name, such as `posts.update` or `widget.overview`. It comes
@@ -349,7 +407,14 @@ impl ServiceProvider for Panel {
             // The tables of the roles come with them, so a panel without roles has none.
             app.migrations().add(role_migrations());
         }
-        let guard = Guard(self.access.clone(), self.roles.clone());
+        let guard = Guard {
+            access: self.access.clone(),
+            roles: self.roles.clone(),
+            login: self.login.as_deref().map(Into::into),
+            page: self.path.as_str().into(),
+            api: format!("{}/api/", self.path).into(),
+            csp: self.csp.as_str().into(),
+        };
         let gate = match &self.roles {
             Some(_) => Roles::gate(),
             None => self.can.clone(),

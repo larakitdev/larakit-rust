@@ -7,6 +7,9 @@ use laravel::http::Request;
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 type Run<M> = Arc<dyn Fn(M) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
 type Check<M> = Arc<dyn Fn(&Request, &M) -> bool + Send + Sync>;
+pub(crate) type Asked<M> =
+    Arc<dyn Fn(M, Request) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
+pub(crate) type Define = Arc<dyn Fn(&Request) -> serde_json::Value + Send + Sync>;
 
 /// A named operation on one model.
 pub struct Action<M> {
@@ -17,6 +20,9 @@ pub struct Action<M> {
     pub icon: &'static str,
     authorize: Option<Check<M>>,
     run: Run<M>,
+    pub(crate) auto: bool,
+    /// The form that the user fills in first, and the field types it uses.
+    pub(crate) form: Option<(Define, Vec<&'static str>, Asked<M>)>,
 }
 
 impl<M: 'static> Action<M> {
@@ -33,6 +39,8 @@ impl<M: 'static> Action<M> {
             icon: "",
             authorize: None,
             run: Arc::new(move |m| Box::pin(run(m))),
+            auto: false,
+            form: None,
         }
     }
 
@@ -80,6 +88,7 @@ pub struct Bulk<M> {
     pub icon: &'static str,
     authorize: Option<Check<M>>,
     run: RunBulk<M>,
+    pub(crate) auto: bool,
 }
 
 impl<M: 'static> Bulk<M> {
@@ -97,6 +106,7 @@ impl<M: 'static> Bulk<M> {
             icon: "",
             authorize: None,
             run: Arc::new(move |items| Box::pin(run(items))),
+            auto: false,
         }
     }
 
@@ -142,14 +152,17 @@ impl<M: 'static> Bulk<M> {
 pub async fn execute<M: 'static>(
     actions: &[Action<M>],
     name: &str,
-    request: &Request,
+    request: Request,
     model: M,
 ) -> laravel::Result<String> {
     let Some(action) = actions.iter().find(|a| a.name == name) else {
         return Err(laravel::abort(404));
     };
-    if !action.allowed(request, &model) {
+    if !action.allowed(&request, &model) {
         return Err(laravel::abort(403));
     }
-    (action.run)(model).await
+    match &action.form {
+        Some((_, _, asked)) => asked(model, request).await,
+        None => (action.run)(model).await,
+    }
 }

@@ -42,6 +42,15 @@ const BULK_LIMIT: usize = 5000;
 pub(crate) type Read<M> = Arc<dyn Fn(&M) -> Value + Send + Sync>;
 type Rule = Arc<dyn Fn(&Request) -> bool + Send + Sync>;
 type RecordRule<M> = Arc<dyn Fn(&Request, &M) -> bool + Send + Sync>;
+
+fn define_action<M: 'static>(a: &Action<M>, request: &Request) -> Value {
+    let mut v = json!({ "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon });
+    if let Some((define, _, _)) = &a.form {
+        v["form"] = define(request);
+    }
+    v
+}
+type Remove<M> = Arc<dyn Fn(M) -> crate::action::BoxFuture<laravel::Result<()>> + Send + Sync>;
 type Sort = Arc<dyn Fn(bool) -> Order + Send + Sync>;
 type Search = Arc<dyn Fn(&str) -> Condition + Send + Sync>;
 type Make<M> = Box<dyn FnOnce() -> BoxFuture<laravel::Result<M>> + Send>;
@@ -344,12 +353,16 @@ pub struct Resource<M: Model> {
     pub(crate) places: Vec<Place>,
     pub(crate) form: Map<String, Value>,
     actions: Vec<Action<M>>,
+    headers: Vec<Action<()>>,
     bulk: Vec<Bulk<M>>,
     filters: Vec<Filter>,
     sort: &'static str,
     sizes: Vec<u64>,
     size: Option<u64>,
     table: Map<String, Value>,
+    viewable: bool,
+    delete: Option<Remove<M>>,
+    may_delete: Arc<std::sync::RwLock<Option<RecordRule<M>>>>,
     create: Option<Create<M>>,
     update: Option<Update<M>>,
     can_create: Rule,
@@ -378,12 +391,16 @@ impl<M: Model> Resource<M> {
             places: Vec::new(),
             form: Map::new(),
             actions: Vec::new(),
+            headers: Vec::new(),
             bulk: Vec::new(),
             filters: Vec::new(),
             sort: "",
             sizes: Vec::new(),
             size: None,
             table: Map::new(),
+            viewable: false,
+            delete: None,
+            may_delete: Arc::default(),
             create: None,
             update: None,
             can_create: Arc::new(|_| true),
@@ -401,12 +418,94 @@ impl<M: Model> Resource<M> {
 
     pub fn actions(mut self, actions: impl IntoIterator<Item = Action<M>>) -> Self {
         self.actions = actions.into_iter().collect();
-        self
+        self.place_delete()
     }
 
     /// What users can do to several records at once.
     pub fn bulk_actions(mut self, actions: impl IntoIterator<Item = Bulk<M>>) -> Self {
         self.bulk = actions.into_iter().collect();
+        self.place_delete()
+    }
+
+    /// Buttons above the table, next to New, such as an import. Make them with
+    /// `Action::new` or `Action::ask` on `()`. Their permissions are `{screen}.action.{name}`,
+    /// as for the actions of a row, so the names must differ from those.
+    pub fn header_actions(mut self, actions: impl IntoIterator<Item = Action<()>>) -> Self {
+        self.headers = actions.into_iter().collect();
+        self
+    }
+
+    /// Gives every row a Delete button and the table a bulk Delete, which ask first.
+    /// `delete` removes one record, such as `Post::delete`, or a function of yours that also
+    /// removes its links. [`Resource::allow_delete`] decides which records may go.
+    /// The permission is `{screen}.action.delete`.
+    pub fn deletable<F, Fut>(mut self, delete: F) -> Self
+    where
+        F: Fn(M) -> Fut + Send + Sync + 'static,
+        Fut: std::future::Future<Output = laravel::Result<()>> + Send + 'static,
+    {
+        self.delete = Some(Arc::new(move |m| Box::pin(delete(m))));
+        self.place_delete()
+    }
+
+    /// Decides whether a record may be deleted. The default allows it.
+    pub fn allow_delete(
+        self,
+        check: impl Fn(&Request, &M) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        *self.may_delete.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(check));
+        self
+    }
+
+    /// Puts the delete actions after the others, unless the screen has its own.
+    fn place_delete(mut self) -> Self {
+        self.actions.retain(|a| !a.auto);
+        self.bulk.retain(|a| !a.auto);
+        let Some(delete) = self.delete.clone() else {
+            return self;
+        };
+        let rule = self.may_delete.clone();
+        let allow = move |r: &Request, m: &M| {
+            let rule = rule.read().unwrap_or_else(|e| e.into_inner());
+            rule.as_ref().is_none_or(|check| check(r, m))
+        };
+        if !self.actions.iter().any(|a| a.name == "delete") {
+            let one = delete.clone();
+            let mut a = Action::new("delete", "Delete", move |m: M| {
+                let one = one.clone();
+                async move {
+                    connection::<M>()?
+                        .transaction(async |_| one(m).await)
+                        .await?;
+                    Ok("Deleted.".to_string())
+                }
+            })
+            .confirm("Delete this record? This can't be undone.")
+            .danger()
+            .icon("trash")
+            .authorize(allow.clone());
+            a.auto = true;
+            self.actions.push(a);
+        }
+        if !self.bulk.iter().any(|a| a.name == "delete") {
+            let many = delete.clone();
+            let mut a = Bulk::new("delete", "Delete", move |items: Vec<M>| {
+                let many = many.clone();
+                async move {
+                    let done = items.len();
+                    for m in items {
+                        many(m).await?;
+                    }
+                    Ok(format!("{done} deleted."))
+                }
+            })
+            .confirm("Delete the chosen records? This can't be undone.")
+            .danger()
+            .icon("trash")
+            .authorize(allow);
+            a.auto = true;
+            self.bulk.push(a);
+        }
         self
     }
 
@@ -455,6 +554,13 @@ impl<M: Model> Resource<M> {
     /// Writes out the filter and column buttons, which are icons otherwise.
     pub fn text_buttons(mut self) -> Self {
         self.table.insert("textButtons".into(), true.into());
+        self
+    }
+
+    /// Gives every row a button that shows the record in its form, read only. Visitors
+    /// who may change it can go on to edit it.
+    pub fn viewable(mut self) -> Self {
+        self.viewable = true;
         self
     }
 
@@ -1025,6 +1131,12 @@ impl<M: Model> Screen for Resource<M> {
             f.choosing.check(f.key, f.kind)?;
         }
         self.check_form()?;
+        if self.viewable && self.fields.is_empty() {
+            return Err(format!(
+                "larakit: {} is viewable, so it needs a form",
+                self.name
+            ));
+        }
         for (i, f) in self.filters.iter().enumerate() {
             f.check()?;
             if self.filters[..i].iter().any(|b| b.field.key == f.field.key) {
@@ -1072,6 +1184,18 @@ impl<M: Model> Screen for Resource<M> {
                 ));
             }
         }
+        for (i, a) in self.headers.iter().enumerate() {
+            let taken = self.headers[..i]
+                .iter()
+                .map(|b| b.name)
+                .chain(self.actions.iter().map(|b| b.name));
+            if a.name.is_empty() || taken.into_iter().any(|b| b == a.name) {
+                return Err(format!(
+                    "larakit: header action {:?} of {} needs a name that no other action has",
+                    a.name, self.name
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -1084,13 +1208,30 @@ impl<M: Model> Screen for Resource<M> {
                     .chain(new.map(|f| f.kind))
                     .map(|kind| ("field", kind))
             }))
+            .chain(
+                self.actions
+                    .iter()
+                    .flat_map(|a| a.form.iter().flat_map(|f| f.1.iter()))
+                    .map(|k| ("field", *k)),
+            )
+            .chain(
+                self.headers
+                    .iter()
+                    .flat_map(|a| a.form.iter().flat_map(|f| f.1.iter()))
+                    .map(|k| ("field", *k)),
+            )
             .collect()
     }
 
     fn icons(&self) -> Vec<&'static str> {
         let actions = self.actions.iter().map(|a| a.icon);
         let bulk = self.bulk.iter().map(|a| a.icon);
-        actions.chain(bulk).chain([self.icon]).collect()
+        let headers = self.headers.iter().map(|a| a.icon);
+        actions
+            .chain(bulk)
+            .chain(headers)
+            .chain([self.icon])
+            .collect()
     }
 
     fn define(&self, request: &Request) -> Value {
@@ -1100,6 +1241,7 @@ impl<M: Model> Screen for Resource<M> {
             "icon": self.icon,
             "group": self.group,
             "canCreate": self.may_create(request),
+            "view": self.viewable,
             "columns": self.columns.iter().map(|c| {
                 let mut v = c.define();
                 v["sortable"] = c.sort.is_some().into();
@@ -1108,9 +1250,10 @@ impl<M: Model> Screen for Resource<M> {
             }).collect::<Vec<_>>(),
             "fields": self.fields.iter().filter(|f| !f.form.nowhere(request)).map(|f| f.define(request)).collect::<Vec<_>>(),
             "form": self.define_form(),
-            "actions": self.actions.iter().map(|a| json!({
-                "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon,
-            })).collect::<Vec<_>>(),
+            "actions": self.actions.iter().map(|a| define_action(a, request)).collect::<Vec<_>>(),
+            "headerActions": self.headers.iter()
+                .filter(|a| self.allows(request, &format!("action.{}", a.name)) && a.allowed(request, &()))
+                .map(|a| define_action(a, request)).collect::<Vec<_>>(),
             "bulk": self.bulk.iter().map(|a| json!({
                 "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon,
             })).collect::<Vec<_>>(),
@@ -1150,10 +1293,16 @@ impl<M: Model> Screen for Resource<M> {
                 group,
             ));
         }
-        for a in &self.actions {
+        let headers = self.headers.iter().map(|a| (a.name, a.label));
+        for (name, label) in self
+            .actions
+            .iter()
+            .map(|a| (a.name, a.label))
+            .chain(headers)
+        {
             list.push(Permission::new(
-                format!("{}.action.{}", self.name, a.name),
-                a.label,
+                format!("{}.action.{}", self.name, name),
+                label,
                 group,
             ));
         }
@@ -1195,6 +1344,23 @@ impl<M: Model> Screen for Resource<M> {
                 async move {
                     s.seen(&request)?;
                     s.run_bulk(&action, request).await.map(Json)
+                }
+            },
+        );
+        let s = self.clone();
+        route.post(
+            &format!("{base}/actions/{{action}}"),
+            move |Params(action): Params<String>, request: Request| {
+                let s = s.clone();
+                async move {
+                    s.seen(&request)?;
+                    let exists = s.headers.iter().any(|a| a.name == action);
+                    if exists && !s.allows(&request, &format!("action.{action}")) {
+                        return Err(laravel::abort(403));
+                    }
+                    execute(&s.headers, &action, request, ())
+                        .await
+                        .map(|message| Json(json!({ "message": message })))
                 }
             },
         );
@@ -1262,7 +1428,7 @@ impl<M: Model> Screen for Resource<M> {
                     if exists && !s.allows(&request, &format!("action.{action}")) {
                         return Err(laravel::abort(403));
                     }
-                    execute(&s.actions, &action, &request, model)
+                    execute(&s.actions, &action, request, model)
                         .await
                         .map(|message| Json(json!({ "message": message })))
                 }

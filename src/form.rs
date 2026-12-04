@@ -253,6 +253,19 @@ pub fn fieldset<M, I: Into<Item<M>>>(
     group("fieldset", label, items)
 }
 
+/// Tabs, of which one is shown at a time. Each of them is a [`tab`].
+pub fn tabs<M>(tabs: impl IntoIterator<Item = Group<M>>) -> Group<M> {
+    group("tabs", "", tabs)
+}
+
+/// One tab of [`tabs`]. A tab with an error opens by itself.
+pub fn tab<M, I: Into<Item<M>>>(
+    label: &'static str,
+    items: impl IntoIterator<Item = I>,
+) -> Group<M> {
+    group("tab", label, items)
+}
+
 /// Puts fields next to each other. On a phone they are below each other.
 pub fn grid<M, I: Into<Item<M>>>(columns: u8, items: impl IntoIterator<Item = I>) -> Group<M> {
     group("grid", "", items).columns(columns)
@@ -408,7 +421,18 @@ impl Place {
     }
 
     pub fn check(list: &[Self], keys: &[&str]) -> Result<(), String> {
+        Self::check_in(list, keys, "")
+    }
+
+    fn check_in(list: &[Self], keys: &[&str], parent: &str) -> Result<(), String> {
         for place in list {
+            let kind = match place {
+                Self::Group { kind, .. } => *kind,
+                Self::Field(_) => "field",
+            };
+            if (parent == "tabs") != (kind == "tab") {
+                return Err("larakit: tabs hold tabs, and a tab is only in tabs".into());
+            }
             if let Self::Group {
                 heading,
                 visible,
@@ -419,7 +443,7 @@ impl Place {
             {
                 wrong.clone()?;
                 When::check(visible, heading, keys)?;
-                Self::check(items, keys)?;
+                Self::check_in(items, keys, kind)?;
             }
         }
         Ok(())
