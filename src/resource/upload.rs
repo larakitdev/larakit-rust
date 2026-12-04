@@ -23,6 +23,53 @@ pub(crate) struct FileSettings {
     image: bool,
     disk: Option<&'static str>,
     dir: Option<&'static str>,
+    keep: bool,
+}
+
+/// Where a record keeps the files of one field, to delete the ones it lets go of.
+pub(crate) struct Kept<M> {
+    disk: Option<&'static str>,
+    dir: String,
+    read: super::Read<M>,
+}
+
+/// The files of a record's fields, as (disk, path), that Larakit may delete: only those in the
+/// field's own folder.
+pub(crate) fn stored<M>(kept: &[Kept<M>], m: &M) -> Vec<(Option<&'static str>, String)> {
+    let mut list = Vec::new();
+    for k in kept {
+        for path in paths(&(k.read)(m)) {
+            if path.starts_with(&k.dir) && !path.contains("..") {
+                list.push((k.disk, path));
+            }
+        }
+    }
+    list
+}
+
+/// Deletes the files a record held and holds no more, once the transaction commits. A file
+/// that can't be deleted stays: the change itself is saved.
+pub(crate) async fn let_go(
+    had: Vec<(Option<&'static str>, String)>,
+    now: Vec<(Option<&'static str>, String)>,
+) -> laravel::Result<()> {
+    let gone: Vec<_> = had.into_iter().filter(|h| !now.contains(h)).collect();
+    if gone.is_empty() {
+        return Ok(());
+    }
+    laravel::db::after_commit(move || async move {
+        for (disk, path) in gone {
+            let disk = match disk {
+                Some(name) => storage::disk(name),
+                None => storage::default_disk(),
+            };
+            if let Ok(disk) = disk {
+                let _ = disk.delete(&path).await;
+            }
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// Uploads a file to a storage disk. The model keeps its path, or a list of paths with
@@ -40,6 +87,7 @@ pub fn file_upload<M, V: Into<Value>>(
             image: false,
             disk: None,
             dir: None,
+            keep: false,
         }),
         ..field("file", key, label, read)
     }
@@ -57,6 +105,12 @@ impl<M> Field<M> {
     /// Where the files go, such as `"avatars"`.
     pub fn directory(self, dir: &'static str) -> Self {
         self.files(|s| s.dir = Some(dir.trim_matches('/')))
+    }
+
+    /// Keeps the old file when the record gets a new one or is deleted. By default Larakit
+    /// deletes it, once the change is saved.
+    pub fn keep_files(self) -> Self {
+        self.files(|s| s.keep = true)
     }
 
     /// The storage disk of the files, such as `"public"`. The default disk is the default.
@@ -154,6 +208,22 @@ struct Upload {
 impl<M: Model> Resource<M> {
     fn dir_of(&self, s: &FileSettings) -> &'static str {
         s.dir.unwrap_or(self.name)
+    }
+
+    /// The file fields whose old files are deleted.
+    pub(crate) fn kept(&self) -> Vec<Kept<M>> {
+        let files = self
+            .fields
+            .iter()
+            .filter_map(|f| Some((f, f.file.as_ref()?)));
+        files
+            .filter(|(_, s)| !s.keep)
+            .map(|(f, s)| Kept {
+                disk: s.disk,
+                dir: format!("{}/", self.dir_of(s)),
+                read: f.read.clone(),
+            })
+            .collect()
     }
 
     /// Refuses a form that points at a file that this visitor did not upload and the record does

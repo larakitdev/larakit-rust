@@ -456,6 +456,8 @@ pub struct Resource<M: Model> {
     global: bool,
     delete: Option<Remove<M>>,
     may_delete: Arc<std::sync::RwLock<Option<RecordRule<M>>>>,
+    /// The file fields, known once the screen is checked, for the delete actions.
+    kept: Arc<OnceLock<Vec<upload::Kept<M>>>>,
     create: Option<Create<M>>,
     update: Option<Update<M>>,
     can_create: Rule,
@@ -497,6 +499,7 @@ impl<M: Model> Resource<M> {
             global: false,
             delete: None,
             may_delete: Arc::default(),
+            kept: Arc::default(),
             create: None,
             update: None,
             can_create: Arc::new(|_| true),
@@ -567,11 +570,17 @@ impl<M: Model> Resource<M> {
         };
         if !self.actions.iter().any(|a| a.name == "delete") {
             let one = delete.clone();
+            let kept = self.kept.clone();
             let mut a = Action::new("delete", "Delete", move |m: M| {
                 let one = one.clone();
+                let kept = kept.clone();
                 async move {
                     connection::<M>()?
-                        .transaction(async |_| one(m).await)
+                        .transaction(async |_| {
+                            let had = upload::stored(kept.get().map_or(&[], |k| k), &m);
+                            one(m).await?;
+                            upload::let_go(had, Vec::new()).await
+                        })
                         .await?;
                     Ok("Deleted.".to_string())
                 }
@@ -585,12 +594,16 @@ impl<M: Model> Resource<M> {
         }
         if !self.bulk.iter().any(|a| a.name == "delete") {
             let many = delete.clone();
+            let kept = self.kept.clone();
             let mut a = Bulk::new("delete", "Delete", move |items: Vec<M>| {
                 let many = many.clone();
+                let kept = kept.clone();
                 async move {
                     let done = items.len();
                     for m in items {
+                        let had = upload::stored(kept.get().map_or(&[], |k| k), &m);
                         many(m).await?;
+                        upload::let_go(had, Vec::new()).await?;
                     }
                     Ok(format!("{done} deleted."))
                 }
@@ -1149,6 +1162,7 @@ impl<M: Model> Resource<M> {
         // Validation reads the body, so it must not run while the row is locked.
         let write = update(request).await?;
         let connection = connection::<M>()?;
+        let kept = self.kept();
         // The lock keeps other writers out between the check and the write.
         connection
             .transaction(async |tx| {
@@ -1166,7 +1180,10 @@ impl<M: Model> Resource<M> {
                     let body = json!({ "message": "Someone else changed this record.", "version": now, "values": values });
                     return Ok(Json(body).into_response().with_status(409));
                 }
+                let had = upload::stored(&kept, &m);
                 let m = write(m).await?;
+                // Files the record let go of are deleted once the change is saved.
+                upload::let_go(had, upload::stored(&kept, &m)).await?;
                 Ok(Json(json!({ "id": M::META.key.get(&m).to_string() })).into_response())
             })
             .await
@@ -1288,6 +1305,7 @@ impl<M: Model> Screen for Resource<M> {
     }
 
     fn check(&self) -> Result<(), String> {
+        let _ = self.kept.set(self.kept());
         for c in &self.columns {
             c.check()?;
         }

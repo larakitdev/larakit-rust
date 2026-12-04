@@ -1352,6 +1352,29 @@ async fn uploads(app: Application) {
     assert_eq!(two.status().as_u16(), 422);
     let made = post(path.clone().into()).await;
     assert_eq!(made.status().as_u16(), 201);
+
+    // A file the record lets go of is deleted once the change is saved, and the rest when the
+    // record goes.
+    let id = made.json()["id"].as_str().unwrap().to_owned();
+    let next = send(Attachment::fake_image("b.png", 2, 2)).await;
+    let mine = next.session("larakit.uploads").cloned().unwrap();
+    let next = next.json()["value"].as_str().unwrap().to_owned();
+    let record: Value = app.get(format!("/admin/api/posts/{id}")).await.json();
+    let changed = app
+        .put(format!("/admin/api/posts/{id}"))
+        .header("x-larakit-version", record["version"].as_str().unwrap())
+        .with_session(serde_json::json!({ "larakit.uploads": mine }))
+        .json(serde_json::json!({ "title": "Cover", "status": "draft", "cover": next }))
+        .await;
+    assert_eq!(changed.status().as_u16(), 200);
+    disk.assert_missing(&path).await;
+    disk.assert_exists(&next).await;
+    let gone = app
+        .post(format!("/admin/api/posts/{id}/actions/delete"))
+        .json(serde_json::json!({}))
+        .await;
+    assert_eq!(gone.status().as_u16(), 200);
+    disk.assert_missing(&next).await;
 }
 
 #[test]
