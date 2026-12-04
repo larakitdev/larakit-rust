@@ -18,6 +18,10 @@ use crate::filter::Filter;
 use crate::form::{CREATE, EDIT, Form, Item, Place, guard, layout};
 use crate::permission::{Gate, Permission, allows, twice};
 
+mod upload;
+pub(crate) use upload::FileSettings;
+pub use upload::file_upload;
+
 pub(crate) const FIELD_TYPES: &[&str] = &[
     "text",
     "textarea",
@@ -31,6 +35,7 @@ pub(crate) const FIELD_TYPES: &[&str] = &[
     "datetime",
     "time",
     "hidden",
+    "file",
 ];
 const PAGE_SIZE: u64 = 25;
 const MAX_PAGE_SIZE: u64 = 500;
@@ -263,6 +268,7 @@ pub struct Field<M> {
     pub(crate) props: Option<Value>,
     pub(crate) form: Form,
     pub(crate) read: Read<M>,
+    pub(crate) file: Option<FileSettings>,
 }
 
 pub(crate) fn field<M, V: Into<Value>>(
@@ -280,6 +286,7 @@ pub(crate) fn field<M, V: Into<Value>>(
         props: None,
         form: Form::default(),
         read: Arc::new(move |m| read(m).into()),
+        file: None,
     }
 }
 
@@ -327,7 +334,8 @@ impl<M> Field<M> {
             .as_ref()
             .filter(|c| c.allowed(request));
         let new = new.map(|c| c.fields.iter().map(|f| f.define(request)).collect());
-        if let Some(select) = self.choosing.define(new) {
+        if self.define_file(&mut v) {
+        } else if let Some(select) = self.choosing.define(new) {
             v["select"] = select;
         }
         if let Some(start) = &self.start {
@@ -949,6 +957,7 @@ impl<M: Model> Resource<M> {
         let Some(create) = self.create.as_ref().filter(|_| self.may_create(&request)) else {
             return Err(laravel::abort(403));
         };
+        self.check_files(&request, None)?;
         let fields = self.guarded(CREATE, &request);
         let starts = fields
             .iter()
@@ -981,6 +990,7 @@ impl<M: Model> Resource<M> {
         else {
             return Err(laravel::abort(428));
         };
+        self.check_files(&request, Some(&m))?;
         let fields = self.guarded(EDIT, &request);
         let held = |m: &M| -> Map<String, Value> {
             let own = fields.iter().filter(|f| !f.form.secret());
@@ -1383,6 +1393,28 @@ impl<M: Model> Screen for Resource<M> {
                 async move {
                     s.seen(&request)?;
                     s.add_choice(&field, request).await
+                }
+            },
+        );
+        let s = self.clone();
+        route.post(
+            &format!("{base}/uploads/{{field}}"),
+            move |Params(field): Params<String>, request: Request| {
+                let s = s.clone();
+                async move {
+                    s.seen(&request)?;
+                    s.upload(&field, request).await
+                }
+            },
+        );
+        let s = self.clone();
+        route.get(
+            &format!("{base}/files/{{field}}"),
+            move |Params(field): Params<String>, request: Request| {
+                let s = s.clone();
+                async move {
+                    s.seen(&request)?;
+                    s.file(&field, &request)
                 }
             },
         );

@@ -143,7 +143,7 @@ pub(crate) struct Choosing {
     searchable: bool,
     native: bool,
     clearable: bool,
-    max_items: usize,
+    pub max_items: usize,
     pub placeholder: &'static str,
 }
 

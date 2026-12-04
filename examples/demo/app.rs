@@ -7,10 +7,10 @@ mod stars;
 use larakit::{
     Choice, DateRange, EDIT, Layout, Link, Notification, Notifications, Panel, Point, Resource,
     Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series, contains, custom,
-    custom_field, date_filter, date_picker, date_time_picker, dates, items, line_chart,
-    line_series, list, nothing, radio, section, select, select_filter, select_filter_from,
-    select_from, select_many, stats, tab, tabs, text, text_input, textarea, toggle, toggle_buttons,
-    toggle_filter, yes_no_filter,
+    custom_field, date_filter, date_picker, date_time_picker, dates, file_upload, image, items,
+    line_chart, line_series, list, nothing, radio, section, select, select_filter,
+    select_filter_from, select_from, select_many, stats, tab, tabs, text, text_input, textarea,
+    toggle, toggle_buttons, toggle_filter, yes_no_filter,
 };
 use laravel::Application;
 use laravel::db;
@@ -45,6 +45,7 @@ pub struct Post {
     pub remind_at: Option<Timestamp>,
     pub code: String,
     pub internal: String,
+    pub cover: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     #[belongs_to]
@@ -111,6 +112,8 @@ pub struct PostInput {
     pub code: Option<String>,
     #[validate(max_length(20))]
     pub internal: Option<String>,
+    #[validate(max_length(255))]
+    pub cover: Option<String>,
     #[validate(min_length(8))]
     pub pass: Option<String>,
 }
@@ -155,6 +158,7 @@ pub fn posts() -> Resource<Post> {
             .description(|p: &Post| p.note.clone())
             .hidden(),
         text("internal", "Internal", |p: &Post| p.internal.clone()).hidden(),
+        image("cover", "Cover", |p: &Post| p.cover.clone()).toggleable(),
     ])
     .filters([
         select_filter(
@@ -256,6 +260,9 @@ pub fn posts() -> Resource<Post> {
                         p.rating.clone()
                     })
                     .props(serde_json::json!({ "max": 5 })),
+                    file_upload("cover", "Cover", |p: &Post| p.cover.clone())
+                        .image()
+                        .max_size(2048),
                 ]
             ),
             tab(
@@ -337,6 +344,7 @@ pub fn posts() -> Resource<Post> {
                 remind_at: input.remind_at,
                 code: input.code.unwrap_or_default(),
                 internal: input.internal.unwrap_or_default(),
+                cover: input.cover.unwrap_or_default(),
             })
             .await?;
             post.topics().sync(input.topics.unwrap_or_default()).await?;
@@ -359,6 +367,7 @@ pub fn posts() -> Resource<Post> {
                 remind_at: input.remind_at,
                 code: input.code.unwrap_or_default(),
                 internal: input.internal.unwrap_or_default(),
+                cover: input.cover.unwrap_or_default(),
                 user_id: user_id,
                 category: category,
                 tags: tags,

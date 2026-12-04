@@ -27,6 +27,15 @@ impl<M: Send + 'static> Action<M> {
         Fut: Future<Output = laravel::Result<String>> + Send + 'static,
     {
         let fields: Arc<Vec<Field<()>>> = Arc::new(fields.into_iter().collect());
+        if let Some(f) = fields
+            .iter()
+            .find(|f| f.file.is_some() || f.kind == "hidden")
+        {
+            panic!(
+                "larakit: action {name}: field {} of an action's form can't be hidden or upload files",
+                f.key
+            );
+        }
         let kinds = fields.iter().map(|f| f.kind).collect();
         let run = Arc::new(run);
         let mut action = Self::new(name, label, |_: M| async { Err(laravel::abort(422)) });

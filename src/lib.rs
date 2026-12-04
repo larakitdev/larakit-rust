@@ -47,8 +47,8 @@ pub use permission::{Permission, user_id};
 use plugin::{Installed, segment};
 pub use plugin::{Plugin, Preset};
 pub use resource::{
-    Column, Field, Resource, Screen, badge, boolean, color, contains, custom, custom_field, image,
-    text, text_input, textarea,
+    Column, Field, Resource, Screen, badge, boolean, color, contains, custom, custom_field,
+    file_upload, image, text, text_input, textarea,
 };
 pub use roles::{Role, Roles, delete_role, give_role, roles_of, save_role, take_role};
 use serde_json::json;
@@ -98,7 +98,10 @@ pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' '
 impl Middleware for Guard {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let request = permission::log_in(request).await;
-        let (api, page) = (request.path().starts_with(&*self.api), request.path() == &*self.page);
+        let (api, page) = (
+            request.path().starts_with(&*self.api),
+            request.path() == &*self.page,
+        );
         if !(self.access)(&request) {
             return match &self.login {
                 // The UI keeps an open form and says where to sign in again.

@@ -577,8 +577,14 @@ fn plugins_are_checked() {
 #[laravel::test(app = create)]
 async fn security_headers(app: Application) {
     let page = app.get("/admin").await;
-    let csp = page.headers()["content-security-policy"].to_str().unwrap().to_string();
-    assert!(csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"), "{csp}");
+    let csp = page.headers()["content-security-policy"]
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"),
+        "{csp}"
+    );
     let api = app.get("/admin/api/posts").await;
     let headers = api.headers();
     assert_eq!(headers["cache-control"], "no-store");
@@ -1128,4 +1134,56 @@ async fn unreadable_roles_give_nothing(app: Application) {
         status(app.get("/admin/api/posts").header("x-user", "7").await),
         403
     );
+}
+
+#[laravel::test(app = create)]
+async fn uploads(app: Application) {
+    use laravel::http::client::Attachment;
+    let disk = laravel::storage::fake("local").unwrap();
+    let url = "/admin/api/posts/uploads/cover";
+    let send = |file: Attachment| {
+        app.post(url)
+            .header("accept", "application/json")
+            .attach("file", file)
+    };
+    // Only the kinds of file the field accepts.
+    let text = send(Attachment::from_data("just text", "a.png")).await;
+    assert_eq!(text.status().as_u16(), 422);
+    let other = app
+        .post("/admin/api/posts/uploads/title")
+        .attach("file", Attachment::fake_image("a.png", 2, 2))
+        .await;
+    assert_eq!(other.status().as_u16(), 404);
+
+    let done = send(Attachment::fake_image("a.png", 2, 2)).await;
+    assert_eq!(done.status().as_u16(), 201);
+    let mine = done.session("larakit.uploads").cloned().unwrap();
+    let body: Value = done.json();
+    let path = body["value"].as_str().unwrap().to_owned();
+    assert_eq!(body["name"], "a.png");
+    disk.assert_exists(&path).await;
+    let file = app
+        .get(format!("/admin/api/posts/files/cover?path={path}"))
+        .await;
+    assert_eq!(file.status().as_u16(), 200);
+    assert!(
+        file.header("content-security-policy")
+            .unwrap()
+            .starts_with("sandbox")
+    );
+    let outside = app.get("/admin/api/posts/files/cover?path=../.env").await;
+    assert_eq!(outside.status().as_u16(), 404);
+
+    // A path this visitor did not upload is refused; their own is kept.
+    let post = |cover: Value| {
+        app.post("/admin/api/posts")
+            .with_session(serde_json::json!({ "larakit.uploads": mine.clone() }))
+            .json(serde_json::json!({ "title": "Cover", "status": "draft", "cover": cover }))
+    };
+    let foreign = post("posts/someone-elses.png".into()).await;
+    assert_eq!(foreign.status().as_u16(), 422);
+    let two = post(serde_json::json!([path, path])).await;
+    assert_eq!(two.status().as_u16(), 422);
+    let made = post(path.clone().into()).await;
+    assert_eq!(made.status().as_u16(), 201);
 }
