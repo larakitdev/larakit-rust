@@ -285,7 +285,7 @@ impl Installed {
         let built_in: &[&str] = match place {
             "column" => &["text", "badge", "boolean", "image", "color"],
             "field" => crate::resource::FIELD_TYPES,
-            _ => &["stats", "bar", "line", "list"],
+            _ => &["stats", "bar", "line", "column", "doughnut", "list"],
         };
         if built_in.contains(&kind) || self.types.contains(&format!("{place} {kind}")) {
             return Ok(());

@@ -23,8 +23,8 @@ use bar::FindVisitor;
 pub use bar::{ICONS, Link, Notification, Notifications, Visitor};
 pub use choice::{Choice, nothing, select, select_from, select_many, select_search};
 pub use dashboard::{
-    Point, Series, Stat, Widget, bar_chart, bar_series, custom_widget, line_chart, line_series,
-    list, stats,
+    Point, Series, Stat, Widget, bar_chart, bar_series, column_chart, column_series, custom_widget,
+    doughnut_chart, line_chart, line_series, list, stats,
 };
 pub use dates::{DateRange, dates};
 pub use filter::{

@@ -7,7 +7,7 @@ use laravel::model::Model;
 use serde_json::{Value, json};
 
 use crate::action::BoxFuture;
-use crate::column::cells;
+use crate::column::{TONES, cells};
 use crate::dates::{CHOSEN, DateRange};
 use crate::permission::{Gate, allows};
 use crate::plugin::Installed;
@@ -34,6 +34,8 @@ pub struct Widget {
     allow: Arc<dyn Fn(&Request) -> bool + Send + Sync>,
     pub(crate) gate: Gate,
     load: Load,
+    screen: &'static str,
+    links: Vec<Value>,
 }
 
 /// One number on the dashboard.
@@ -42,6 +44,10 @@ pub struct Stat {
     value: Value,
     note: String,
     screen: &'static str,
+    href: String,
+    icon: &'static str,
+    color: &'static str,
+    chart: Vec<Value>,
 }
 
 impl Stat {
@@ -52,6 +58,10 @@ impl Stat {
             value: value.into(),
             note: String::new(),
             screen: "",
+            href: String::new(),
+            icon: "",
+            color: "",
+            chart: Vec::new(),
         }
     }
 
@@ -66,12 +76,38 @@ impl Stat {
         self.screen = screen;
         self
     }
+
+    /// Where the number links to instead of a screen: an address in the panel, such as
+    /// `orders/12` or `orders?filter.status=pending`, or a full web address.
+    pub fn href(mut self, href: impl Into<String>) -> Self {
+        self.href = href.into();
+        self
+    }
+
+    /// An icon beside the label.
+    pub fn icon(mut self, icon: &'static str) -> Self {
+        self.icon = icon;
+        self
+    }
+
+    /// Colors the note and the chart: gray, primary, info, success, warning or danger.
+    pub fn color(mut self, color: &'static str) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// A small line under the number, oldest value first. Values are numbers, such as `u64` or `f64`.
+    pub fn chart(mut self, values: impl IntoIterator<Item = impl Into<Value>>) -> Self {
+        self.chart = values.into_iter().map(Into::into).collect();
+        self
+    }
 }
 
-/// One bar of a bar chart, or one point of a line chart.
+/// One bar of a bar chart, one point of a line chart or one slice of a doughnut.
 pub struct Point {
     label: String,
     value: Value,
+    href: String,
 }
 
 impl Point {
@@ -80,7 +116,15 @@ impl Point {
         Self {
             label: label.into(),
             value: value.into(),
+            href: String::new(),
         }
+    }
+
+    /// Where the bar or slice links to: an address in the panel, such as
+    /// `orders?filter.status=cancelled`, or a full web address.
+    pub fn href(mut self, href: impl Into<String>) -> Self {
+        self.href = href.into();
+        self
     }
 }
 
@@ -115,10 +159,27 @@ where
     Widget::new(name, label, "stats", move || {
         let stats = load();
         Box::pin(async move {
+            let stats = stats.await?;
+            for s in &stats {
+                if !s.color.is_empty() && !TONES.contains(&s.color) {
+                    return Err(laravel::Error::msg(format!(
+                        "larakit: widget {name}: {:?} has the color {:?}, use one of {TONES:?}",
+                        s.label, s.color
+                    )));
+                }
+                if !s.chart.iter().all(Value::is_number) {
+                    return Err(laravel::Error::msg(format!(
+                        "larakit: widget {name}: a chart value of {:?} is not a finite number",
+                        s.label
+                    )));
+                }
+            }
             let stats: Vec<Value> = stats
-                .await?
                 .into_iter()
-                .map(|s| json!({ "label": s.label, "value": s.value, "note": s.note, "screen": s.screen }))
+                .map(|s| {
+                    json!({ "label": s.label, "value": s.value, "note": s.note, "screen": s.screen,
+                        "href": s.href, "icon": s.icon, "color": s.color, "chart": s.chart })
+                })
                 .collect();
             Ok(json!({ "stats": stats }))
         })
@@ -147,6 +208,43 @@ where
     F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
 {
     chart("line", name, label, load)
+}
+
+/// Compares values in upright bars, often one for each day or month.
+pub fn column_chart<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart("column", name, label, load)
+}
+
+/// Shows how a whole is split. Values can't be below zero. Past 4 slices, the smallest are
+/// shown together as "Other".
+pub fn doughnut_chart<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart("doughnut", name, label, load)
+}
+
+/// Compares up to 4 values for each label in upright bars. `load` answers the labels and the series.
+pub fn column_series<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    series_chart("column", name, label, load)
 }
 
 /// Compares up to 4 values for each label. `load` answers the labels and the series.
@@ -235,9 +333,17 @@ where
                     p.label
                 )));
             }
+            if kind == "doughnut"
+                && let Some(p) = points.iter().find(|p| p.value.as_f64() < Some(0.0))
+            {
+                return Err(laravel::Error::msg(format!(
+                    "larakit: widget {name}: the value of {:?} is below zero",
+                    p.label
+                )));
+            }
             let points: Vec<Value> = points
                 .into_iter()
-                .map(|p| json!({ "label": p.label, "value": p.value }))
+                .map(|p| json!({ "label": p.label, "value": p.value, "href": p.href }))
                 .collect();
             Ok(json!({ "points": points }))
         })
@@ -307,7 +413,23 @@ impl Widget {
             allow: Arc::new(|_| true),
             gate: None,
             load: Arc::new(load),
+            screen: "",
+            links: Vec::new(),
         }
+    }
+
+    /// Makes the rows of a [`list`] open their records on that screen.
+    pub fn screen(mut self, name: &'static str) -> Self {
+        self.screen = name;
+        self
+    }
+
+    /// Adds a link to the widget's top corner, such as "View all". `href` is an address in the
+    /// panel, such as `orders` or `orders?filter.status=pending`, or a full web address.
+    pub fn link(mut self, label: impl Into<String>, href: impl Into<String>) -> Self {
+        self.links
+            .push(json!({ "label": label.into(), "href": href.into() }));
+        self
     }
 
     /// Makes the widget as wide as the page.
@@ -330,6 +452,12 @@ impl Widget {
 
     pub(crate) fn check(&self, installed: &Installed) -> Result<(), String> {
         installed.check("widget", self.kind)?;
+        if !self.screen.is_empty() && self.kind != "list" {
+            return Err(format!(
+                "larakit: widget {}: only a list opens records of a screen",
+                self.name
+            ));
+        }
         for kind in &self.types {
             installed.check("column", kind)?;
         }
@@ -353,7 +481,8 @@ impl Widget {
     }
 
     pub(crate) fn define(&self) -> Value {
-        json!({ "name": self.name, "label": self.label, "type": self.kind, "wide": self.wide, "poll": self.poll })
+        json!({ "name": self.name, "label": self.label, "type": self.kind, "wide": self.wide, "poll": self.poll,
+            "screen": self.screen, "links": self.links })
     }
 
     /// `days` is how many the date filter starts with, 0 without one.

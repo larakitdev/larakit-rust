@@ -2,7 +2,8 @@
 mod app;
 
 use larakit::{
-    Panel, Point, Series, Theme, Widget, bar_chart, bar_series, dates, line_series, list, text,
+    Panel, Point, Series, Stat, Theme, Widget, bar_chart, bar_series, column_chart, dates,
+    doughnut_chart, line_series, list, stats, text,
 };
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -381,6 +382,101 @@ fn widgets_are_checked() {
     assert!(bad(vec![many(101)]));
     assert!(!bad(vec![bar("a").poll(5), bar("b")]));
     assert!(!bad(vec![many(100)]));
+    assert!(bad(vec![bar("a").screen("posts")]));
+    assert!(!bad(vec![many(5).screen("posts")]));
+}
+
+fn kinds() -> Application {
+    let mut widgets = app::dashboard();
+    widgets.push(
+        list(
+            "recent",
+            "Recent",
+            3,
+            app::Post::query,
+            [text("title", "Title", |p: &app::Post| p.title.clone())],
+        )
+        .screen("posts")
+        .link("View all", "posts?sort=-id")
+        .link("Drafts", "posts?filter.status=draft"),
+    );
+    widgets.push(doughnut_chart("split", "Split", || async {
+        Ok(vec![
+            Point::new("a", 2).href("posts?filter.status=draft"),
+            Point::new("b", 0),
+        ])
+    }));
+    widgets.push(doughnut_chart("below", "", || async {
+        Ok(vec![Point::new("a", -1)])
+    }));
+    widgets.push(column_chart("days", "Days", || async {
+        Ok(vec![Point::new("Mon", -3)])
+    }));
+    widgets.push(stats("fancy", "", || async {
+        Ok(vec![
+            Stat::new("A", 1)
+                .icon("star")
+                .color("success")
+                .chart([1, 2])
+                .href("posts/1"),
+        ])
+    }));
+    widgets.push(stats("pink", "", || async {
+        Ok(vec![Stat::new("A", 1).color("pink")])
+    }));
+    widgets.push(stats("spark-nan", "", || async {
+        Ok(vec![Stat::new("A", 1).chart([f64::NAN])])
+    }));
+    let panel = app::panel(|_| true).dashboard(widgets);
+    app::configure_with(panel)
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+#[laravel::test(app = kinds)]
+async fn widget_links_and_kinds(app: Application) {
+    let panel = app.get("/admin/api/panel").await.json();
+    let widget = |name: &str| {
+        panel["dashboard"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|w| w["name"] == name)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(
+        widget("recent"),
+        serde_json::json!({"name": "recent", "label": "Recent", "type": "list", "wide": false, "poll": 0, "screen": "posts",
+            "links": [{"label": "View all", "href": "posts?sort=-id"}, {"label": "Drafts", "href": "posts?filter.status=draft"}]})
+    );
+    assert_eq!(
+        widget("split"),
+        serde_json::json!({"name": "split", "label": "Split", "type": "doughnut", "wide": false, "poll": 0, "screen": "", "links": []})
+    );
+    for (name, want) in [
+        (
+            "split",
+            serde_json::json!({"points": [{"label": "a", "value": 2, "href": "posts?filter.status=draft"}, {"label": "b", "value": 0, "href": ""}]}),
+        ),
+        (
+            "days",
+            serde_json::json!({"points": [{"label": "Mon", "value": -3, "href": ""}]}),
+        ),
+        (
+            "fancy",
+            serde_json::json!({"stats": [{"label": "A", "value": 1, "note": "", "screen": "", "href": "posts/1", "icon": "star", "color": "success", "chart": [1, 2]}]}),
+        ),
+    ] {
+        let got = app.get(format!("/admin/api/dashboard/{name}")).await.json();
+        assert_eq!(got, want, "{name}");
+    }
+    for name in ["below", "pink", "spark-nan"] {
+        let url = format!("/admin/api/dashboard/{name}");
+        assert_eq!(app.get(&url).await.status().as_u16(), 500, "{name}");
+    }
 }
 
 fn broken() -> Application {
