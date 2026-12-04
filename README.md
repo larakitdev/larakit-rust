@@ -16,7 +16,7 @@ npx larakit install
 ```
 
 The command writes the panel to `src/admin.rs`, registers it in your application and adds this crate.
-It shows every change and asks first. To do it by hand, `cargo add larakit@0.1.0-beta.1`, then:
+It shows every change and asks first. To do it by hand, `cargo add larakit@0.1.0-beta.2`, then:
 
 ```rust
 use larakit::Panel;

@@ -65,10 +65,10 @@ fn dig<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
 
 #[laravel::test(app = create)]
 async fn conformance(app: Application) {
-    let cases: Value = serde_json::from_str(
-        &std::fs::read_to_string("../protocol/conformance/cases.json").unwrap(),
-    )
-    .unwrap();
+    let Some(cases) = protocol_file("../protocol/conformance/cases.json") else {
+        return;
+    };
+    let cases: Value = serde_json::from_str(&cases).unwrap();
     let mut problems = Vec::new();
     // A saved value goes into paths and headers as text, and replaces a whole "$name" in a
     // body or an expectation, keeping its type.
@@ -210,8 +210,10 @@ fn themes_are_checked() {
 
 #[test]
 fn theme_names_match_the_protocol() {
-    let names: Value =
-        serde_json::from_str(&std::fs::read_to_string("../protocol/theme.json").unwrap()).unwrap();
+    let Some(names) = protocol_file("../protocol/theme.json") else {
+        return;
+    };
+    let names: Value = serde_json::from_str(&names).unwrap();
     assert_eq!(names["presets"], serde_json::json!(larakit::PRESETS));
     assert_eq!(names["tokens"], serde_json::json!(larakit::TOKENS));
 }
@@ -1438,4 +1440,17 @@ fn global_search_needs_a_searchable_column() {
         .check()
         .unwrap_err();
     assert!(err.contains("needs a searchable column"), "{err}");
+}
+
+/// Reads a file of the shared protocol, which only the Larakit repository has: the read-only
+/// larakit-rust copy skips the tests that need it.
+fn protocol_file(path: &str) -> Option<String> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("skipped: the protocol files are in the Larakit repository");
+            None
+        }
+        Err(e) => panic!("{path}: {e}"),
+    }
 }
