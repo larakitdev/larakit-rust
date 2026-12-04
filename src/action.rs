@@ -18,6 +18,13 @@ pub struct Action<M> {
     pub confirm: &'static str,
     pub danger: bool,
     pub icon: &'static str,
+    /// The color of the button's icon and text: gray, primary, info, success, warning or danger.
+    pub color: &'static str,
+    /// Shows only the icon, with the label as its tooltip.
+    pub icon_only: bool,
+    /// `menu` or `row` for an action of a row. Empty lets the table decide: a row with more
+    /// than one such action puts them in a menu.
+    pub place: &'static str,
     authorize: Option<Check<M>>,
     run: Run<M>,
     pub(crate) auto: bool,
@@ -37,6 +44,9 @@ impl<M: 'static> Action<M> {
             confirm: "",
             danger: false,
             icon: "",
+            color: "",
+            icon_only: false,
+            place: "",
             authorize: None,
             run: Arc::new(move |m| Box::pin(run(m))),
             auto: false,
@@ -50,7 +60,7 @@ impl<M: 'static> Action<M> {
         self
     }
 
-    /// The picture on the button.
+    /// The picture on the button. Without one, the button shows its label only.
     pub fn icon(mut self, name: &'static str) -> Self {
         self.icon = name;
         self
@@ -58,6 +68,30 @@ impl<M: 'static> Action<M> {
 
     pub fn danger(mut self) -> Self {
         self.danger = true;
+        self
+    }
+
+    /// The color of the button's icon and text: gray, primary, info, success, warning or danger.
+    pub fn color(mut self, tone: &'static str) -> Self {
+        self.color = tone;
+        self
+    }
+
+    /// Shows only the icon, with the label as its tooltip.
+    pub fn icon_only(mut self) -> Self {
+        self.icon_only = true;
+        self
+    }
+
+    /// Puts the action of a row in its ⋮ menu.
+    pub fn in_menu(mut self) -> Self {
+        self.place = "menu";
+        self
+    }
+
+    /// Keeps the action of a row out of its ⋮ menu, as a button of its own.
+    pub fn outside(mut self) -> Self {
+        self.place = "row";
         self
     }
 
@@ -86,6 +120,10 @@ pub struct Bulk<M> {
     pub confirm: &'static str,
     pub danger: bool,
     pub icon: &'static str,
+    /// The color of the button's icon and text: gray, primary, info, success, warning or danger.
+    pub color: &'static str,
+    /// Shows only the icon, with the label as its tooltip.
+    pub icon_only: bool,
     authorize: Option<Check<M>>,
     run: RunBulk<M>,
     pub(crate) auto: bool,
@@ -104,6 +142,8 @@ impl<M: 'static> Bulk<M> {
             confirm: "",
             danger: false,
             icon: "",
+            color: "",
+            icon_only: false,
             authorize: None,
             run: Arc::new(move |items| Box::pin(run(items))),
             auto: false,
@@ -116,7 +156,7 @@ impl<M: 'static> Bulk<M> {
         self
     }
 
-    /// The picture on the button.
+    /// The picture on the button. Without one, the button shows its label only.
     pub fn icon(mut self, name: &'static str) -> Self {
         self.icon = name;
         self
@@ -124,6 +164,18 @@ impl<M: 'static> Bulk<M> {
 
     pub fn danger(mut self) -> Self {
         self.danger = true;
+        self
+    }
+
+    /// The color of the button's icon and text: gray, primary, info, success, warning or danger.
+    pub fn color(mut self, tone: &'static str) -> Self {
+        self.color = tone;
+        self
+    }
+
+    /// Shows only the icon, with the label as its tooltip.
+    pub fn icon_only(mut self) -> Self {
+        self.icon_only = true;
         self
     }
 

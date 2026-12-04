@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 use crate::action::{Action, BoxFuture, Bulk, execute};
 pub(crate) use crate::choice::select;
 use crate::choice::{ASKED, Choice, Choosing, Remote, SHOWN};
-use crate::column::{Look, cells};
+use crate::column::{Look, TONES, cells};
 use crate::filter::Filter;
 use crate::form::{CREATE, EDIT, Form, Item, Place, guard, layout};
 use crate::permission::{Gate, Permission, allows, twice};
@@ -48,8 +48,52 @@ pub(crate) type Read<M> = Arc<dyn Fn(&M) -> Value + Send + Sync>;
 type Rule = Arc<dyn Fn(&Request) -> bool + Send + Sync>;
 type RecordRule<M> = Arc<dyn Fn(&Request, &M) -> bool + Send + Sync>;
 
+/// Changes a row's View or Edit button. Fields left empty keep what it has.
+#[derive(Clone, Debug, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Button {
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub label: &'static str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub icon: &'static str,
+    /// The color of the icon and text: gray, primary, info, success, warning or danger.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub color: &'static str,
+    /// Shows only the icon, with the label as its tooltip.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub icon_only: bool,
+    /// Shows only the label.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_icon: bool,
+    /// Puts the button in the row's ⋮ menu.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub in_menu: bool,
+}
+
+/// Checks how an action's button looks.
+fn looks(kind: &str, name: &str, color: &str, icon_only: bool, icon: &str) -> Result<(), String> {
+    if !color.is_empty() && !TONES.contains(&color) {
+        return Err(format!("larakit: {kind} {name:?} has no color {color:?}"));
+    }
+    if icon_only && icon.is_empty() {
+        return Err(format!(
+            "larakit: {kind} {name:?} shows only its icon, so it needs one"
+        ));
+    }
+    Ok(())
+}
+
 fn define_action<M: 'static>(a: &Action<M>, request: &Request) -> Value {
     let mut v = json!({ "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon });
+    if !a.color.is_empty() {
+        v["color"] = a.color.into();
+    }
+    if a.icon_only {
+        v["iconOnly"] = true.into();
+    }
+    if !a.place.is_empty() {
+        v["place"] = a.place.into();
+    }
     if let Some((define, _, _)) = &a.form {
         v["form"] = define(request);
     }
@@ -368,6 +412,7 @@ pub struct Resource<M: Model> {
     sizes: Vec<u64>,
     size: Option<u64>,
     table: Map<String, Value>,
+    buttons: Vec<(&'static str, Button)>,
     viewable: bool,
     delete: Option<Remove<M>>,
     may_delete: Arc<std::sync::RwLock<Option<RecordRule<M>>>>,
@@ -406,6 +451,7 @@ impl<M: Model> Resource<M> {
             sizes: Vec::new(),
             size: None,
             table: Map::new(),
+            buttons: Vec::new(),
             viewable: false,
             delete: None,
             may_delete: Arc::default(),
@@ -556,6 +602,26 @@ impl<M: Model> Resource<M> {
     /// Shows the buttons of a row as icons only. A button without an icon keeps its text.
     pub fn icon_actions(mut self) -> Self {
         self.table.insert("iconActions".into(), true.into());
+        self
+    }
+
+    /// Changes the View button of each row, such as its color or whether it is in the ⋮ menu.
+    pub fn view_button(self, button: Button) -> Self {
+        self.button("viewButton", button)
+    }
+
+    /// Changes the Edit button of each row, such as its color or whether it is in the ⋮ menu.
+    pub fn edit_button(self, button: Button) -> Self {
+        self.button("editButton", button)
+    }
+
+    fn button(mut self, key: &'static str, button: Button) -> Self {
+        self.table.insert(
+            key.into(),
+            serde_json::to_value(&button).unwrap_or_default(),
+        );
+        self.buttons.retain(|(k, _)| *k != key);
+        self.buttons.push((key, button));
         self
     }
 
@@ -1172,6 +1238,27 @@ impl<M: Model> Screen for Resource<M> {
                     a.name, self.name
                 ));
             }
+            looks("bulk action", a.name, a.color, a.icon_only, a.icon)?;
+        }
+        for a in &self.actions {
+            looks("action", a.name, a.color, a.icon_only, a.icon)?;
+        }
+        for a in &self.headers {
+            looks("header action", a.name, a.color, a.icon_only, a.icon)?;
+        }
+        for (key, b) in &self.buttons {
+            let name = if *key == "viewButton" { "view" } else { "edit" };
+            if !b.color.is_empty() && !TONES.contains(&b.color) {
+                return Err(format!(
+                    "larakit: the {name} button has no color {:?}",
+                    b.color
+                ));
+            }
+            if b.icon_only && b.no_icon {
+                return Err(format!(
+                    "larakit: the {name} button can't be both an icon only and have no icon"
+                ));
+            }
         }
         let sort = self.sort.trim_start_matches('-');
         let sortable = |c: &Column<M>| c.key == sort && c.sort.is_some();
@@ -1249,6 +1336,7 @@ impl<M: Model> Screen for Resource<M> {
         actions
             .chain(bulk)
             .chain(headers)
+            .chain(self.buttons.iter().map(|(_, b)| b.icon))
             .chain([self.icon])
             .collect()
     }
@@ -1273,9 +1361,16 @@ impl<M: Model> Screen for Resource<M> {
             "headerActions": self.headers.iter()
                 .filter(|a| self.allows(request, &format!("action.{}", a.name)) && a.allowed(request, &()))
                 .map(|a| define_action(a, request)).collect::<Vec<_>>(),
-            "bulk": self.bulk.iter().map(|a| json!({
-                "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon,
-            })).collect::<Vec<_>>(),
+            "bulk": self.bulk.iter().map(|a| {
+                let mut v = json!({ "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon });
+                if !a.color.is_empty() {
+                    v["color"] = a.color.into();
+                }
+                if a.icon_only {
+                    v["iconOnly"] = true.into();
+                }
+                v
+            }).collect::<Vec<_>>(),
             "filters": self.filters.iter().map(|f| f.field.define(request)).collect::<Vec<_>>(),
             "sort": self.sort,
             "perPage": self.size(),

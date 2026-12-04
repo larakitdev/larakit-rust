@@ -1187,3 +1187,77 @@ async fn uploads(app: Application) {
     let made = post(path.clone().into()).await;
     assert_eq!(made.status().as_u16(), 201);
 }
+
+#[test]
+fn buttons_are_checked() {
+    use larakit::{Button, action::Action};
+    let note = || Action::new("note", "Note", |_: app::Post| async { Ok(String::new()) });
+    let posts = app::posts;
+    for (problem, posts) in [
+        (
+            r#"has no color "pink""#,
+            posts().actions(vec![note().color("pink")]),
+        ),
+        ("so it needs one", posts().actions(vec![note().icon_only()])),
+        (
+            "view button has no",
+            posts().view_button(Button {
+                color: "pink",
+                ..Default::default()
+            }),
+        ),
+        (
+            "both an icon only and",
+            posts().edit_button(Button {
+                icon_only: true,
+                no_icon: true,
+                ..Default::default()
+            }),
+        ),
+    ] {
+        let err = Panel::new("x", "/admin", |_| true)
+            .screen(posts)
+            .check()
+            .unwrap_err();
+        assert!(err.contains(problem), "{problem}: {err}");
+    }
+}
+
+fn buttons() -> Application {
+    use larakit::{Button, action::Action};
+    let posts = app::posts()
+        .actions(vec![
+            Action::new("ship", "Ship", |_: app::Post| async { Ok(String::new()) })
+                .icon("check")
+                .color("success")
+                .icon_only()
+                .in_menu(),
+        ])
+        .edit_button(Button {
+            color: "gray",
+            no_icon: true,
+            in_menu: true,
+            ..Default::default()
+        });
+    app::configure_with(
+        Panel::new("x", "/admin", |_| true)
+            .plugin(app::stars())
+            .screen(posts),
+    )
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+#[laravel::test(app = buttons)]
+async fn buttons_are_described(app: Application) {
+    let body: Value = app.get("/admin/api/panel").await.json();
+    let posts = &body["resources"][0];
+    assert_eq!(posts["actions"][0]["color"], "success");
+    assert_eq!(posts["actions"][0]["iconOnly"], true);
+    assert_eq!(posts["actions"][0]["place"], "menu");
+    assert_eq!(posts["table"]["editButton"]["color"], "gray");
+    assert_eq!(posts["table"]["editButton"]["noIcon"], true);
+    assert_eq!(posts["table"]["editButton"]["inMenu"], true);
+}

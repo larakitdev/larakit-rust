@@ -47,7 +47,7 @@ pub use permission::{Permission, user_id};
 use plugin::{Installed, segment};
 pub use plugin::{Plugin, Preset};
 pub use resource::{
-    Column, Field, Resource, Screen, badge, boolean, color, contains, custom, custom_field,
+    Button, Column, Field, Resource, Screen, badge, boolean, color, contains, custom, custom_field,
     file_upload, image, text, text_input, textarea,
 };
 pub use roles::{Role, Roles, delete_role, give_role, roles_of, save_role, take_role};
