@@ -13,7 +13,8 @@ pub struct Layout {
     pub topbar: String,
     /// `full` or `narrow`.
     pub width: String,
-    /// `dialog`, in the middle of the page, or `drawer`, at its side.
+    /// `dialog`, in the middle of the page, `drawer`, at its side, or `page`: each record has pages
+    /// of its own to create, view and edit it, with addresses that can be shared.
     pub form: String,
 }
 
@@ -31,10 +32,10 @@ impl Default for Layout {
 impl Layout {
     pub(crate) fn check(&self) -> Result<(), String> {
         for (name, value, known) in [
-            ("nav", &self.nav, ["side", "top"]),
-            ("topbar", &self.topbar, ["on", "off"]),
-            ("width", &self.width, ["full", "narrow"]),
-            ("form", &self.form, ["dialog", "drawer"]),
+            ("nav", &self.nav, &["side", "top"][..]),
+            ("topbar", &self.topbar, &["on", "off"]),
+            ("width", &self.width, &["full", "narrow"]),
+            ("form", &self.form, &["dialog", "drawer", "page"]),
         ] {
             if !known.contains(&value.as_str()) {
                 return Err(format!("larakit: unknown layout {name} {value:?}"));

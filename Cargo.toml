@@ -29,5 +29,5 @@ laravel-rust = { version = "0.2", default-features = false, features = ["databas
 brotli-decompressor = "5"
 
 [[example]]
-name = "demo"
-path = "examples/demo/main.rs"
+name = "testapp"
+path = "tests/testapp/run.rs"

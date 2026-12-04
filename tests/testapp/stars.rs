@@ -24,7 +24,7 @@ where
         async move { Ok(json!({ "average": average.await?, "max": 5 })) }
     };
     Plugin::new(include_str!("stars/larakit.json"))
-        .files(laravel::embed!("examples/demo/stars/assets"))
+        .files(laravel::embed!("tests/testapp/stars/assets"))
         .widget(custom_widget(
             "stars/average",
             "stars-average",

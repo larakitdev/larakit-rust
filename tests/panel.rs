@@ -1,4 +1,4 @@
-#[path = "../examples/demo/app.rs"]
+#[path = "../tests/testapp/app.rs"]
 mod app;
 
 use larakit::{
@@ -496,12 +496,12 @@ fn plugins_are_checked() {
     let gone = Plugin::new(
         r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"gone.js","columns":["a/b"]}"#,
     );
-    let files = laravel::embed!("examples/demo/stars/assets");
+    let files = laravel::embed!("tests/testapp/stars/assets");
     assert!(bad(panel().plugin(gone.files(files))).contains("gone.js is missing"));
     let name = Plugin::new(
         r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","columns":["a/b"]}"#,
     );
-    let files = laravel::embed!("examples/demo/stars/assets");
+    let files = laravel::embed!("tests/testapp/stars/assets");
     assert!(bad(panel().plugin(name.files(files))).contains("a/b"));
     assert!(bad(panel().plugin(app::stars()).plugin(app::stars())).contains("twice"));
     assert!(bad(panel().plugin(app::stars().preset("A b", Preset::default()))).contains("preset"));
@@ -525,7 +525,7 @@ fn plugins_are_checked() {
         let manifest = format!(
             r#"{{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","replaces":{replaces}}}"#
         );
-        Plugin::new(manifest.leak()).files(laravel::embed!("examples/demo/stars/assets"))
+        Plugin::new(manifest.leak()).files(laravel::embed!("tests/testapp/stars/assets"))
     };
     assert_eq!(replacing(r#"["nav", "form"]"#).check(), Ok(()));
     let unknown = panel().plugin(replacing(r#"["footer"]"#));
@@ -535,7 +535,7 @@ fn plugins_are_checked() {
     let other = Plugin::new(
         r#"{"id":"y","name":"y","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","replaces":["nav"]}"#,
     )
-    .files(laravel::embed!("examples/demo/stars/assets"));
+    .files(laravel::embed!("tests/testapp/stars/assets"));
     let both = panel().plugin(replacing(r#"["nav"]"#)).plugin(other);
     assert!(bad(both).contains("both replace nav"));
     let no_code = r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"replaces":["nav"]}"#;
@@ -550,7 +550,7 @@ fn plugins_are_checked() {
             ..Default::default()
         },
         larakit::Layout {
-            form: "page".into(),
+            form: "modal".into(),
             ..Default::default()
         },
     ] {
@@ -654,7 +654,7 @@ fn hidden() -> Application {
     let plugin = larakit::Plugin::new(
         r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","pages":["open","shut"]}"#,
     )
-    .files(laravel::embed!("examples/demo/stars/assets"))
+    .files(laravel::embed!("tests/testapp/stars/assets"))
     .page(larakit::Page::new("open", "Open", || async { Ok(serde_json::json!({})) }))
     .page(larakit::Page::new("shut", "Shut", || async { Ok(serde_json::json!({})) }).allow(|_| false));
     app::configure_with(app::panel(|_| true).plugin(plugin))

@@ -1,5 +1,5 @@
 use std::sync::{Arc, Mutex};
-// The demo application. It is open to everyone, so run it only on your own machine.
+// The application the tests run against: every feature, with the example plugin. It is open to everyone, so run it only on your own machine.
 use larakit::action::{Action, Bulk};
 #[path = "stars.rs"]
 mod stars;
@@ -644,7 +644,7 @@ pub fn configure(access: impl Fn(&Request) -> bool + Send + Sync + 'static) -> A
     configure_with(panel(access))
 }
 
-laravel::db::migrations!(fn migrations = "examples/demo/migrations");
+laravel::db::migrations!(fn migrations = "tests/testapp/migrations");
 
 pub fn configure_with(panel: Panel) -> ApplicationBuilder {
     Application::configure()
