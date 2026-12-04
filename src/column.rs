@@ -65,6 +65,12 @@ impl<M> Column<M> {
         self.set("format", "money").set("currency", currency)
     }
 
+    /// Says that the amount of [`Column::money`] is in cents, the smallest unit of its currency:
+    /// 1999 is €19.99. The browser divides it by 100, or by what the currency has, such as 1 for JPY.
+    pub fn cents(self) -> Self {
+        self.set("cents", true)
+    }
+
     /// Text before a value.
     pub fn prefix(self, text: &'static str) -> Self {
         self.set("prefix", text)
@@ -165,6 +171,9 @@ impl<M> Column<M> {
             && !(code.len() == 3 && code.bytes().all(|b| b.is_ascii_uppercase()))
         {
             return fail("a currency has three capital letters, such as EUR");
+        }
+        if l.contains_key("cents") && l.get("format").and_then(Value::as_str) != Some("money") {
+            return fail("only money is in cents");
         }
         let number = |name: &str| l.get(name).and_then(Value::as_u64).unwrap_or(0);
         if number("decimals") > 20 {

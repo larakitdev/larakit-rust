@@ -1498,3 +1498,16 @@ fn protocol_file(path: &str) -> Option<String> {
         Err(e) => panic!("{path}: {e}"),
     }
 }
+
+#[test]
+fn cents_are_for_money() {
+    let panel = |column: larakit::Column<app::Post>| {
+        Panel::new("x", "/admin", |_| true)
+            .screen(larakit::Resource::new("posts", "Posts", app::Post::query).columns([column]))
+            .check()
+    };
+    let title = || text("title", "Title", |p: &app::Post| p.title.clone());
+    assert_eq!(panel(title().money("EUR").cents()), Ok(()));
+    let got = panel(title().number(2).cents()).unwrap_err();
+    assert!(got.contains("only money"), "{got}");
+}
