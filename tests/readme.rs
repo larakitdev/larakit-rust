@@ -1,4 +1,4 @@
-//! The example in the README, so that it keeps working. Keep the two the same.
+//! The example of docs/getting-started/first-screen.md, so that it keeps working. Keep the two the same.
 
 use laravel::model::model;
 use laravel::time::Timestamp;
