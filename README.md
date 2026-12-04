@@ -128,7 +128,7 @@ There are also `bar_chart`, `line_chart`, `column_chart`, `doughnut_chart` and s
 ## More
 
 The [Larakit repository](https://github.com/larakitdev/larakit) has the full tour: themes and layouts,
-permissions and roles, plugins, large tables and the demo shop. Larakit needs Rust 1.99 or later and
-laravel-rust 0.2.
+permissions and roles, plugins and large tables. [larakitdev/demo](https://github.com/larakitdev/demo) is a full
+demo shop. Larakit needs Rust 1.99 or later and laravel-rust 0.2.
 
 MIT license. Laravel is a trademark of Laravel Holdings Inc. Larakit is an independent project.
