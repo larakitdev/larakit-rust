@@ -134,7 +134,8 @@ pub fn contains<M: Model>(column: ModelColumn<M, String>, text: &str) -> Conditi
         // The query itself reports the missing connection.
         return column.contains(text);
     };
-    let quote = match connection.driver() {
+    let driver = connection.driver();
+    let quote = match driver {
         Driver::MySql => "`",
         _ => "\"",
     };
@@ -145,20 +146,51 @@ pub fn contains<M: Model>(column: ModelColumn<M, String>, text: &str) -> Conditi
         .map(|part| format!("{quote}{}{quote}", part.replace(quote, &quote.repeat(2))))
         .collect::<Vec<_>>()
         .join(".");
+    let column = sql.clone();
     let mut text = text.to_owned();
     for (from, to) in FOLD {
         text = text.replace(from, to);
     }
     // Only letters that occur in the text matter, so the others cost nothing.
+    let mut letters = Vec::new();
     for (from, to) in FOLD {
         // The combining dot follows an i.
-        if text.contains(if to.is_empty() { "i" } else { to }) {
+        let letter = if to.is_empty() {
+            'i'
+        } else {
+            to.chars().next().unwrap_or('i')
+        };
+        if text.contains(letter) {
             sql = format!("replace({sql}, '{from}', '{to}')");
+            letters.push(letter);
         }
     }
-    db::raw!(db::sqlx::AssertSqlSafe(sql))
+    let exact = db::raw!(db::sqlx::AssertSqlSafe(sql))
         .into_expr()
-        .contains(text)
+        .contains(&text);
+    if driver != Driver::Postgres || letters.is_empty() {
+        return exact;
+    }
+    // A column inside replace(...) can't use an index. So on PostgreSQL the condition starts with
+    // an ilike on the column itself, which a pg_trgm index answers. The letters that fold are
+    // wildcards there, so it lets through a few rows too many, and the folded match keeps the
+    // right ones.
+    let mut rough = String::from("%");
+    for character in text.chars() {
+        if letters.contains(&character) {
+            rough.push('%');
+            continue;
+        }
+        if matches!(character, '\\' | '%' | '_') {
+            rough.push('\\');
+        }
+        rough.push(character);
+    }
+    rough.push('%');
+    db::raw!(db::sqlx::AssertSqlSafe(column))
+        .into_expr()
+        .like(rough)
+        & exact
 }
 
 /// One table column.
