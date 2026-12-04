@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/larakitdev/larakit/main/docs/images/icon.svg" alt="" width="64">
+
 # Larakit for Rust
 
 Admin panels for [Laravel Rust](https://laravel.com/rust): tables, forms, actions, dashboards, themes, plugins and
