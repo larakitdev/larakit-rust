@@ -952,7 +952,10 @@ async fn every_address_asks_can(app: Application) {
         .iter()
         .filter(|r| r.uri.starts_with("/admin/"))
         // The definition and the search ask each screen: see below and `search_asks_can`.
-        .filter(|r| r.uri != "/admin/api/panel" && r.uri != "/admin/api/search")
+        .filter(|r| {
+            !["/admin/api/panel", "/admin/api/search", "/admin/api/badges"]
+                .contains(&r.uri.as_str())
+        })
         // A plugin's own requests check for themselves.
         .filter(|r| !r.uri.starts_with("/admin/api/plugins/") || r.uri.contains("/pages/"))
         .map(|r| (r.methods.clone(), fill(&r.uri)))
@@ -1000,6 +1003,9 @@ fn search_denied() -> Application {
 async fn search_asks_can(app: Application) {
     let body: Value = app.get("/admin/api/search?q=post").await.json();
     assert_eq!(body["groups"], serde_json::json!([]));
+    // The menu has no number of a screen the visitor may not see.
+    let body: Value = app.get("/admin/api/badges").await.json();
+    assert_eq!(body["badges"], serde_json::json!({}));
 }
 
 fn one_permission() -> Application {

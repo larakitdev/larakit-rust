@@ -126,6 +126,7 @@ pub fn posts() -> Resource<Post> {
     })
     .icon("file")
     .group("Content")
+    .navigation_badge(|| async { Post::query().filter(Post::status.eq("draft")).count().await })
     .columns([
         text("title", "Title", |p: &Post| p.title.clone())
             .sortable(Post::title)

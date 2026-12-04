@@ -463,6 +463,21 @@ async fn search(
     Ok(json!({ "groups": groups }))
 }
 
+/// The numbers next to the screens in the menu. A screen without a number is left out.
+async fn badges(
+    screens: &[Arc<dyn Screen>],
+    request: &Request,
+) -> laravel::Result<serde_json::Value> {
+    let mut out = serde_json::Map::new();
+    for screen in screens {
+        let n = screen.badge(request).await?;
+        if n != 0 {
+            out.insert(screen.name().into(), n.into());
+        }
+    }
+    Ok(json!({ "badges": out }))
+}
+
 // The tables of the roles.
 laravel::db::migrations!(fn role_migrations = "migrations");
 
@@ -611,6 +626,11 @@ impl ServiceProvider for Panel {
                         async move { page.data(&request).await.map(Json) }
                     });
                 }
+                let counted = screens.clone();
+                route.get(&format!("{path}/api/badges"), move |request: Request| {
+                    let screens = counted.clone();
+                    async move { badges(&screens, &request).await.map(Json) }
+                });
                 let searched = screens.clone();
                 route.get(&format!("{path}/api/search"), move |request: Request| {
                     let screens = searched.clone();

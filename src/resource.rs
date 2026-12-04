@@ -458,6 +458,7 @@ pub struct Resource<M: Model> {
     may_delete: Arc<std::sync::RwLock<Option<RecordRule<M>>>>,
     /// The file fields, known once the screen is checked, for the delete actions.
     kept: Arc<OnceLock<Vec<upload::Kept<M>>>>,
+    count: Option<Count>,
     create: Option<Create<M>>,
     update: Option<Update<M>>,
     can_create: Rule,
@@ -500,6 +501,7 @@ impl<M: Model> Resource<M> {
             delete: None,
             may_delete: Arc::default(),
             kept: Arc::default(),
+            count: None,
             create: None,
             update: None,
             can_create: Arc::new(|_| true),
@@ -672,6 +674,17 @@ impl<M: Model> Resource<M> {
     /// Puts the screen below a heading in the menu.
     pub fn group(mut self, heading: &'static str) -> Self {
         self.group = heading;
+        self
+    }
+
+    /// Shows a number next to the screen in the menu, such as the posts that wait for review.
+    /// The menu reads it when the panel opens and again on every new page. A 0 shows nothing.
+    pub fn navigation_badge<F, Fut>(mut self, count: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<u64>> + Send + 'static,
+    {
+        self.count = Some(Arc::new(move || Box::pin(count())));
         self
     }
 
@@ -1294,7 +1307,17 @@ pub trait Screen: Send + Sync + 'static {
         request: &'a Request,
         text: &'a str,
     ) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<Option<Value>>> + Send + 'a>>;
+    /// The number next to the screen in the menu. It is 0 without one.
+    fn badge<'a>(
+        &'a self,
+        request: &'a Request,
+    ) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<u64>> + Send + 'a>>;
 }
+
+/// Counts what the menu shows next to a screen.
+type Count = Arc<
+    dyn Fn() -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<u64>> + Send>> + Send + Sync,
+>;
 
 /// How many records of a screen the panel's search shows.
 const FOUND: u64 = 5;
@@ -1444,6 +1467,18 @@ impl<M: Model> Screen for Resource<M> {
             .collect()
     }
 
+    fn badge<'a>(
+        &'a self,
+        request: &'a Request,
+    ) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<u64>> + Send + 'a>> {
+        Box::pin(async move {
+            match &self.count {
+                Some(count) if self.visible(request) => count().await,
+                _ => Ok(0),
+            }
+        })
+    }
+
     fn lookup<'a>(
         &'a self,
         request: &'a Request,
@@ -1528,6 +1563,9 @@ impl<M: Model> Screen for Resource<M> {
         });
         if self.global {
             v["globalSearch"] = true.into();
+        }
+        if self.count.is_some() {
+            v["badge"] = true.into();
         }
         v
     }
