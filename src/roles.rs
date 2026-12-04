@@ -1,0 +1,270 @@
+//! Roles and their permissions, kept in the database.
+use std::collections::HashSet;
+use std::future::Future;
+use std::sync::Arc;
+
+use laravel::db::{self, AnyTransaction};
+use laravel::http::Request;
+use laravel::validation::InvalidInput;
+
+use crate::action::BoxFuture;
+use crate::permission::{Gate, twice};
+
+type FindUser = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Option<String>>> + Send + Sync>;
+type FindSuper = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<bool>> + Send + Sync>;
+
+/// Keeps roles and their permissions in the database. With it, a visitor may do only what one
+/// of their roles gives, and the rules in code still apply. A visitor without a role sees an
+/// empty panel. Their tables come with them, in the application's migrations.
+#[derive(Clone)]
+pub struct Roles {
+    user: FindUser,
+    super_admin: Option<FindSuper>,
+}
+
+impl Roles {
+    /// `user` gives the visitor's id, as kept with their roles. `None` is nobody, who gets nothing.
+    pub fn new<F>(user: impl Fn(Request) -> F + Send + Sync + 'static) -> Self
+    where
+        F: Future<Output = laravel::Result<Option<String>>> + Send + 'static,
+    {
+        Self {
+            user: Arc::new(move |request| Box::pin(user(request))),
+            super_admin: None,
+        }
+    }
+
+    /// Roles for the user who is logged in, as [`user_id`](crate::user_id) gives them.
+    pub fn logged_in() -> Self {
+        Self::new(|request: Request| async move { Ok(crate::user_id(&request).map(str::to_owned)) })
+    }
+
+    /// Users who may do everything, by id. Like [`Roles::super_admin`], with a list.
+    pub fn super_admins<const N: usize>(self, ids: [&'static str; N]) -> Self {
+        let user = self.user.clone();
+        self.super_admin(move |request: Request| {
+            let user = user.clone();
+            async move {
+                Ok(user(request)
+                    .await?
+                    .is_some_and(|id| ids.contains(&id.as_str())))
+            }
+        })
+    }
+
+    /// Says who may do everything. It comes from code, never from the database.
+    /// The rules in code still apply to them.
+    pub fn super_admin<F>(mut self, check: impl Fn(Request) -> F + Send + Sync + 'static) -> Self
+    where
+        F: Future<Output = laravel::Result<bool>> + Send + 'static,
+    {
+        self.super_admin = Some(Arc::new(move |request| Box::pin(check(request))));
+        self
+    }
+
+    /// Reads what the visitor was given, once for the request. If it can't be read, nothing is.
+    pub(crate) async fn grant(&self, request: Request) -> Request {
+        let (request, copy) = twice(request);
+        let granted = self.granted(copy).await.unwrap_or_default();
+        let mut request = request.into_http();
+        request.extensions_mut().insert(granted);
+        Request::from_http(request)
+    }
+
+    async fn granted(&self, request: Request) -> laravel::Result<Granted> {
+        let (request, copy) = twice(request);
+        if let Some(check) = &self.super_admin
+            && check(copy).await?
+        {
+            return Ok(Granted {
+                all: true,
+                names: Arc::default(),
+            });
+        }
+        let Some(id) = (self.user)(request).await?.filter(|id| !id.is_empty()) else {
+            return Ok(Granted::default());
+        };
+        let rows = db::query!(
+            "SELECT p.permission FROM larakit_role_permissions p JOIN larakit_role_users u ON u.role_id = p.role_id WHERE u.user_id = {id}"
+        )
+        .select()
+        .await?;
+        let names = rows
+            .iter()
+            .map(|row| row.try_get::<String>("permission"))
+            .collect::<laravel::Result<HashSet<_>>>()?;
+        Ok(Granted {
+            all: false,
+            names: Arc::new(names),
+        })
+    }
+
+    /// Answers for a request that went through the panel. Anything else gets nothing.
+    pub(crate) fn gate() -> Gate {
+        Some(Arc::new(|request: &Request, permission: &str| {
+            request
+                .extension::<Granted>()
+                .is_some_and(|g| g.all || g.names.contains(permission))
+        }))
+    }
+}
+
+/// What one visitor may do.
+#[derive(Clone, Default)]
+struct Granted {
+    all: bool,
+    names: Arc<HashSet<String>>,
+}
+
+/// A named set of permissions.
+#[derive(Clone, Debug, Default)]
+pub struct Role {
+    pub name: String,
+    pub label: String,
+    pub permissions: Vec<String>,
+}
+
+/// Creates the tables of [`Roles`].
+pub(crate) async fn migrate_roles(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("larakit_roles", |t| {
+            t.id();
+            t.string("name").unique();
+            t.string("label");
+            t.string("tenant").nullable();
+            t.timestamps();
+        })
+        .await?;
+    tx.schema()
+        .create("larakit_role_permissions", |t| {
+            t.foreign_id("role_id")
+                .references("larakit_roles")
+                .cascade_on_delete();
+            t.string("permission");
+            t.unique(["role_id", "permission"]);
+        })
+        .await?;
+    tx.schema()
+        .create("larakit_role_users", |t| {
+            t.foreign_id("role_id")
+                .references("larakit_roles")
+                .cascade_on_delete();
+            t.string("user_id").index();
+            t.unique(["role_id", "user_id"]);
+        })
+        .await?;
+    Ok(())
+}
+
+fn no_role() -> laravel::Error {
+    InvalidInput::new()
+        .with("role", "There is no such role.")
+        .into()
+}
+
+async fn exists(tx: &mut AnyTransaction<'_>, name: &str) -> laravel::Result<bool> {
+    let found = db::query!(tx, "SELECT id FROM larakit_roles WHERE name = {name}")
+        .select_one()
+        .await?;
+    Ok(found.is_some())
+}
+
+/// Creates a role or replaces its label and permissions.
+pub async fn save_role(role: &Role) -> laravel::Result<()> {
+    if role.name.is_empty() {
+        return Err(InvalidInput::new()
+            .with("name", "A role needs a name.")
+            .into());
+    }
+    let (name, label) = (&role.name, &role.label);
+    db::transaction(async |tx| {
+            if exists(tx, name).await? {
+                db::query!(tx, "UPDATE larakit_roles SET label = {label} WHERE name = {name}")
+                    .update()
+                    .await?;
+            } else {
+                db::query!(tx, "INSERT INTO larakit_roles (name, label) VALUES ({name}, {label})")
+                    .insert()
+                    .await?;
+            }
+            db::query!(
+                tx,
+                "DELETE FROM larakit_role_permissions WHERE role_id IN (SELECT id FROM larakit_roles WHERE name = {name})"
+            )
+            .delete()
+            .await?;
+            let mut seen = HashSet::new();
+            for permission in role.permissions.iter().filter(|p| seen.insert(*p)) {
+                db::query!(
+                    tx,
+                    "INSERT INTO larakit_role_permissions (role_id, permission) SELECT id, {permission} FROM larakit_roles WHERE name = {name}"
+                )
+                .insert()
+                .await?;
+            }
+            Ok(())
+        })
+        .await
+}
+
+/// Deletes a role. The people who had it lose what it gave.
+pub async fn delete_role(name: &str) -> laravel::Result<()> {
+    db::transaction(async |tx| {
+            db::query!(
+                tx,
+                "DELETE FROM larakit_role_permissions WHERE role_id IN (SELECT id FROM larakit_roles WHERE name = {name})"
+            )
+            .delete()
+            .await?;
+            db::query!(
+                tx,
+                "DELETE FROM larakit_role_users WHERE role_id IN (SELECT id FROM larakit_roles WHERE name = {name})"
+            )
+            .delete()
+            .await?;
+            db::query!(tx, "DELETE FROM larakit_roles WHERE name = {name}")
+                .delete()
+                .await?;
+            Ok(())
+        })
+        .await
+}
+
+/// Gives a role to a user. It counts from their next request.
+pub async fn give_role(user: &str, role: &str) -> laravel::Result<()> {
+    db::transaction(async |tx| {
+            if !exists(tx, role).await? {
+                return Err(no_role());
+            }
+            db::query!(
+                tx,
+                "INSERT INTO larakit_role_users (role_id, user_id) SELECT r.id, {user} FROM larakit_roles r WHERE r.name = {role} AND NOT EXISTS (SELECT 1 FROM larakit_role_users u WHERE u.role_id = r.id AND u.user_id = {user})"
+            )
+            .insert()
+            .await?;
+            Ok(())
+        })
+        .await
+}
+
+/// Takes a role from a user. It counts from their next request.
+pub async fn take_role(user: &str, role: &str) -> laravel::Result<()> {
+    db::query!(
+        "DELETE FROM larakit_role_users WHERE user_id = {user} AND role_id IN (SELECT id FROM larakit_roles WHERE name = {role})"
+    )
+    .delete()
+    .await?;
+    Ok(())
+}
+
+/// The names of a user's roles.
+pub async fn roles_of(user: &str) -> laravel::Result<Vec<String>> {
+    let rows = db::query!(
+        "SELECT r.name FROM larakit_roles r JOIN larakit_role_users u ON u.role_id = r.id WHERE u.user_id = {user} ORDER BY r.name"
+    )
+    .select()
+    .await?;
+    rows.iter()
+        .map(|row| row.try_get::<String>("name"))
+        .collect()
+}

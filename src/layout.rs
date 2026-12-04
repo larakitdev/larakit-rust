@@ -1,0 +1,45 @@
+use serde::Serialize;
+
+/// What a plugin's script can replace. Part of the protocol.
+pub const PARTS: &[&str] = &["nav", "topbar", "table", "form", "dashboard"];
+
+/// How a panel's pages are arranged. A plugin can go further and replace whole parts of the UI.
+#[derive(Clone, Debug, Serialize)]
+pub struct Layout {
+    /// `side` or `top`.
+    pub nav: String,
+    /// `on` or `off`. Without it, the user menu, the bell and the other buttons are at the
+    /// bottom of the side menu.
+    pub topbar: String,
+    /// `full` or `narrow`.
+    pub width: String,
+    /// `dialog`, in the middle of the page, or `drawer`, at its side.
+    pub form: String,
+}
+
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            nav: "side".into(),
+            topbar: "on".into(),
+            width: "full".into(),
+            form: "dialog".into(),
+        }
+    }
+}
+
+impl Layout {
+    pub(crate) fn check(&self) -> Result<(), String> {
+        for (name, value, known) in [
+            ("nav", &self.nav, ["side", "top"]),
+            ("topbar", &self.topbar, ["on", "off"]),
+            ("width", &self.width, ["full", "narrow"]),
+            ("form", &self.form, ["dialog", "drawer"]),
+        ] {
+            if !known.contains(&value.as_str()) {
+                return Err(format!("larakit: unknown layout {name} {value:?}"));
+            }
+        }
+        Ok(())
+    }
+}

@@ -1,0 +1,511 @@
+//! Admin panels for Laravel for Rust.
+pub mod action;
+mod bar;
+mod choice;
+mod column;
+mod dashboard;
+mod dates;
+mod filter;
+mod form;
+mod layout;
+mod packed;
+mod page;
+mod permission;
+mod plugin;
+mod resource;
+mod roles;
+mod theme;
+
+use std::sync::Arc;
+
+use bar::FindVisitor;
+pub use bar::{ICONS, Link, Notification, Notifications, Visitor};
+pub use choice::{Choice, nothing, select, select_from, select_many, select_search};
+pub use dashboard::{
+    Point, Series, Stat, Widget, bar_chart, bar_series, custom_widget, line_chart, line_series,
+    list, stats,
+};
+pub use dates::{DateRange, dates};
+pub use filter::{
+    Filter, custom_filter, date_filter, select_filter, select_filter_from, toggle_filter,
+    yes_no_filter,
+};
+pub use form::{
+    CREATE, EDIT, FILLED, Group, Item, OneOf, checkbox, checkbox_list, date_picker,
+    date_time_picker, fieldset, grid, hidden_field, radio, section, time_picker, toggle,
+    toggle_buttons,
+};
+use laravel::container::Registrar;
+use laravel::foundation::ServiceProvider;
+use laravel::http::{IntoResponse, Json, Middleware, Next, Request, Response};
+use laravel::routing::Params;
+use laravel::view::Html;
+pub use layout::{Layout, PARTS};
+pub use page::Page;
+pub use permission::{Permission, user_id};
+use plugin::{Installed, segment};
+pub use plugin::{Plugin, Preset};
+pub use resource::{
+    Column, Field, Resource, Screen, badge, boolean, color, contains, custom, custom_field, image,
+    text, text_input, textarea,
+};
+pub use roles::{Role, Roles, delete_role, give_role, roles_of, save_role, take_role};
+use serde_json::json;
+pub use theme::{PRESETS, TOKENS, Theme, Tokens};
+
+type Access = Arc<dyn Fn(&Request) -> bool + Send + Sync>;
+
+/// A service provider that serves an admin panel.
+pub struct Panel {
+    name: String,
+    path: String,
+    access: Access,
+    theme: Theme,
+    layout: Layout,
+    screens: Vec<Arc<dyn Screen>>,
+    dashboard: Vec<Widget>,
+    dates: u32,
+    plugins: Vec<Plugin>,
+    user: Option<FindVisitor>,
+    user_menu: Vec<Link>,
+    links: Vec<Link>,
+    notifications: Option<Notifications>,
+    logo: &'static str,
+    logo_dark: &'static str,
+    favicon: &'static str,
+    icons: bar::Icons,
+    can: permission::Gate,
+    roles: Option<Roles>,
+}
+
+#[derive(Clone)]
+struct Guard(Access, Option<Roles>);
+
+impl Middleware for Guard {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let request = permission::log_in(request).await;
+        if !(self.0)(&request) {
+            return Err(laravel::abort(403));
+        }
+        let request = match &self.1 {
+            Some(roles) => roles.grant(request).await,
+            None => request,
+        };
+        Ok(next.run(request).await)
+    }
+}
+
+impl Panel {
+    /// `access` decides who may enter, so a panel is never open by accident.
+    pub fn new(
+        name: impl Into<String>,
+        path: impl Into<String>,
+        access: impl Fn(&Request) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            path: path.into(),
+            access: Arc::new(access),
+            theme: Theme::default(),
+            layout: Layout::default(),
+            screens: Vec::new(),
+            dashboard: Vec::new(),
+            dates: 0,
+            plugins: Vec::new(),
+            user: None,
+            user_menu: Vec::new(),
+            links: Vec::new(),
+            notifications: None,
+            logo: "",
+            logo_dark: "",
+            favicon: "",
+            icons: bar::Icons::new(),
+            can: None,
+            roles: None,
+        }
+    }
+
+    /// Decides permissions by name, such as `posts.update` or `widget.overview`. It comes
+    /// before the rules in code: both must agree. Without it, every permission is given.
+    /// [`Panel::permissions`] lists the names.
+    pub fn can(mut self, check: impl Fn(&Request, &str) -> bool + Send + Sync + 'static) -> Self {
+        self.can = Some(Arc::new(check));
+        self
+    }
+
+    /// Keeps roles and their permissions in the database, in place of [`Panel::can`].
+    /// Their tables come with them, in the application's migrations.
+    pub fn roles(mut self, roles: Roles) -> Self {
+        self.roles = Some(roles);
+        self
+    }
+
+    /// Every permission of the panel, in the order of the menu. They come from the screens,
+    /// pages and widgets, so they always match the code.
+    pub fn permissions(&self) -> Vec<Permission> {
+        let mut list: Vec<Permission> = self
+            .all_screens()
+            .iter()
+            .flat_map(|s| s.permissions())
+            .collect();
+        let installed = Installed::new(&self.plugins).map(|i| i.manifests);
+        let ids = installed.unwrap_or_default();
+        for (plugin, manifest) in self.plugins.iter().zip(&ids) {
+            for page in &plugin.pages {
+                let name = format!("page.{}/{}", manifest.id, page.name);
+                list.push(Permission::new(name, page.label, "Pages"));
+            }
+        }
+        for w in self.all_widgets() {
+            list.push(Permission::new(
+                format!("widget.{}", w.name),
+                w.label,
+                "Dashboard",
+            ));
+        }
+        if self.notifications.is_some() {
+            list.push(Permission::new("notifications", "Notifications", "Topbar"));
+        }
+        list
+    }
+
+    /// Says who is using the panel. With it, the topbar has a user menu. `None` hides the menu.
+    pub fn user<F>(mut self, find: impl Fn(Request) -> F + Send + Sync + 'static) -> Self
+    where
+        F: Future<Output = laravel::Result<Option<Visitor>>> + Send + 'static,
+    {
+        self.user = Some(Arc::new(move |request| Box::pin(find(request))));
+        self
+    }
+
+    /// Adds lines to the user menu, such as a profile or logging out.
+    pub fn user_menu(mut self, links: impl IntoIterator<Item = Link>) -> Self {
+        self.user_menu = links.into_iter().collect();
+        self
+    }
+
+    /// Puts buttons in the topbar.
+    pub fn links(mut self, links: impl IntoIterator<Item = Link>) -> Self {
+        self.links = links.into_iter().collect();
+        self
+    }
+
+    /// Puts a bell in the topbar.
+    pub fn notifications(mut self, notifications: Notifications) -> Self {
+        self.notifications = Some(notifications);
+        self
+    }
+
+    /// A picture in place of the name, such as `/img/logo.svg`.
+    pub fn logo(mut self, path: &'static str) -> Self {
+        self.logo = path;
+        self
+    }
+
+    /// The logo for dark mode.
+    pub fn logo_dark(mut self, path: &'static str) -> Self {
+        self.logo_dark = path;
+        self
+    }
+
+    /// The picture in the browser's tab.
+    pub fn favicon(mut self, path: &'static str) -> Self {
+        self.favicon = path;
+        self
+    }
+
+    /// Adds an icon: a name and the path of an SVG line drawing, 24 by 24.
+    pub fn icon(mut self, name: &'static str, path: &'static str) -> Self {
+        self.icons.insert(name, path);
+        self
+    }
+
+    pub fn theme(mut self, theme: Theme) -> Self {
+        self.theme = theme;
+        self
+    }
+
+    /// Sets how pages are arranged.
+    pub fn layout(mut self, layout: Layout) -> Self {
+        self.layout = layout;
+        self
+    }
+
+    /// Sets the first page. Without widgets, the first screen is.
+    pub fn dashboard(mut self, widgets: impl IntoIterator<Item = Widget>) -> Self {
+        self.dashboard = widgets.into_iter().collect();
+        self
+    }
+
+    /// Puts a date filter on the dashboard, which starts with this many last days. Widgets read
+    /// the choice with [`dates()`].
+    pub fn dates(mut self, days: u32) -> Self {
+        self.dates = days;
+        self
+    }
+
+    /// Adds a plugin: screens, widgets, looks and components.
+    pub fn plugin(mut self, plugin: Plugin) -> Self {
+        self.plugins.push(plugin);
+        self
+    }
+
+    pub fn screen(mut self, screen: impl Screen) -> Self {
+        self.screens.push(Arc::new(screen));
+        self
+    }
+
+    /// Checks the panel. Registering a panel that fails this check stops the application.
+    pub fn check(&self) -> Result<(), String> {
+        if !self
+            .path
+            .strip_prefix('/')
+            .is_some_and(|p| p.split('/').all(segment))
+        {
+            return Err(format!("larakit: invalid panel path {:?}", self.path));
+        }
+        let installed = Installed::new(&self.plugins)?;
+        self.theme.resolve(&installed.presets)?;
+        self.layout.check()?;
+        if self.dates > 366 {
+            return Err("larakit: the date filter can start with up to 366 days".into());
+        }
+        if self.roles.is_some() && self.can.is_some() {
+            return Err("larakit: a panel takes roles or can, not both".into());
+        }
+        bar::check_icons(&self.icons)?;
+        for link in self.links.iter().chain(&self.user_menu) {
+            link.check(&self.icons)?;
+        }
+        for path in [self.logo, self.logo_dark, self.favicon] {
+            if !path.is_empty() && !bar::good_path(path) {
+                return Err(format!(
+                    "larakit: {path:?} must be a path on this site, such as /img/logo.svg"
+                ));
+            }
+        }
+        for page in self.plugins.iter().flat_map(|p| &p.pages) {
+            bar::check_icon(&self.icons, page.icon)?;
+        }
+        let mut widgets = Vec::new();
+        for widget in &self.all_widgets() {
+            if !segment(widget.name) || widgets.contains(&widget.name) {
+                return Err(format!(
+                    "larakit: widget name {:?} is invalid or used twice",
+                    widget.name
+                ));
+            }
+            widgets.push(widget.name);
+            widget.check(&installed)?;
+        }
+        let mut seen = vec!["panel", "dashboard", "plugins", "notifications"];
+        for screen in &self.all_screens() {
+            if !segment(screen.name()) || seen.contains(&screen.name()) {
+                return Err(format!(
+                    "larakit: resource name {:?} is invalid, reserved or used twice",
+                    screen.name()
+                ));
+            }
+            seen.push(screen.name());
+            screen.check()?;
+            for icon in screen.icons() {
+                bar::check_icon(&self.icons, icon)?;
+            }
+            for (place, kind) in screen.types() {
+                installed.check(place, kind)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn all_widgets(&self) -> Vec<Widget> {
+        let more = self.plugins.iter().flat_map(|p| &p.widgets);
+        self.dashboard.iter().chain(more).cloned().collect()
+    }
+
+    fn all_screens(&self) -> Vec<Arc<dyn Screen>> {
+        let more = self.plugins.iter().flat_map(|p| &p.screens);
+        self.screens.iter().chain(more).cloned().collect()
+    }
+}
+
+/// The path of a file, with an id that changes when the file does. The host is left
+/// out, so it can't be wrong behind a proxy.
+fn asset(namespace: &str, name: &str) -> String {
+    let url = laravel::url::vendor_asset(namespace, name);
+    url.find("/vendor/")
+        .map_or(url.clone(), |at| url[at..].to_owned())
+}
+
+// The tables of the roles.
+laravel::db::migrations!(fn role_migrations = "migrations");
+
+impl ServiceProvider for Panel {
+    fn register(&self, app: &mut Registrar) {
+        if let Err(problem) = self.check() {
+            panic!("{problem}");
+        }
+        if self.roles.is_some() {
+            // The tables of the roles come with them, so a panel without roles has none.
+            app.migrations().add(role_migrations());
+        }
+        let guard = Guard(self.access.clone(), self.roles.clone());
+        let gate = match &self.roles {
+            Some(_) => Roles::gate(),
+            None => self.can.clone(),
+        };
+        let installed = Installed::new(&self.plugins).expect("the panel was checked");
+        let theme = self
+            .theme
+            .resolve(&installed.presets)
+            .expect("the panel was checked");
+        let manifests = Arc::new(installed.manifests);
+        let mut plugin_routes = Vec::new();
+        let mut pages = Vec::new();
+        for (plugin, manifest) in self.plugins.iter().zip(manifests.iter()) {
+            if let Some(files) = &plugin.files {
+                app.routing()
+                    .assets(&format!("larakit-{}", manifest.id), *files);
+                app.middleware()
+                    .append(packed::Zipped::new(&manifest.id, *files));
+            }
+            for page in &plugin.pages {
+                let mut page = page.clone();
+                page.permission = format!("page.{}/{}", manifest.id, page.name);
+                page.gate = gate.clone();
+                pages.push((manifest.id.clone(), page));
+            }
+            if let Some(boot) = &plugin.boot {
+                boot(app);
+            }
+            if let Some(routes) = &plugin.routes {
+                let prefix = format!("{}/api/plugins/{}", self.path, manifest.id);
+                plugin_routes.push((routes.clone(), prefix));
+            }
+        }
+        let (user, mut notifications) = (self.user.clone(), self.notifications.clone());
+        if let Some(n) = &mut notifications {
+            n.gate = gate.clone();
+        }
+        let (user_menu, links) = (self.user_menu.clone(), self.links.clone());
+        let (logo, logo_dark, icons) = (self.logo, self.logo_dark, self.icons.clone());
+        let favicon = match self.favicon {
+            "" => String::new(),
+            path => format!(
+                r#"<link rel="icon" href="{}">"#,
+                path.replace('&', "&amp;").replace('"', "&quot;")
+            ),
+        };
+        let (layout, days) = (self.layout.clone(), self.dates);
+        let mut widgets = self.all_widgets();
+        for w in &mut widgets {
+            w.gate = gate.clone();
+        }
+        let widgets = Arc::new(widgets);
+        let (name, path, screens) = (self.name.clone(), self.path.clone(), self.all_screens());
+        for screen in &screens {
+            screen.bind(gate.clone());
+        }
+        app.routing().assets("larakit", laravel::embed!("assets"));
+        app.middleware().append(packed::Packed);
+        app.routing().web(move |route| {
+            route.middleware(guard).group(|route| {
+                let title = name.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+                let root = path.clone();
+                route.get(&path, move || {
+                    let (title, path, icon) = (title.clone(), root.clone(), favicon.clone());
+                    async move {
+                        let (style, script) = (asset("larakit", "style.css"), asset("larakit", "app.js"));
+                        Html::raw(format!(
+                            r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>{icon}<link rel="stylesheet" href="{style}"></head><body><div id="larakit" data-path="{path}"></div><script type="module" src="{script}"></script></body></html>"#
+                        ))
+                        .into_response()
+                        .with_header("cache-control", "no-cache")
+                    }
+                });
+                let found = widgets.clone();
+                route.get(
+                    &format!("{path}/api/dashboard/{{widget}}"),
+                    move |Params(name): Params<String>, request: Request| {
+                        let widgets = found.clone();
+                        async move {
+                            match widgets.iter().find(|w| w.name == name) {
+                                Some(widget) => widget.data(days, &request).await.map(Json),
+                                None => Err(laravel::abort(404)),
+                            }
+                        }
+                    },
+                );
+                if let Some(notifications) = &notifications {
+                    let all = notifications.clone();
+                    route.get(&format!("{path}/api/notifications"), move |request: Request| {
+                        let all = all.clone();
+                        async move { all.index(request).await.map(Json) }
+                    });
+                    let all = notifications.clone();
+                    route.post(
+                        &format!("{path}/api/notifications/read"),
+                        move |request: Request| {
+                            let all = all.clone();
+                            async move { all.mark(request).await.map(Json) }
+                        },
+                    );
+                }
+                for (id, page) in &pages {
+                    let page = page.clone();
+                    let url = format!("{path}/api/plugins/{id}/pages/{}", page.name);
+                    route.get(&url, move |request: Request| {
+                        let page = page.clone();
+                        async move { page.data(&request).await.map(Json) }
+                    });
+                }
+                let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
+                route.get(&format!("{path}/api/panel"), move |request: Request| {
+                    let plugins: Vec<_> = manifests
+                        .iter()
+                        .map(|m| {
+                            let url = |file: &str| match file {
+                                "" => String::new(),
+                                file => asset(&format!("larakit-{}", m.id), file),
+                            };
+                            json!({
+                                "id": m.id, "name": m.name, "version": m.version,
+                                "script": url(&m.script), "style": url(&m.style),
+                                "replaces": m.replaces, "bars": m.bars,
+                            })
+                        })
+                        .collect();
+                    let pages: Vec<_> = pages
+                        .iter()
+                        .filter(|(_, page)| page.allowed(&request))
+                        .map(|(id, page)| json!({ "type": format!("{id}/{}", page.name), "label": page.label, "icon": page.icon, "group": page.group }))
+                        .collect();
+                    let mut body = json!({
+                        "logo": logo, "logoDark": logo_dark, "icons": icons,
+                        "userMenu": Link::define(&user_menu, &request), "links": Link::define(&links, &request),
+                        "notifications": notifications.as_ref().filter(|n| n.allowed(&request)).map(Notifications::define),
+                        "pages": pages,
+                        "plugins": plugins,
+                        "protocol": 1, "name": name, "theme": theme, "layout": layout, "dates": days,
+                        "dashboard": widgets.iter().filter(|w| w.allowed(&request)).map(Widget::define).collect::<Vec<_>>(),
+                        "resources": all.iter().filter(|s| s.visible(&request)).map(|s| s.define(&request)).collect::<Vec<_>>(),
+                    });
+                    let find = user.clone();
+                    async move {
+                        body["user"] = match find {
+                            Some(find) => json!(find(request).await?),
+                            None => serde_json::Value::Null,
+                        };
+                        Ok::<_, laravel::Error>(Json(body))
+                    }
+                });
+                for screen in screens {
+                    screen.routes(route, &path);
+                }
+                for (routes, prefix) in plugin_routes {
+                    routes(route, &prefix);
+                }
+            });
+        });
+    }
+}

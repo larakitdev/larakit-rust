@@ -1,0 +1,374 @@
+use std::future::Future;
+use std::sync::Arc;
+
+use laravel::db::Builder;
+use laravel::http::Request;
+use laravel::model::Model;
+use serde_json::{Value, json};
+
+use crate::action::BoxFuture;
+use crate::column::cells;
+use crate::dates::{CHOSEN, DateRange};
+use crate::permission::{Gate, allows};
+use crate::plugin::Installed;
+use crate::resource::Column;
+
+#[laravel::query]
+struct Chosen {
+    from: Option<String>,
+    to: Option<String>,
+}
+
+type Load = Arc<dyn Fn() -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
+
+/// One box on the dashboard.
+#[derive(Clone)]
+pub struct Widget {
+    pub(crate) name: &'static str,
+    pub(crate) label: &'static str,
+    kind: &'static str,
+    wide: bool,
+    poll: u32,
+    limit: u64,
+    types: Vec<&'static str>,
+    allow: Arc<dyn Fn(&Request) -> bool + Send + Sync>,
+    pub(crate) gate: Gate,
+    load: Load,
+}
+
+/// One number on the dashboard.
+pub struct Stat {
+    label: String,
+    value: Value,
+    note: String,
+    screen: &'static str,
+}
+
+impl Stat {
+    /// `value` is a number, which the browser formats, or text.
+    pub fn new(label: impl Into<String>, value: impl Into<Value>) -> Self {
+        Self {
+            label: label.into(),
+            value: value.into(),
+            note: String::new(),
+            screen: "",
+        }
+    }
+
+    /// Small text under the value.
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.note = note.into();
+        self
+    }
+
+    /// The name of the screen the number links to.
+    pub fn screen(mut self, screen: &'static str) -> Self {
+        self.screen = screen;
+        self
+    }
+}
+
+/// One bar of a bar chart, or one point of a line chart.
+pub struct Point {
+    label: String,
+    value: Value,
+}
+
+impl Point {
+    /// `value` is a number, such as a `u64` or an `f64`.
+    pub fn new(label: impl Into<String>, value: impl Into<Value>) -> Self {
+        Self {
+            label: label.into(),
+            value: value.into(),
+        }
+    }
+}
+
+/// One line of a line chart, or one color of a bar chart. It has a value for each label.
+pub struct Series {
+    label: String,
+    values: Vec<Value>,
+}
+
+impl Series {
+    /// `values` are numbers, such as `u64` or `f64`.
+    pub fn new(
+        label: impl Into<String>,
+        values: impl IntoIterator<Item = impl Into<Value>>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            values: values.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// Shows numbers. `load` runs each time the widget is shown.
+pub fn stats<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Stat>>> + Send + 'static,
+{
+    Widget::new(name, label, "stats", move || {
+        let stats = load();
+        Box::pin(async move {
+            let stats: Vec<Value> = stats
+                .await?
+                .into_iter()
+                .map(|s| json!({ "label": s.label, "value": s.value, "note": s.note, "screen": s.screen }))
+                .collect();
+            Ok(json!({ "stats": stats }))
+        })
+    })
+}
+
+/// Compares values side by side.
+pub fn bar_chart<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart("bar", name, label, load)
+}
+
+/// Shows how a value changes, oldest point first.
+pub fn line_chart<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart("line", name, label, load)
+}
+
+/// Compares up to 4 values for each label. `load` answers the labels and the series.
+pub fn bar_series<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    series_chart("bar", name, label, load)
+}
+
+/// Shows how up to 4 values change, oldest label first. `load` answers the labels and the series.
+pub fn line_series<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    series_chart("line", name, label, load)
+}
+
+fn series_chart<F>(
+    kind: &'static str,
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    Widget::new(name, label, kind, move || {
+        let loading = load();
+        Box::pin(async move {
+            let (labels, series) = loading.await?;
+            let fail = |problem: String| {
+                Err(laravel::Error::msg(format!(
+                    "larakit: widget {name}: {problem}"
+                )))
+            };
+            if series.len() > 4 {
+                return fail(format!(
+                    "{} series, at most 4 can be told apart",
+                    series.len()
+                ));
+            }
+            for s in &series {
+                let (has, needs) = (s.values.len(), labels.len());
+                if has != needs {
+                    return fail(format!("{:?} has {has} values for {needs} labels", s.label));
+                }
+                if !s.values.iter().all(Value::is_number) {
+                    return fail(format!("a value of {:?} is not a finite number", s.label));
+                }
+            }
+            let series: Vec<Value> = series
+                .into_iter()
+                .map(|s| json!({ "label": s.label, "values": s.values }))
+                .collect();
+            Ok(json!({ "labels": labels, "series": series }))
+        })
+    })
+}
+
+fn chart<F>(
+    kind: &'static str,
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    Widget::new(name, label, kind, move || {
+        let points = load();
+        Box::pin(async move {
+            let points = points.await?;
+            // JSON has no NaN or infinity, so those arrive here as null.
+            if let Some(p) = points.iter().find(|p| !p.value.is_number()) {
+                return Err(laravel::Error::msg(format!(
+                    "larakit: widget {name}: the value of {:?} is not a finite number",
+                    p.label
+                )));
+            }
+            let points: Vec<Value> = points
+                .into_iter()
+                .map(|p| json!({ "label": p.label, "value": p.value }))
+                .collect();
+            Ok(json!({ "points": points }))
+        })
+    })
+}
+
+/// Shows up to `limit` records. `query` chooses and orders them, and loads the
+/// relationships that the columns read.
+pub fn list<M: Model>(
+    name: &'static str,
+    label: &'static str,
+    limit: u64,
+    query: impl Fn() -> Builder<M> + Send + Sync + 'static,
+    columns: impl IntoIterator<Item = Column<M>>,
+) -> Widget {
+    let columns: Arc<Vec<Column<M>>> = Arc::new(columns.into_iter().collect());
+    let types = columns.iter().map(|c| c.kind).collect();
+    let mut widget = Widget::new(name, label, "list", move || {
+        let (query, columns) = (query().limit(limit), columns.clone());
+        Box::pin(async move {
+            let rows: Vec<Value> = query
+                .get()
+                .await?
+                .iter()
+                .map(|m| {
+                    let cells = cells(&columns, m);
+                    json!({ "id": M::META.key.get(m).to_string(), "cells": cells })
+                })
+                .collect();
+            let heads: Vec<Value> = columns.iter().map(Column::define).collect();
+            Ok(json!({ "columns": heads, "rows": rows }))
+        })
+    });
+    widget.limit = limit;
+    widget.types = types;
+    widget
+}
+
+/// Shows data with a plugin's component. `kind` is `plugin/name`, and the data a JSON object.
+pub fn custom_widget<F>(
+    kind: &'static str,
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Value>> + Send + 'static,
+{
+    Widget::new(name, label, kind, move || Box::pin(load()))
+}
+
+impl Widget {
+    fn new(
+        name: &'static str,
+        label: &'static str,
+        kind: &'static str,
+        load: impl Fn() -> BoxFuture<laravel::Result<Value>> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            name,
+            label,
+            kind,
+            wide: false,
+            poll: 0,
+            limit: 1,
+            types: Vec::new(),
+            allow: Arc::new(|_| true),
+            gate: None,
+            load: Arc::new(load),
+        }
+    }
+
+    /// Makes the widget as wide as the page.
+    pub fn wide(mut self) -> Self {
+        self.wide = true;
+        self
+    }
+
+    /// Loads the widget again and again while the page is visible. The shortest time is 5 seconds.
+    pub fn poll(mut self, seconds: u32) -> Self {
+        self.poll = seconds;
+        self
+    }
+
+    /// Decides who may see the widget. The default is everyone in the panel.
+    pub fn allow(mut self, check: impl Fn(&Request) -> bool + Send + Sync + 'static) -> Self {
+        self.allow = Arc::new(check);
+        self
+    }
+
+    pub(crate) fn check(&self, installed: &Installed) -> Result<(), String> {
+        installed.check("widget", self.kind)?;
+        for kind in &self.types {
+            installed.check("column", kind)?;
+        }
+        if (1..5).contains(&self.poll) {
+            return Err(format!(
+                "larakit: widget {} can't poll more often than every 5 seconds",
+                self.name
+            ));
+        }
+        if !(1..=100).contains(&self.limit) {
+            return Err(format!(
+                "larakit: widget {}: the limit must be from 1 to 100",
+                self.name
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn allowed(&self, request: &Request) -> bool {
+        allows(&self.gate, request, &format!("widget.{}", self.name)) && (self.allow)(request)
+    }
+
+    pub(crate) fn define(&self) -> Value {
+        json!({ "name": self.name, "label": self.label, "type": self.kind, "wide": self.wide, "poll": self.poll })
+    }
+
+    /// `days` is how many the date filter starts with, 0 without one.
+    pub(crate) async fn data(&self, days: u32, request: &Request) -> laravel::Result<Value> {
+        if !self.allowed(request) {
+            return Err(laravel::abort(403));
+        }
+        if days == 0 {
+            return (self.load)().await;
+        }
+        let chosen: Chosen = request.query().await?;
+        let range = match (chosen.from.as_deref(), chosen.to.as_deref()) {
+            (None | Some(""), None | Some("")) => DateRange::last_days(days),
+            (first, last) => DateRange::parse(first.unwrap_or(""), last.unwrap_or(""))?,
+        };
+        CHOSEN.scope(range, async { (self.load)().await }).await
+    }
+}
