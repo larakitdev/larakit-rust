@@ -415,6 +415,16 @@ pub fn posts() -> Resource<Post> {
     )])
     // A post titled "Hidden" is kept from everyone, to show a rule for one record.
     .allow_view_record(|_, post: &Post| post.title != "Hidden")
+    // The tests stand in for a signed-in author with a header, to show a query for each visitor.
+    .query(|request, q| {
+        match request
+            .header("x-only-author")
+            .and_then(|id| id.parse::<i64>().ok())
+        {
+            Some(id) => q.filter(Post::user_id.eq(id)),
+            None => q,
+        }
+    })
 }
 
 async fn remove(post: Post) -> laravel::Result<()> {

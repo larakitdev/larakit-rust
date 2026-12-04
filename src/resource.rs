@@ -99,6 +99,7 @@ fn define_action<M: 'static>(a: &Action<M>, request: &Request) -> Value {
     }
     v
 }
+type Start<M> = Arc<dyn Fn(&Request) -> Builder<M> + Send + Sync>;
 type Remove<M> = Arc<dyn Fn(M) -> crate::action::BoxFuture<laravel::Result<()>> + Send + Sync>;
 type Sort = Arc<dyn Fn(bool) -> Order + Send + Sync>;
 type Search = Arc<dyn Fn(&str) -> Condition + Send + Sync>;
@@ -431,7 +432,7 @@ pub struct Resource<M: Model> {
     label: &'static str,
     icon: &'static str,
     group: &'static str,
-    query: Arc<dyn Fn() -> Builder<M> + Send + Sync>,
+    query: Start<M>,
     columns: Vec<Column<M>>,
     pub(crate) fields: Vec<Field<M>>,
     pub(crate) places: Vec<Place>,
@@ -460,7 +461,8 @@ pub struct Resource<M: Model> {
 
 impl<M: Model> Resource<M> {
     /// `name` is the resource's URL segment. `query` starts every read, so it also
-    /// limits what users can reach: `|| Post::query().with(Post::user)`.
+    /// limits what users can reach: `|| Post::query().with(Post::user)`. To limit it by who is
+    /// signed in, add [`Resource::query`].
     pub fn new(
         name: &'static str,
         label: &'static str,
@@ -471,7 +473,7 @@ impl<M: Model> Resource<M> {
             label,
             icon: "",
             group: "",
-            query: Arc::new(query),
+            query: Arc::new(move |_: &Request| query()),
             columns: Vec::new(),
             fields: Vec::new(),
             places: Vec::new(),
@@ -600,6 +602,27 @@ impl<M: Model> Resource<M> {
     /// How users can narrow the table down.
     pub fn filters(mut self, filters: impl IntoIterator<Item = Filter>) -> Self {
         self.filters = filters.into_iter().collect();
+        self
+    }
+
+    /// Limits which records the visitor can reach at all: to list, find, edit and run actions on.
+    /// It runs after the query of [`Resource::new`], with the request, so it can ask who is signed
+    /// in:
+    ///
+    /// ```ignore
+    /// Resource::new("my-posts", "My posts", Post::query).query(|request, q| {
+    ///     let id = larakit::user_id(request).and_then(|id| id.parse::<i64>().ok());
+    ///     q.filter(Post::user_id.eq(id.unwrap_or_default()))
+    /// })
+    /// ```
+    ///
+    /// Records left out don't count in totals or pages, unlike [`Resource::allow_view_record`].
+    pub fn query(
+        mut self,
+        query: impl Fn(&Request, Builder<M>) -> Builder<M> + Send + Sync + 'static,
+    ) -> Self {
+        let start = self.query;
+        self.query = Arc::new(move |request: &Request| query(request, start(request)));
         self
     }
 
@@ -777,7 +800,7 @@ impl<M: Model> Resource<M> {
 
     /// Decides who may see a record. The default is everyone who sees the screen.
     /// A record they may not see is left out of the table and is not found when opened.
-    /// It runs page by page: to keep records out of counts and pages too, narrow the query.
+    /// It runs page by page: to keep records out of counts and pages too, use [`Resource::query`].
     pub fn allow_view_record(
         mut self,
         check: impl Fn(&Request, &M) -> bool + Send + Sync + 'static,
@@ -825,7 +848,7 @@ impl<M: Model> Resource<M> {
 
     /// Reads the record of the address, as long as the visitor may see it.
     async fn found(&self, request: &Request, key: &str) -> laravel::Result<M> {
-        let m = self.find(key, false).await?;
+        let m = self.find(request, key, false).await?;
         if !(self.can_view_record)(request, &m) {
             return Err(laravel::abort(404));
         }
@@ -864,10 +887,10 @@ impl<M: Model> Resource<M> {
         (format!("{:016x}", hash.finish()), values)
     }
 
-    async fn find(&self, key: &str, lock: bool) -> laravel::Result<M> {
+    async fn find(&self, request: &Request, key: &str, lock: bool) -> laravel::Result<M> {
         // A key that can't be read as the model's key type matches no record.
         let key = key_of::<M>(key).ok_or_else(|| laravel::abort(404))?;
-        let query = (self.query)();
+        let query = (self.query)(request);
         let query = if lock { query.lock_for_update() } else { query };
         query.find_or_fail(key).await
     }
@@ -918,10 +941,10 @@ impl<M: Model> Resource<M> {
             return wrong("Choose at most 500 records, or all of them.");
         }
         let q = if every {
-            self.narrow(&request, (self.query)())?
+            self.narrow(&request, (self.query)(&request))?
         } else {
             let keys: Vec<M::Key> = ids.iter().filter_map(|id| key_of::<M>(id)).collect();
-            (self.query)().filter(M::META.key.is_in(keys))
+            (self.query)(&request).filter(M::META.key.is_in(keys))
         };
         // The lock keeps others from changing the records in between.
         let q = q
@@ -982,7 +1005,7 @@ impl<M: Model> Resource<M> {
                 })?,
             _ => self.size(),
         };
-        let mut q = self.narrow(request, (self.query)())?;
+        let mut q = self.narrow(request, (self.query)(request))?;
         let sort = list.sort.as_deref().filter(|s| !s.is_empty());
         let mut backwards = false;
         if let Some(sort) = sort.or(Some(self.sort).filter(|s| !s.is_empty())) {
@@ -1124,7 +1147,7 @@ impl<M: Model> Resource<M> {
         connection
             .transaction(async |tx| {
                 lock_sqlite::<M>(tx).await?;
-                let m = self.find(key, true).await?;
+                let m = self.find(&visitor, key, true).await?;
                 if !(self.can_view_record)(&visitor, &m) {
                     return Err(laravel::abort(404));
                 }
@@ -1409,7 +1432,7 @@ impl<M: Model> Screen for Resource<M> {
             let searched: Vec<&Column<M>> =
                 self.columns.iter().filter(|c| c.search.is_some()).collect();
             let found = searched.iter().filter_map(|c| c.search.as_ref());
-            let items = (self.query)()
+            let items = (self.query)(request)
                 .filter(db::any(found.map(|s| s(text))))
                 .order_by(M::META.key.desc())
                 .limit(FOUND)
