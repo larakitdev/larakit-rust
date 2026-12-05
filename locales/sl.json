@@ -148,6 +148,10 @@
   "form.useTheirs": "Uporabi njihovo",
   "form.selectAll": "Izberi vse",
   "form.selectNone": "Ne izberi ničesar",
+  "form.chosenOf": "{count} od {total}",
+  "form.saveSure": "Želite shraniti te spremembe?",
+  "form.added": "Dodano",
+  "form.removed": "Odstranjeno",
   "form.optionsError": "Možnosti ni bilo mogoče naložiti.",
   "form.searchMore": "Za več rezultatov začnite tipkati.",
   "form.moreAvailable": "Na voljo je več",
@@ -279,5 +283,13 @@
   "server.hooks": "Kljuke",
   "roles.unknownPermission": "Dovoljenje {name} ne obstaja.",
   "roles.needsLabel": "Vloga potrebuje oznako.",
-  "roles.nameTaken": "Vloga s tem ključem že obstaja."
+  "roles.nameTaken": "Vloga s tem ključem že obstaja.",
+  "roles.canDo": "Kaj lahko počne ({count})",
+  "roles.superAll": "Superskrbnik: lahko počne vse, ne glede na vloge.",
+  "roles.nothingHeld": "V panelu še ne more početi ničesar.",
+  "roles.preview": "Oglejte si panel s to vlogo",
+  "roles.previewing": "Panel si ogledujete kot {role}. To je predogled; nič se ne shrani.",
+  "roles.endPreview": "Končaj predogled",
+  "roles.previewOnly": "To je predogled; nič se ne shrani.",
+  "roles.affects": "Osebe s to vlogo: {count}"
 }

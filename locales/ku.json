@@ -148,6 +148,10 @@
   "form.useTheirs": "هی ئەوان بەکاربهێنە",
   "form.selectAll": "هەڵبژاردنی هەموو",
   "form.selectNone": "هیچ هەڵمەبژێرە",
+  "form.chosenOf": "{count} لە {total}",
+  "form.saveSure": "ئەم گۆڕانکارییانە پاشەکەوت دەکەیت؟",
+  "form.added": "زیاد دەکرێت",
+  "form.removed": "لادەبرێت",
   "form.optionsError": "نەتوانرا هەڵبژاردەکان باربکرێن.",
   "form.searchMore": "بنووسە بۆ گەڕانی زیاتر.",
   "form.moreAvailable": "زیاتر بەردەستە",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "هیچ مافێکی {name} نییە.",
   "roles.needsLabel": "ڕۆڵ پێویستی بە ناونیشانە.",
-  "roles.nameTaken": "ڕۆڵێک بەم کلیلە پێشتر هەیە."
+  "roles.nameTaken": "ڕۆڵێک بەم کلیلە پێشتر هەیە.",
+  "roles.canDo": "ئەوەی دەتوانێت بیکات ({count})",
+  "roles.superAll": "سوپەر ئەدمین: هەموو شتێک دەتوانێت بکات، ڕۆڵەکانی هەرچی بن.",
+  "roles.nothingHeld": "هێشتا ناتوانێت هیچ شتێک لە پانێڵەکەدا بکات.",
+  "roles.preview": "پانێڵەکە وەک ئەم ڕۆڵە ببینە",
+  "roles.previewing": "تۆ پانێڵەکە وەک {role} دەبینیت. ئەمە پێشبینینە؛ هیچ شتێک پاشەکەوت ناکرێت.",
+  "roles.endPreview": "کۆتایی بە پێشبینین بهێنە",
+  "roles.previewOnly": "ئەمە پێشبینینە؛ هیچ شتێک پاشەکەوت ناکرێت.",
+  "roles.affects": "ئەو کەسانەی ئەم ڕۆڵەیان هەیە: {count}"
 }

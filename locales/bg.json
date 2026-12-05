@@ -148,6 +148,10 @@
   "form.useTheirs": "Използвай тяхното",
   "form.selectAll": "Избери всички",
   "form.selectNone": "Не избирай нищо",
+  "form.chosenOf": "{count} от {total}",
+  "form.saveSure": "Да се запазят ли тези промени?",
+  "form.added": "Добавени",
+  "form.removed": "Премахнати",
   "form.optionsError": "Опциите не можаха да се заредят.",
   "form.searchMore": "Пишете, за да потърсите още.",
   "form.moreAvailable": "Има още налични",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Няма право {name}.",
   "roles.needsLabel": "Ролята трябва да има етикет.",
-  "roles.nameTaken": "Вече съществува роля с този ключ."
+  "roles.nameTaken": "Вече съществува роля с този ключ.",
+  "roles.canDo": "Какво може да прави ({count})",
+  "roles.superAll": "Супер администратор: може всичко, независимо от ролите си.",
+  "roles.nothingHeld": "Все още не може да прави нищо в панела.",
+  "roles.preview": "Вижте панела с тази роля",
+  "roles.previewing": "Гледате панела като {role}. Това е преглед; нищо не се запазва.",
+  "roles.endPreview": "Край на прегледа",
+  "roles.previewOnly": "Това е преглед; нищо не се запазва.",
+  "roles.affects": "Хора с тази роля: {count}"
 }

@@ -148,6 +148,10 @@
   "form.useTheirs": "Použít jejich",
   "form.selectAll": "Vybrat vše",
   "form.selectNone": "Nevybrat nic",
+  "form.chosenOf": "{count} z {total}",
+  "form.saveSure": "Uložit tyto změny?",
+  "form.added": "Přidáno",
+  "form.removed": "Odebráno",
   "form.optionsError": "Nepodařilo se načíst možnosti.",
   "form.searchMore": "Pište pro vyhledání dalších.",
   "form.moreAvailable": "K dispozici další",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooky",
   "roles.unknownPermission": "Oprávnění {name} neexistuje.",
   "roles.needsLabel": "Role musí mít popisek.",
-  "roles.nameTaken": "Role s tímto klíčem už existuje."
+  "roles.nameTaken": "Role s tímto klíčem už existuje.",
+  "roles.canDo": "Co může dělat ({count})",
+  "roles.superAll": "Superadministrátor: může vše bez ohledu na své role.",
+  "roles.nothingHeld": "V panelu zatím nemůže nic dělat.",
+  "roles.preview": "Zobrazit panel očima této role",
+  "roles.previewing": "Prohlížíte si panel jako {role}. Jde o náhled; nic se neuloží.",
+  "roles.endPreview": "Ukončit náhled",
+  "roles.previewOnly": "Toto je náhled; nic se neuloží.",
+  "roles.affects": "Lidé s touto rolí: {count}"
 }

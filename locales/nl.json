@@ -148,6 +148,10 @@
   "form.useTheirs": "Hun versie gebruiken",
   "form.selectAll": "Alles selecteren",
   "form.selectNone": "Niets selecteren",
+  "form.chosenOf": "{count} van {total}",
+  "form.saveSure": "Deze wijzigingen opslaan?",
+  "form.added": "Toegevoegd",
+  "form.removed": "Verwijderd",
   "form.optionsError": "Kon de opties niet laden.",
   "form.searchMore": "Typ om verder te zoeken.",
   "form.moreAvailable": "Meer beschikbaar",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Het recht {name} bestaat niet.",
   "roles.needsLabel": "Een rol heeft een label nodig.",
-  "roles.nameTaken": "Er bestaat al een rol met deze sleutel."
+  "roles.nameTaken": "Er bestaat al een rol met deze sleutel.",
+  "roles.canDo": "Wat deze persoon kan ({count})",
+  "roles.superAll": "Superbeheerder: kan alles, ongeacht de rollen.",
+  "roles.nothingHeld": "Kan nog niets in het paneel.",
+  "roles.preview": "Het paneel bekijken als deze rol",
+  "roles.previewing": "U bekijkt het paneel als {role}. Dit is een voorbeeldweergave; er wordt niets opgeslagen.",
+  "roles.endPreview": "Voorbeeld beëindigen",
+  "roles.previewOnly": "Dit is een voorbeeldweergave; er wordt niets opgeslagen.",
+  "roles.affects": "Mensen met deze rol: {count}"
 }

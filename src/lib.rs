@@ -210,6 +210,26 @@ impl Middleware for Guard {
         if let Some(screen) = &self.roles_screen {
             request.extensions_mut().insert(screen.clone());
         }
+        // The panel seen as a role: its permissions, and nothing saved.
+        if let (true, Some(_), Some(name)) = (
+            api,
+            &self.roles,
+            request.header("x-larakit-as").map(str::to_owned),
+        ) {
+            let Some(screen) = &self.roles_screen else {
+                return Err(laravel::abort(403));
+            };
+            match screen.preview(&request, &name).await {
+                Ok(as_role) => {
+                    request.extensions_mut().insert(as_role);
+                }
+                Err(answer) => {
+                    let mut response = answer?;
+                    self.apply_headers(&mut response, page, api);
+                    return Ok(response);
+                }
+            }
+        }
         let mut response = roles::scope_tenant(active_tenant, next.run(request)).await;
         self.apply_headers(&mut response, page, api);
         Ok(response)
@@ -727,7 +747,12 @@ impl ServiceProvider for Panel {
             app.migrations().add(role_migrations());
         }
         if let Some(rs) = &self.roles_screen {
-            rs.set_permissions(self.permissions());
+            let supers = self
+                .roles
+                .as_ref()
+                .map(|r| r.super_ids())
+                .unwrap_or_default();
+            rs.set_permissions(self.permissions(), supers);
         }
         let roles_screen = self.roles_screen.clone();
         let guard = Guard {
@@ -990,6 +1015,9 @@ impl ServiceProvider for Panel {
                         .collect();
                     if !bar_actions.is_empty() {
                         body["topbarActions"] = serde_json::Value::Array(bar_actions);
+                    }
+                    if let Some(seen_as) = request.extension::<roles::Granted>().and_then(|g| g.preview.clone()) {
+                        body["preview"] = json!(seen_as);
                     }
                     let rendered_hooks = hooks::define_hooks(&panel_hooks, &panel_gate, &request);
                     if !rendered_hooks.is_empty() {

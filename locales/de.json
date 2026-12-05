@@ -148,6 +148,10 @@
   "form.useTheirs": "Deren Stand übernehmen",
   "form.selectAll": "Alle auswählen",
   "form.selectNone": "Nichts auswählen",
+  "form.chosenOf": "{count} von {total}",
+  "form.saveSure": "Diese Änderungen speichern?",
+  "form.added": "Hinzugefügt",
+  "form.removed": "Entfernt",
   "form.optionsError": "Optionen konnten nicht geladen werden.",
   "form.searchMore": "Tippen, um weiter zu suchen.",
   "form.moreAvailable": "Weitere verfügbar",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Die Berechtigung {name} existiert nicht.",
   "roles.needsLabel": "Eine Rolle braucht eine Bezeichnung.",
-  "roles.nameTaken": "Eine Rolle mit diesem Schlüssel existiert bereits."
+  "roles.nameTaken": "Eine Rolle mit diesem Schlüssel existiert bereits.",
+  "roles.canDo": "Was die Person darf ({count})",
+  "roles.superAll": "Super-Admin: darf alles, unabhängig von den Rollen.",
+  "roles.nothingHeld": "Darf im Panel noch nichts.",
+  "roles.preview": "Panel aus Sicht dieser Rolle ansehen",
+  "roles.previewing": "Sie sehen das Panel als {role}. Dies ist eine Vorschau; nichts wird gespeichert.",
+  "roles.endPreview": "Vorschau beenden",
+  "roles.previewOnly": "Dies ist eine Vorschau; nichts wird gespeichert.",
+  "roles.affects": "Personen mit dieser Rolle: {count}"
 }

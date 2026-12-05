@@ -58,6 +58,11 @@ impl Roles {
         Self::new(|request: Request| async move { Ok(crate::user_id(&request).map(str::to_owned)) })
     }
 
+    /// The super admins by id.
+    pub(crate) fn super_ids(&self) -> Vec<String> {
+        self.super_ids.iter().map(|id| (*id).to_string()).collect()
+    }
+
     /// Users who may do everything, by id. It adds to [`Roles::super_admin`], which can be used too.
     pub fn super_admins<const N: usize>(mut self, ids: [&'static str; N]) -> Self {
         self.super_ids.extend(ids);
@@ -149,6 +154,15 @@ pub(crate) struct Granted {
     pub(crate) all: bool,
     pub(crate) names: Arc<HashSet<String>>,
     pub(crate) id: Option<String>,
+    /// The role the panel is seen as, if any: then `names` are that role's.
+    pub(crate) preview: Option<Previewed>,
+}
+
+/// The role the panel is seen as.
+#[derive(Clone, Debug, serde::Serialize)]
+pub(crate) struct Previewed {
+    pub(crate) role: String,
+    pub(crate) label: String,
 }
 
 /// A named set of permissions.

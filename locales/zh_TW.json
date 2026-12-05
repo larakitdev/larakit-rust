@@ -148,6 +148,10 @@
   "form.useTheirs": "使用對方的版本",
   "form.selectAll": "全選",
   "form.selectNone": "全不選",
+  "form.chosenOf": "{count}/{total}",
+  "form.saveSure": "確定要儲存這些變更嗎？",
+  "form.added": "將新增",
+  "form.removed": "將移除",
   "form.optionsError": "無法載入選項。",
   "form.searchMore": "輸入以搜尋更多。",
   "form.moreAvailable": "尚有更多選項",
@@ -279,5 +283,13 @@
   "server.hooks": "掛鉤",
   "roles.unknownPermission": "沒有 {name} 這項權限。",
   "roles.needsLabel": "角色需要標籤。",
-  "roles.nameTaken": "已有使用此代碼的角色。"
+  "roles.nameTaken": "已有使用此代碼的角色。",
+  "roles.canDo": "可執行的操作（{count}）",
+  "roles.superAll": "超級管理員：無論角色為何，皆可執行所有操作。",
+  "roles.nothingHeld": "目前還無法在面板中執行任何操作。",
+  "roles.preview": "以此角色檢視面板",
+  "roles.previewing": "您正以{role}的身分檢視面板。這是預覽，不會儲存任何內容。",
+  "roles.endPreview": "結束預覽",
+  "roles.previewOnly": "這是預覽，不會儲存任何內容。",
+  "roles.affects": "擁有此角色的成員：{count}"
 }

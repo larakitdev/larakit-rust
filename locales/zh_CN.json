@@ -148,6 +148,10 @@
   "form.useTheirs": "使用对方的版本",
   "form.selectAll": "全选",
   "form.selectNone": "全不选",
+  "form.chosenOf": "{count}/{total}",
+  "form.saveSure": "保存这些更改吗？",
+  "form.added": "将添加",
+  "form.removed": "将移除",
   "form.optionsError": "无法加载选项。",
   "form.searchMore": "输入以搜索更多。",
   "form.moreAvailable": "还有更多可选项",
@@ -279,5 +283,13 @@
   "server.hooks": "钩子",
   "roles.unknownPermission": "不存在权限 {name}。",
   "roles.needsLabel": "角色需要标签。",
-  "roles.nameTaken": "已存在使用此标识的角色。"
+  "roles.nameTaken": "已存在使用此标识的角色。",
+  "roles.canDo": "可执行的操作（{count}）",
+  "roles.superAll": "超级管理员：无论角色如何，都可以执行所有操作。",
+  "roles.nothingHeld": "目前还无法在面板中执行任何操作。",
+  "roles.preview": "以此角色查看面板",
+  "roles.previewing": "您正以{role}的身份查看面板。这是预览，不会保存任何内容。",
+  "roles.endPreview": "结束预览",
+  "roles.previewOnly": "这是预览，不会保存任何内容。",
+  "roles.affects": "拥有此角色的人：{count}"
 }

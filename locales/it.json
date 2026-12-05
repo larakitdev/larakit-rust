@@ -148,6 +148,10 @@
   "form.useTheirs": "Usa le loro",
   "form.selectAll": "Seleziona tutto",
   "form.selectNone": "Deseleziona tutto",
+  "form.chosenOf": "{count} di {total}",
+  "form.saveSure": "Salvare queste modifiche?",
+  "form.added": "Aggiunti",
+  "form.removed": "Rimossi",
   "form.optionsError": "Impossibile caricare le opzioni.",
   "form.searchMore": "Digita per cercare altro.",
   "form.moreAvailable": "Altri disponibili",
@@ -279,5 +283,13 @@
   "server.hooks": "Hook",
   "roles.unknownPermission": "Il permesso {name} non esiste.",
   "roles.needsLabel": "Un ruolo deve avere un'etichetta.",
-  "roles.nameTaken": "Esiste già un ruolo con questa chiave."
+  "roles.nameTaken": "Esiste già un ruolo con questa chiave.",
+  "roles.canDo": "Cosa può fare ({count})",
+  "roles.superAll": "Super admin: può fare tutto, qualunque siano i suoi ruoli.",
+  "roles.nothingHeld": "Non può ancora fare nulla nel pannello.",
+  "roles.preview": "Guarda il pannello con questo ruolo",
+  "roles.previewing": "Stai vedendo il pannello come {role}. È un'anteprima; non viene salvato nulla.",
+  "roles.endPreview": "Termina anteprima",
+  "roles.previewOnly": "È un'anteprima; non viene salvato nulla.",
+  "roles.affects": "Persone con questo ruolo: {count}"
 }

@@ -148,6 +148,10 @@
   "form.useTheirs": "Օգտագործել նրանցը",
   "form.selectAll": "Ընտրել բոլորը",
   "form.selectNone": "Ոչինչ չընտրել",
+  "form.chosenOf": "{count}՝ {total}-ից",
+  "form.saveSure": "Պահպանե՞լ այս փոփոխությունները։",
+  "form.added": "Կավելացվի",
+  "form.removed": "Կհեռացվի",
   "form.optionsError": "Չհաջողվեց բեռնել տարբերակները։",
   "form.searchMore": "Մուտքագրեք՝ ավելին որոնելու համար։",
   "form.moreAvailable": "Ավելին կա",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "{name} թույլտվություն գոյություն չունի։",
   "roles.needsLabel": "Դերը պետք է պիտակ ունենա։",
-  "roles.nameTaken": "Այս բանալիով դեր արդեն գոյություն ունի։"
+  "roles.nameTaken": "Այս բանալիով դեր արդեն գոյություն ունի։",
+  "roles.canDo": "Ինչ կարող է անել ({count})",
+  "roles.superAll": "Սուպեր ադմին՝ կարող է անել ամեն ինչ՝ անկախ դերերից։",
+  "roles.nothingHeld": "Դեռ ոչինչ չի կարող անել վահանակում։",
+  "roles.preview": "Դիտել վահանակը այս դերով",
+  "roles.previewing": "Դուք դիտում եք վահանակը որպես {role}։ Սա նախադիտում է, ոչինչ չի պահպանվում։",
+  "roles.endPreview": "Ավարտել նախադիտումը",
+  "roles.previewOnly": "Սա նախադիտում է, ոչինչ չի պահպանվում։",
+  "roles.affects": "Այս դերն ունեցող մարդիկ՝ {count}"
 }

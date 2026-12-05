@@ -148,6 +148,10 @@
   "form.useTheirs": "Izmantot viņu",
   "form.selectAll": "Atlasīt visus",
   "form.selectNone": "Neatlasīt nevienu",
+  "form.chosenOf": "{count} no {total}",
+  "form.saveSure": "Saglabāt šīs izmaiņas?",
+  "form.added": "Tiks pievienotas",
+  "form.removed": "Tiks noņemtas",
   "form.optionsError": "Neizdevās ielādēt opcijas.",
   "form.searchMore": "Rakstiet, lai meklētu vairāk.",
   "form.moreAvailable": "Pieejams vairāk",
@@ -279,5 +283,13 @@
   "server.hooks": "Āķi",
   "roles.unknownPermission": "Atļauja {name} neeksistē.",
   "roles.needsLabel": "Lomai nepieciešams nosaukums.",
-  "roles.nameTaken": "Loma ar šo atslēgu jau eksistē."
+  "roles.nameTaken": "Loma ar šo atslēgu jau eksistē.",
+  "roles.canDo": "Ko var darīt ({count})",
+  "roles.superAll": "Superadministrators: var darīt visu neatkarīgi no lomām.",
+  "roles.nothingHeld": "Panelī vēl neko nevar darīt.",
+  "roles.preview": "Skatīt paneli šīs lomas skatījumā",
+  "roles.previewing": "Jūs skatāt paneli kā {role}. Tas ir priekšskatījums; nekas netiek saglabāts.",
+  "roles.endPreview": "Beigt priekšskatījumu",
+  "roles.previewOnly": "Tas ir priekšskatījums; nekas netiek saglabāts.",
+  "roles.affects": "Personas ar šo lomu: {count}"
 }

@@ -148,6 +148,10 @@
   "form.useTheirs": "Gunakan milik mereka",
   "form.selectAll": "Pilih semua",
   "form.selectNone": "Jangan pilih apa-apa",
+  "form.chosenOf": "{count} daripada {total}",
+  "form.saveSure": "Simpan perubahan ini?",
+  "form.added": "Ditambah",
+  "form.removed": "Dibuang",
   "form.optionsError": "Tidak dapat memuatkan pilihan.",
   "form.searchMore": "Taip untuk mencari lagi.",
   "form.moreAvailable": "Lebih banyak tersedia",
@@ -279,5 +283,13 @@
   "server.hooks": "Hook",
   "roles.unknownPermission": "Tiada kebenaran {name}.",
   "roles.needsLabel": "Peranan memerlukan label.",
-  "roles.nameTaken": "Peranan dengan kunci ini sudah wujud."
+  "roles.nameTaken": "Peranan dengan kunci ini sudah wujud.",
+  "roles.canDo": "Perkara yang boleh dilakukan ({count})",
+  "roles.superAll": "Super admin: boleh melakukan apa sahaja, walau apa pun peranannya.",
+  "roles.nothingHeld": "Belum boleh melakukan apa-apa dalam panel.",
+  "roles.preview": "Lihat panel sebagai peranan ini",
+  "roles.previewing": "Anda sedang melihat panel sebagai {role}. Ini pratonton; tiada apa-apa yang disimpan.",
+  "roles.endPreview": "Tamatkan pratonton",
+  "roles.previewOnly": "Ini pratonton; tiada apa-apa yang disimpan.",
+  "roles.affects": "Orang dengan peranan ini: {count}"
 }

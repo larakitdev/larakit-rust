@@ -148,6 +148,10 @@
   "form.useTheirs": "Ularnikidan foydalanish",
   "form.selectAll": "Barchasini tanlash",
   "form.selectNone": "Hech birini tanlamaslik",
+  "form.chosenOf": "{count} / {total}",
+  "form.saveSure": "Bu o'zgarishlar saqlansinmi?",
+  "form.added": "Qo‘shiladi",
+  "form.removed": "Olib tashlanadi",
   "form.optionsError": "Variantlarni yuklab bo'lmadi.",
   "form.searchMore": "Ko'proq qidirish uchun yozing.",
   "form.moreAvailable": "Yana mavjud",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooklar",
   "roles.unknownPermission": "{name} degan ruxsat yo'q.",
   "roles.needsLabel": "Rolning yorlig'i bo'lishi kerak.",
-  "roles.nameTaken": "Bu kalitli rol allaqachon mavjud."
+  "roles.nameTaken": "Bu kalitli rol allaqachon mavjud.",
+  "roles.canDo": "Nimalar qila oladi ({count})",
+  "roles.superAll": "Superadmin: rollaridan qat'i nazar, hamma narsani qila oladi.",
+  "roles.nothingHeld": "Hozircha panelda hech narsa qila olmaydi.",
+  "roles.preview": "Panelni shu rol ko'zi bilan ko'rish",
+  "roles.previewing": "Siz panelni {role} sifatida ko'ryapsiz. Bu oldindan ko'rish; hech narsa saqlanmaydi.",
+  "roles.endPreview": "Oldindan ko'rishni tugatish",
+  "roles.previewOnly": "Bu oldindan ko'rish; hech narsa saqlanmaydi.",
+  "roles.affects": "Bu rolga ega odamlar: {count}"
 }

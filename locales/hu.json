@@ -148,6 +148,10 @@
   "form.useTheirs": "Az övék használata",
   "form.selectAll": "Összes kijelölése",
   "form.selectNone": "Kijelölés törlése",
+  "form.chosenOf": "{count}/{total}",
+  "form.saveSure": "Menti ezeket a módosításokat?",
+  "form.added": "Hozzáadva",
+  "form.removed": "Eltávolítva",
   "form.optionsError": "Nem sikerült betölteni a lehetőségeket.",
   "form.searchMore": "Gépeljen a további kereséshez.",
   "form.moreAvailable": "Továbbiak elérhetők",
@@ -279,5 +283,13 @@
   "server.hooks": "Hookok",
   "roles.unknownPermission": "Nincs {name} nevű jogosultság.",
   "roles.needsLabel": "A szerepkörnek címkét kell adni.",
-  "roles.nameTaken": "Már létezik szerepkör ezzel a kulccsal."
+  "roles.nameTaken": "Már létezik szerepkör ezzel a kulccsal.",
+  "roles.canDo": "Mit tehet meg ({count})",
+  "roles.superAll": "Szuperadminisztrátor: szerepköreitől függetlenül mindent megtehet.",
+  "roles.nothingHeld": "Még semmit sem tehet a panelen.",
+  "roles.preview": "A panel megtekintése ezzel a szerepkörrel",
+  "roles.previewing": "A panelt {role} szerepkörrel nézi. Ez csak előnézet; semmi sem kerül mentésre.",
+  "roles.endPreview": "Előnézet befejezése",
+  "roles.previewOnly": "Ez csak előnézet; semmi sem kerül mentésre.",
+  "roles.affects": "Ezzel a szerepkörrel rendelkezők: {count}"
 }

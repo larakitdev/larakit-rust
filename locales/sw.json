@@ -148,6 +148,10 @@
   "form.useTheirs": "Tumia yao",
   "form.selectAll": "Chagua zote",
   "form.selectNone": "Usichague yoyote",
+  "form.chosenOf": "{count} kati ya {total}",
+  "form.saveSure": "Unataka kuhifadhi mabadiliko haya?",
+  "form.added": "Zitaongezwa",
+  "form.removed": "Zitaondolewa",
   "form.optionsError": "Haikuweza kupakia chaguo.",
   "form.searchMore": "Andika ili kutafuta zaidi.",
   "form.moreAvailable": "Zaidi zinapatikana",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Hakuna ruhusa {name}.",
   "roles.needsLabel": "Jukumu linahitaji lebo.",
-  "roles.nameTaken": "Jukumu lenye ufunguo huu tayari lipo."
+  "roles.nameTaken": "Jukumu lenye ufunguo huu tayari lipo.",
+  "roles.canDo": "Anachoweza kufanya ({count})",
+  "roles.superAll": "Msimamizi mkuu: anaweza kufanya kila kitu, bila kujali majukumu yake.",
+  "roles.nothingHeld": "Bado hawezi kufanya chochote kwenye paneli.",
+  "roles.preview": "Tazama paneli kama jukumu hili",
+  "roles.previewing": "Unatazama paneli kama {role}. Hili ni onyesho la awali; hakuna kitakachohifadhiwa.",
+  "roles.endPreview": "Maliza onyesho la awali",
+  "roles.previewOnly": "Hili ni onyesho la awali; hakuna kitakachohifadhiwa.",
+  "roles.affects": "Watu wenye jukumu hili: {count}"
 }

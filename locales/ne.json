@@ -148,6 +148,10 @@
   "form.useTheirs": "उहाँहरूको प्रयोग गर्नुहोस्",
   "form.selectAll": "सबै चयन गर्नुहोस्",
   "form.selectNone": "कुनै पनि चयन नगर्नुहोस्",
+  "form.chosenOf": "{total} मध्ये {count}",
+  "form.saveSure": "यी परिवर्तनहरू सेभ गर्ने हो?",
+  "form.added": "थपिने",
+  "form.removed": "हटाइने",
   "form.optionsError": "विकल्पहरू लोड गर्न सकिएन।",
   "form.searchMore": "थप खोज्न टाइप गर्नुहोस्।",
   "form.moreAvailable": "थप उपलब्ध छ",
@@ -279,5 +283,13 @@
   "server.hooks": "हुकहरू",
   "roles.unknownPermission": "अनुमति {name} अवस्थित छैन।",
   "roles.needsLabel": "भूमिकाको लेबल चाहिन्छ।",
-  "roles.nameTaken": "यो कुञ्जी भएको भूमिका पहिले नै अवस्थित छ।"
+  "roles.nameTaken": "यो कुञ्जी भएको भूमिका पहिले नै अवस्थित छ।",
+  "roles.canDo": "उनीहरूले गर्न सक्ने कुराहरू ({count})",
+  "roles.superAll": "सुपर एडमिन: भूमिका जेसुकै भए पनि सबै गर्न सक्छन्।",
+  "roles.nothingHeld": "प्यानलमा अहिलेसम्म केही गर्न सक्दैनन्।",
+  "roles.preview": "यो भूमिकाको रूपमा प्यानल हेर्नुहोस्",
+  "roles.previewing": "तपाईं प्यानललाई {role} को रूपमा हेर्दै हुनुहुन्छ। यो पूर्वावलोकन हो; केही पनि सुरक्षित गरिँदैन।",
+  "roles.endPreview": "पूर्वावलोकन अन्त्य गर्नुहोस्",
+  "roles.previewOnly": "यो पूर्वावलोकन हो; केही पनि सुरक्षित गरिँदैन।",
+  "roles.affects": "यो भूमिका भएका मानिसहरू: {count}"
 }

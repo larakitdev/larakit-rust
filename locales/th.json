@@ -148,6 +148,10 @@
   "form.useTheirs": "ใช้ของอีกฝ่าย",
   "form.selectAll": "เลือกทั้งหมด",
   "form.selectNone": "ไม่เลือกเลย",
+  "form.chosenOf": "{count} จาก {total}",
+  "form.saveSure": "ต้องการบันทึกการเปลี่ยนแปลงเหล่านี้หรือไม่?",
+  "form.added": "จะเพิ่ม",
+  "form.removed": "จะนำออก",
   "form.optionsError": "ไม่สามารถโหลดตัวเลือกได้",
   "form.searchMore": "พิมพ์เพื่อค้นหาเพิ่มเติม",
   "form.moreAvailable": "มีเพิ่มเติม",
@@ -279,5 +283,13 @@
   "server.hooks": "ฮุก",
   "roles.unknownPermission": "ไม่มีสิทธิ์ {name}",
   "roles.needsLabel": "บทบาทต้องมีป้ายชื่อ",
-  "roles.nameTaken": "มีบทบาทที่ใช้คีย์นี้อยู่แล้ว"
+  "roles.nameTaken": "มีบทบาทที่ใช้คีย์นี้อยู่แล้ว",
+  "roles.canDo": "สิ่งที่ทำได้ ({count})",
+  "roles.superAll": "ผู้ดูแลระบบสูงสุด: ทำได้ทุกอย่าง ไม่ว่าจะมีบทบาทใด",
+  "roles.nothingHeld": "ยังทำอะไรในแผงควบคุมไม่ได้",
+  "roles.preview": "ดูแผงควบคุมในบทบาทนี้",
+  "roles.previewing": "คุณกำลังดูแผงควบคุมในฐานะ {role} นี่เป็นเพียงการแสดงตัวอย่าง จะไม่มีการบันทึกใดๆ",
+  "roles.endPreview": "สิ้นสุดการแสดงตัวอย่าง",
+  "roles.previewOnly": "นี่เป็นเพียงการแสดงตัวอย่าง จะไม่มีการบันทึกใดๆ",
+  "roles.affects": "ผู้ที่มีบทบาทนี้: {count}"
 }

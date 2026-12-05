@@ -148,6 +148,10 @@
   "form.useTheirs": "Użyj ich wersji",
   "form.selectAll": "Zaznacz wszystkie",
   "form.selectNone": "Nic nie zaznaczaj",
+  "form.chosenOf": "{count} z {total}",
+  "form.saveSure": "Zapisać te zmiany?",
+  "form.added": "Dodane",
+  "form.removed": "Usunięte",
   "form.optionsError": "Nie udało się załadować opcji.",
   "form.searchMore": "Wpisz, aby wyszukać więcej.",
   "form.moreAvailable": "Dostępnych jest więcej",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooki",
   "roles.unknownPermission": "Uprawnienie {name} nie istnieje.",
   "roles.needsLabel": "Rola musi mieć etykietę.",
-  "roles.nameTaken": "Rola z tym kluczem już istnieje."
+  "roles.nameTaken": "Rola z tym kluczem już istnieje.",
+  "roles.canDo": "Co może robić ({count})",
+  "roles.superAll": "Superadministrator: może robić wszystko, niezależnie od ról.",
+  "roles.nothingHeld": "Nie może jeszcze nic robić w panelu.",
+  "roles.preview": "Zobacz panel oczami tej roli",
+  "roles.previewing": "Oglądasz panel jako {role}. To podgląd; nic nie zostanie zapisane.",
+  "roles.endPreview": "Zakończ podgląd",
+  "roles.previewOnly": "To podgląd; nic nie zostanie zapisane.",
+  "roles.affects": "Osoby z tą rolą: {count}"
 }

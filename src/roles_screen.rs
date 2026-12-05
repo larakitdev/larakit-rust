@@ -2,7 +2,7 @@
 use std::future::Future;
 use std::sync::{Arc, OnceLock};
 
-use laravel::http::{IntoResponse, Json, Request, Response};
+use laravel::http::{IntoResponse, Json, Method, Request, Response};
 use laravel::routing::{Params, Router};
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
@@ -14,7 +14,8 @@ use crate::hash::sha256_hex;
 use crate::permission::{Gate, Permission, allows};
 use crate::resource::{Screen, all, text_input};
 use crate::roles::{
-    Role, RoleRow, delete_role_for_tenant, role_row, role_rows, save_role_for_tenant,
+    Granted, Previewed, Role, RoleRow, delete_role_for_tenant, role_row, role_rows,
+    save_role_for_tenant,
 };
 use crate::tenancy::tenant_id;
 use crate::words::{say, say_with, word};
@@ -39,6 +40,7 @@ pub struct RolesScreen {
     group: &'static str,
     allow: Option<Allow>,
     permissions: Arc<OnceLock<Vec<Permission>>>,
+    supers: Arc<OnceLock<Vec<String>>>,
     gate: Arc<OnceLock<Gate>>,
 }
 
@@ -58,6 +60,7 @@ impl RolesScreen {
             group: "",
             allow: None,
             permissions: Arc::default(),
+            supers: Arc::default(),
             gate: Arc::default(),
         }
     }
@@ -92,11 +95,17 @@ impl RolesScreen {
         self
     }
 
-    pub(crate) fn set_permissions(&self, perms: Vec<Permission>) {
+    pub(crate) fn set_permissions(&self, perms: Vec<Permission>, supers: Vec<String>) {
         let _ = self.permissions.set(perms);
+        let _ = self.supers.set(supers);
     }
 
-    fn all_permissions(&self) -> &[Permission] {
+    /// The super admins by id, who may do everything whatever their roles.
+    pub(crate) fn super_ids(&self) -> &[String] {
+        self.supers.get().map_or(&[], Vec::as_slice)
+    }
+
+    pub(crate) fn all_permissions(&self) -> &[Permission] {
         self.permissions.get().map_or(&[], Vec::as_slice)
     }
 
@@ -129,17 +138,62 @@ impl RolesScreen {
 
     /// What the visitor may do with a role. A role that allows something the visitor may not do
     /// is only seen, so nobody gives more than they have.
-    fn row_can(&self, request: &Request, perms: &[String]) -> Value {
+    fn row_can(&self, request: &Request, name: &str, perms: &[String]) -> Value {
         let yours = self.holds_all(request, perms);
         let delete: Vec<&str> = if yours && self.may(request, "action.delete") {
             vec!["delete"]
         } else {
             Vec::new()
         };
-        json!({
+        let mut can = json!({
             "update": yours && self.can_update(request),
             "actions": delete,
             "bulk": delete,
+        });
+        // The panel can be seen as a role the visitor fully has, but not from inside a preview.
+        let previewing = request
+            .extension::<Granted>()
+            .is_some_and(|g| g.preview.is_some());
+        if yours && !previewing {
+            can["preview"] = json!(name);
+        }
+        can
+    }
+
+    /// Lets the visitor see the panel as a role: with that role's permissions, and nothing saved.
+    /// It works only for someone who sees the screen and has every permission of the role, so
+    /// nobody sees more than they may. Rules in code still apply.
+    pub(crate) async fn preview(
+        &self,
+        request: &Request,
+        name: &str,
+    ) -> Result<Granted, laravel::Result<Response>> {
+        if !self.visible(request) {
+            return Err(Err(laravel::abort(403)));
+        }
+        let rows = role_rows(tenant_id(request)).await.map_err(Err)?;
+        let Some(row) = rows.into_iter().find(|r| r.name == name) else {
+            return Err(Err(laravel::abort(404)));
+        };
+        if !self.holds_all(request, &row.permissions) {
+            return Err(Err(laravel::abort(403)));
+        }
+        if !matches!(*request.method(), Method::GET | Method::HEAD) {
+            return Err(Ok(Json(
+                json!({ "message": say(request, "roles.previewOnly") }),
+            )
+            .into_response()
+            .with_status(403)));
+        }
+        let id = request.extension::<Granted>().and_then(|g| g.id.clone());
+        Ok(Granted {
+            all: false,
+            names: Arc::new(row.permissions.into_iter().collect()),
+            id,
+            preview: Some(Previewed {
+                role: row.name,
+                label: row.label,
+            }),
         })
     }
 
@@ -228,7 +282,7 @@ impl RolesScreen {
                 json!({
                     "id": r.id.to_string(),
                     "cells": Self::cells(r),
-                    "can": self.row_can(request, &r.permissions),
+                    "can": self.row_can(request, &r.name, &r.permissions),
                 })
             })
             .collect();
@@ -243,7 +297,9 @@ impl RolesScreen {
             "version": version,
             "values": values,
             "cells": Self::cells(&row),
-            "can": self.row_can(request, &row.permissions),
+            "can": self.row_can(request, &row.name, &row.permissions),
+            // How many people a change to the role reaches, said before it is saved.
+            "affects": row.users,
         }))
     }
 
@@ -431,10 +487,9 @@ impl Screen for RolesScreen {
             .all_permissions()
             .iter()
             .map(|p| {
-                let group = word(request, &p.group);
                 Choice::new(p.name.clone(), word(request, &p.label))
-                    .group(group.clone())
-                    .description(format!("{group} ({})", p.name))
+                    .group(word(request, &p.group))
+                    .description(p.name.clone())
             })
             .collect();
         let fields = vec![
@@ -449,6 +504,7 @@ impl Screen for RolesScreen {
                 .choices(choices)
                 .searchable()
                 .select_all()
+                .confirm_changes()
                 .columns(2)
                 .define(request),
         ];

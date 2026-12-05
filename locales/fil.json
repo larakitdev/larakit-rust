@@ -148,6 +148,10 @@
   "form.useTheirs": "Gamitin ang kanila",
   "form.selectAll": "Piliin lahat",
   "form.selectNone": "Huwag pumili",
+  "form.chosenOf": "{count} sa {total}",
+  "form.saveSure": "I-save ang mga pagbabagong ito?",
+  "form.added": "Idadagdag",
+  "form.removed": "Aalisin",
   "form.optionsError": "Hindi ma-load ang mga opsyon.",
   "form.searchMore": "Mag-type upang maghanap pa.",
   "form.moreAvailable": "May iba pang magagamit",
@@ -279,5 +283,13 @@
   "server.hooks": "Mga Hook",
   "roles.unknownPermission": "Walang pahintulot na {name}.",
   "roles.needsLabel": "Kailangan ng label ang role.",
-  "roles.nameTaken": "May role na gamit ang key na ito."
+  "roles.nameTaken": "May role na gamit ang key na ito.",
+  "roles.canDo": "Ang kaya niyang gawin ({count})",
+  "roles.superAll": "Super admin: kaya niyang gawin ang lahat, anuman ang kanyang mga role.",
+  "roles.nothingHeld": "Wala pa siyang magagawa sa panel.",
+  "roles.preview": "Tingnan ang panel bilang role na ito",
+  "roles.previewing": "Tinitingnan mo ang panel bilang {role}. Preview lang ito; walang mase-save.",
+  "roles.endPreview": "Tapusin ang preview",
+  "roles.previewOnly": "Preview lang ito; walang mase-save.",
+  "roles.affects": "Mga taong may ganitong role: {count}"
 }

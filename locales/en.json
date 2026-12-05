@@ -148,6 +148,10 @@
   "form.useTheirs": "Use theirs",
   "form.selectAll": "Select all",
   "form.selectNone": "Select none",
+  "form.chosenOf": "{count} of {total}",
+  "form.saveSure": "Save these changes?",
+  "form.added": "Added",
+  "form.removed": "Removed",
   "form.optionsError": "Could not load the options.",
   "form.searchMore": "Type to search for more.",
   "form.moreAvailable": "More available",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "There is no permission {name}.",
   "roles.needsLabel": "A role needs a label.",
-  "roles.nameTaken": "A role with this key already exists."
+  "roles.nameTaken": "A role with this key already exists.",
+  "roles.canDo": "What they can do ({count})",
+  "roles.superAll": "A super admin: they can do everything, whatever their roles.",
+  "roles.nothingHeld": "They can't do anything in the panel yet.",
+  "roles.preview": "See the panel as this role",
+  "roles.previewing": "You are looking at the panel as {role}. This is a preview; nothing is saved.",
+  "roles.endPreview": "End preview",
+  "roles.previewOnly": "This is a preview; nothing is saved.",
+  "roles.affects": "People with this role: {count}"
 }

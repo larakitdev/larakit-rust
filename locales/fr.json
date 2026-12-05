@@ -148,6 +148,10 @@
   "form.useTheirs": "Utiliser leur version",
   "form.selectAll": "Tout sélectionner",
   "form.selectNone": "Ne rien sélectionner",
+  "form.chosenOf": "{count} sur {total}",
+  "form.saveSure": "Enregistrer ces modifications ?",
+  "form.added": "Ajoutées",
+  "form.removed": "Retirées",
   "form.optionsError": "Impossible de charger les options.",
   "form.searchMore": "Saisissez pour rechercher davantage.",
   "form.moreAvailable": "Plus d'options disponibles",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "La permission {name} n'existe pas.",
   "roles.needsLabel": "Un rôle doit avoir un libellé.",
-  "roles.nameTaken": "Un rôle avec cette clé existe déjà."
+  "roles.nameTaken": "Un rôle avec cette clé existe déjà.",
+  "roles.canDo": "Ce qu’il peut faire ({count})",
+  "roles.superAll": "Super administrateur : peut tout faire, quels que soient ses rôles.",
+  "roles.nothingHeld": "Ne peut encore rien faire dans le panneau.",
+  "roles.preview": "Voir le panneau avec ce rôle",
+  "roles.previewing": "Vous voyez le panneau en tant que {role}. Ceci est un aperçu ; rien n'est enregistré.",
+  "roles.endPreview": "Quitter l'aperçu",
+  "roles.previewOnly": "Ceci est un aperçu ; rien n'est enregistré.",
+  "roles.affects": "Personnes ayant ce rôle : {count}"
 }

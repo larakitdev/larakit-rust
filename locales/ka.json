@@ -148,6 +148,10 @@
   "form.useTheirs": "მათი ვერსიის გამოყენება",
   "form.selectAll": "ყველას მონიშვნა",
   "form.selectNone": "მონიშვნის მოხსნა",
+  "form.chosenOf": "{count} / {total}",
+  "form.saveSure": "შევინახოთ ეს ცვლილებები?",
+  "form.added": "დაემატება",
+  "form.removed": "მოიხსნება",
   "form.optionsError": "ვარიანტების ჩატვირთვა ვერ მოხერხდა.",
   "form.searchMore": "აკრიფეთ მეტის მოსაძებნად.",
   "form.moreAvailable": "ხელმისაწვდომია მეტი",
@@ -279,5 +283,13 @@
   "server.hooks": "ჰუკები",
   "roles.unknownPermission": "ნებართვა {name} არ არსებობს.",
   "roles.needsLabel": "როლს სჭირდება იარლიყი.",
-  "roles.nameTaken": "ამ გასაღებით როლი უკვე არსებობს."
+  "roles.nameTaken": "ამ გასაღებით როლი უკვე არსებობს.",
+  "roles.canDo": "რისი გაკეთება შეუძლია ({count})",
+  "roles.superAll": "სუპერადმინი: ყველაფრის გაკეთება შეუძლია, როლების მიუხედავად.",
+  "roles.nothingHeld": "პანელში ჯერ ვერაფერს აკეთებს.",
+  "roles.preview": "პანელის ნახვა ამ როლით",
+  "roles.previewing": "პანელს ხედავთ როგორც {role}. ეს წინასწარი ნახვაა; არაფერი ინახება.",
+  "roles.endPreview": "წინასწარი ნახვის დასრულება",
+  "roles.previewOnly": "ეს წინასწარი ნახვაა; არაფერი ინახება.",
+  "roles.affects": "ამ როლის მქონე ადამიანები: {count}"
 }

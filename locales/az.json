@@ -148,6 +148,10 @@
   "form.useTheirs": "Onlarınkını istifadə et",
   "form.selectAll": "Hamısını seç",
   "form.selectNone": "Heç birini seçmə",
+  "form.chosenOf": "{count} / {total}",
+  "form.saveSure": "Bu dəyişikliklər yadda saxlanılsın?",
+  "form.added": "Əlavə olunacaq",
+  "form.removed": "Silinəcək",
   "form.optionsError": "Seçimləri yükləmək mümkün olmadı.",
   "form.searchMore": "Daha çox axtarmaq üçün yazın.",
   "form.moreAvailable": "Daha çoxu mövcuddur",
@@ -279,5 +283,13 @@
   "server.hooks": "Hook-lar",
   "roles.unknownPermission": "{name} icazəsi yoxdur.",
   "roles.needsLabel": "Rolun etiketi olmalıdır.",
-  "roles.nameTaken": "Bu açarla rol artıq mövcuddur."
+  "roles.nameTaken": "Bu açarla rol artıq mövcuddur.",
+  "roles.canDo": "Nə edə bilər ({count})",
+  "roles.superAll": "Super admin: rollarından asılı olmayaraq hər şeyi edə bilər.",
+  "roles.nothingHeld": "Hələ paneldə heç nə edə bilmir.",
+  "roles.preview": "Paneli bu rolun gözü ilə gör",
+  "roles.previewing": "Panelə {role} rolu ilə baxırsınız. Bu, önizləmədir; heç nə yadda saxlanılmır.",
+  "roles.endPreview": "Önizləməni bitir",
+  "roles.previewOnly": "Bu, önizləmədir; heç nə yadda saxlanılmır.",
+  "roles.affects": "Bu rola sahib olanlar: {count}"
 }

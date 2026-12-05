@@ -148,6 +148,10 @@
   "form.useTheirs": "उनका उपयोग करें",
   "form.selectAll": "सभी चुनें",
   "form.selectNone": "कोई नहीं चुनें",
+  "form.chosenOf": "{total} में से {count}",
+  "form.saveSure": "क्या ये बदलाव सहेजें?",
+  "form.added": "जोड़ी जाएँगी",
+  "form.removed": "हटाई जाएँगी",
   "form.optionsError": "विकल्प लोड नहीं हो सके।",
   "form.searchMore": "और खोजने के लिए टाइप करें।",
   "form.moreAvailable": "और उपलब्ध हैं",
@@ -279,5 +283,13 @@
   "server.hooks": "हुक",
   "roles.unknownPermission": "{name} नाम की कोई अनुमति नहीं है।",
   "roles.needsLabel": "भूमिका के लिए लेबल आवश्यक है।",
-  "roles.nameTaken": "इस कुंजी वाली भूमिका पहले से मौजूद है।"
+  "roles.nameTaken": "इस कुंजी वाली भूमिका पहले से मौजूद है।",
+  "roles.canDo": "वे क्या कर सकते हैं ({count})",
+  "roles.superAll": "सुपर एडमिन: भूमिकाएँ जो भी हों, वे सब कुछ कर सकते हैं।",
+  "roles.nothingHeld": "वे अभी पैनल में कुछ भी नहीं कर सकते।",
+  "roles.preview": "इस भूमिका के रूप में पैनल देखें",
+  "roles.previewing": "आप पैनल को {role} के रूप में देख रहे हैं। यह एक पूर्वावलोकन है; कुछ भी सहेजा नहीं जाता।",
+  "roles.endPreview": "पूर्वावलोकन समाप्त करें",
+  "roles.previewOnly": "यह एक पूर्वावलोकन है; कुछ भी सहेजा नहीं जाता।",
+  "roles.affects": "इस भूमिका वाले लोग: {count}"
 }

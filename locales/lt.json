@@ -148,6 +148,10 @@
   "form.useTheirs": "Naudoti jų pakeitimus",
   "form.selectAll": "Pasirinkti viską",
   "form.selectNone": "Nepasirinkti nieko",
+  "form.chosenOf": "{count} iš {total}",
+  "form.saveSure": "Išsaugoti šiuos pakeitimus?",
+  "form.added": "Pridedama",
+  "form.removed": "Pašalinama",
   "form.optionsError": "Nepavyko įkelti parinkčių.",
   "form.searchMore": "Rašykite, kad ieškotumėte daugiau.",
   "form.moreAvailable": "Yra daugiau",
@@ -279,5 +283,13 @@
   "server.hooks": "Kabliukai",
   "roles.unknownPermission": "Leidimo {name} nėra.",
   "roles.needsLabel": "Rolė turi turėti etiketę.",
-  "roles.nameTaken": "Rolė su šiuo raktu jau yra."
+  "roles.nameTaken": "Rolė su šiuo raktu jau yra.",
+  "roles.canDo": "Ką gali daryti ({count})",
+  "roles.superAll": "Superadministratorius: gali daryti viską, nepriklausomai nuo rolių.",
+  "roles.nothingHeld": "Skydelyje kol kas nieko negali daryti.",
+  "roles.preview": "Žiūrėti skydelį šios rolės akimis",
+  "roles.previewing": "Skydelį matote kaip {role}. Tai peržiūra; niekas neišsaugoma.",
+  "roles.endPreview": "Baigti peržiūrą",
+  "roles.previewOnly": "Tai peržiūra; niekas neišsaugoma.",
+  "roles.affects": "Žmonės su šia role: {count}"
 }

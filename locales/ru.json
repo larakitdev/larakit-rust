@@ -148,6 +148,10 @@
   "form.useTheirs": "Использовать их вариант",
   "form.selectAll": "Выбрать все",
   "form.selectNone": "Ничего не выбирать",
+  "form.chosenOf": "{count} из {total}",
+  "form.saveSure": "Сохранить эти изменения?",
+  "form.added": "Добавляются",
+  "form.removed": "Удаляются",
   "form.optionsError": "Не удалось загрузить варианты.",
   "form.searchMore": "Введите текст для поиска.",
   "form.moreAvailable": "Доступно больше",
@@ -279,5 +283,13 @@
   "server.hooks": "Хуки",
   "roles.unknownPermission": "Права {name} не существует.",
   "roles.needsLabel": "У роли должна быть метка.",
-  "roles.nameTaken": "Роль с таким ключом уже существует."
+  "roles.nameTaken": "Роль с таким ключом уже существует.",
+  "roles.canDo": "Что может делать ({count})",
+  "roles.superAll": "Суперадминистратор: может всё, независимо от ролей.",
+  "roles.nothingHeld": "Пока ничего не может в панели.",
+  "roles.preview": "Посмотреть панель глазами этой роли",
+  "roles.previewing": "Вы смотрите на панель как {role}. Это предпросмотр; ничего не сохраняется.",
+  "roles.endPreview": "Завершить предпросмотр",
+  "roles.previewOnly": "Это предпросмотр; ничего не сохраняется.",
+  "roles.affects": "Людей с этой ролью: {count}"
 }

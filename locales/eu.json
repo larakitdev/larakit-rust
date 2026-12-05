@@ -148,6 +148,10 @@
   "form.useTheirs": "Erabili haiena",
   "form.selectAll": "Hautatu guztiak",
   "form.selectNone": "Ez hautatu bat ere",
+  "form.chosenOf": "{count}/{total}",
+  "form.saveSure": "Aldaketa hauek gorde?",
+  "form.added": "Gehituko dira",
+  "form.removed": "Kenduko dira",
   "form.optionsError": "Ezin izan dira aukerak kargatu.",
   "form.searchMore": "Idatzi gehiago bilatzeko.",
   "form.moreAvailable": "Gehiago eskuragarri",
@@ -279,5 +283,13 @@
   "server.hooks": "Hookak",
   "roles.unknownPermission": "Ez dago {name} baimenik.",
   "roles.needsLabel": "Rol batek etiketa bat behar du.",
-  "roles.nameTaken": "Gako hau duen rol bat badago jada."
+  "roles.nameTaken": "Gako hau duen rol bat badago jada.",
+  "roles.canDo": "Zer egin dezakeen ({count})",
+  "roles.superAll": "Superadministratzailea: dena egin dezake, edozein direla ere bere rolak.",
+  "roles.nothingHeld": "Oraindik ezin du ezer egin panelean.",
+  "roles.preview": "Ikusi panela rol honen ikuspegitik",
+  "roles.previewing": "Panela {role} rolarekin ikusten ari zara. Aurrebista bat da; ez da ezer gordetzen.",
+  "roles.endPreview": "Amaitu aurrebista",
+  "roles.previewOnly": "Aurrebista bat da; ez da ezer gordetzen.",
+  "roles.affects": "Rol hau duten pertsonak: {count}"
 }

@@ -148,6 +148,10 @@
   "form.useTheirs": "Bruk deres",
   "form.selectAll": "Velg alle",
   "form.selectNone": "Velg ingen",
+  "form.chosenOf": "{count} av {total}",
+  "form.saveSure": "Lagre disse endringene?",
+  "form.added": "Legges til",
+  "form.removed": "Fjernes",
   "form.optionsError": "Kunne ikke laste inn alternativene.",
   "form.searchMore": "Skriv for å søke etter flere.",
   "form.moreAvailable": "Flere tilgjengelig",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Det finnes ingen tillatelse {name}.",
   "roles.needsLabel": "En rolle må ha en etikett.",
-  "roles.nameTaken": "Det finnes allerede en rolle med denne nøkkelen."
+  "roles.nameTaken": "Det finnes allerede en rolle med denne nøkkelen.",
+  "roles.canDo": "Hva de kan gjøre ({count})",
+  "roles.superAll": "Superadministrator: kan gjøre alt, uansett roller.",
+  "roles.nothingHeld": "Kan ikke gjøre noe i panelet ennå.",
+  "roles.preview": "Se panelet som denne rollen",
+  "roles.previewing": "Du ser panelet som {role}. Dette er en forhåndsvisning; ingenting lagres.",
+  "roles.endPreview": "Avslutt forhåndsvisning",
+  "roles.previewOnly": "Dette er en forhåndsvisning; ingenting lagres.",
+  "roles.affects": "Personer med denne rollen: {count}"
 }

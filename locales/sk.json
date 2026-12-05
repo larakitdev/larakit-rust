@@ -148,6 +148,10 @@
   "form.useTheirs": "Použiť ich verziu",
   "form.selectAll": "Označiť všetko",
   "form.selectNone": "Nevybrať nič",
+  "form.chosenOf": "{count} z {total}",
+  "form.saveSure": "Uložiť tieto zmeny?",
+  "form.added": "Pridané",
+  "form.removed": "Odobraté",
   "form.optionsError": "Možnosti sa nepodarilo načítať.",
   "form.searchMore": "Píšte pre vyhľadanie ďalších.",
   "form.moreAvailable": "K dispozícii je viac",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooky",
   "roles.unknownPermission": "Oprávnenie {name} neexistuje.",
   "roles.needsLabel": "Rola musí mať označenie.",
-  "roles.nameTaken": "Rola s týmto kľúčom už existuje."
+  "roles.nameTaken": "Rola s týmto kľúčom už existuje.",
+  "roles.canDo": "Čo môže robiť ({count})",
+  "roles.superAll": "Superadministrátor: môže robiť všetko bez ohľadu na roly.",
+  "roles.nothingHeld": "Zatiaľ nemôže v paneli robiť nič.",
+  "roles.preview": "Zobraziť panel očami tejto roly",
+  "roles.previewing": "Prezeráte si panel ako {role}. Ide o náhľad; nič sa neuloží.",
+  "roles.endPreview": "Ukončiť náhľad",
+  "roles.previewOnly": "Toto je náhľad; nič sa neuloží.",
+  "roles.affects": "Ľudia s touto rolou: {count}"
 }

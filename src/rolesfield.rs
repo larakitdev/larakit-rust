@@ -8,9 +8,13 @@ use crate::resource::{Field, field};
 use crate::roles::{Granted, give_role, role_rows, roles_of, take_role};
 use crate::roles_screen::RolesScreen;
 
-/// The roles of the database for this visitor, read before the panel is described.
+/// The roles of the database for this visitor, read before the panel is described, and what each
+/// gives: the field shows what someone can do and which role gives it.
 #[derive(Clone)]
-pub(crate) struct RoleChoices(pub(crate) Vec<Value>);
+pub(crate) struct RoleChoices {
+    pub(crate) options: Vec<Value>,
+    pub(crate) props: Value,
+}
 
 /// Gives a person roles in their own form, such as on a users screen. It lists the roles of the
 /// database as checkboxes and saves them for the record's key, the same id that the roles' user
@@ -37,6 +41,7 @@ fn mine(request: &Request) -> bool {
 struct Named {
     name: String,
     label: String,
+    permissions: Vec<String>,
 }
 
 /// Every role, and whether the visitor may give it.
@@ -51,6 +56,7 @@ async fn all(request: &Request) -> laravel::Result<Vec<(Named, bool)>> {
             let role = Named {
                 name: r.name,
                 label: r.label,
+                permissions: r.permissions,
             };
             (role, yours)
         })
@@ -58,20 +64,44 @@ async fn all(request: &Request) -> laravel::Result<Vec<(Named, bool)>> {
 }
 
 /// The options of the field for this visitor. A role they can't give is shown, but off.
+///
+/// Its props say what each role gives (`grants`), every permission of the panel with its label and
+/// group (`permissions`), and the super admins by id (`supers`).
 pub(crate) async fn choices(request: &Request) -> RoleChoices {
     let list = all(request).await.unwrap_or_default();
-    RoleChoices(
-        list.into_iter()
-            .map(|(r, yours)| {
-                let mut v = json!({ "value": r.name, "label": r.label });
-                if !yours {
-                    v["disabled"] = json!(true);
-                    v["description"] = json!(crate::words::say(request, "roles.lockedRole"));
-                }
-                v
-            })
-            .collect(),
-    )
+    let screen = request.extension::<RolesScreen>();
+    let known = screen.map(|s| s.all_permissions()).unwrap_or_default();
+    let grants: serde_json::Map<String, Value> = list
+        .iter()
+        .map(|(r, _)| {
+            let mine: Vec<&String> = r
+                .permissions
+                .iter()
+                .filter(|p| known.iter().any(|k| &k.name == *p))
+                .collect();
+            (r.name.clone(), json!(mine))
+        })
+        .collect();
+    let permissions: Vec<Value> = known
+        .iter()
+        .map(|p| json!({ "name": p.name, "label": crate::words::word(request, &p.label), "group": crate::words::word(request, &p.group) }))
+        .collect();
+    let options = list
+        .into_iter()
+        .map(|(r, yours)| {
+            let mut v = json!({ "value": r.name, "label": r.label });
+            if !yours {
+                v["disabled"] = json!(true);
+                v["description"] = json!(crate::words::say(request, "roles.lockedRole"));
+            }
+            v
+        })
+        .collect();
+    let supers = screen.map(|s| s.super_ids().to_vec()).unwrap_or_default();
+    RoleChoices {
+        options,
+        props: json!({ "grants": grants, "permissions": permissions, "supers": supers }),
+    }
 }
 
 /// The roles of the person with this key, as the form shows them.

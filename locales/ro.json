@@ -148,6 +148,10 @@
   "form.useTheirs": "Folosește versiunea lor",
   "form.selectAll": "Selectează toate",
   "form.selectNone": "Nu selecta nimic",
+  "form.chosenOf": "{count} din {total}",
+  "form.saveSure": "Salvați aceste modificări?",
+  "form.added": "Se adaugă",
+  "form.removed": "Se elimină",
   "form.optionsError": "Nu s-au putut încărca opțiunile.",
   "form.searchMore": "Tastați pentru a căuta mai multe.",
   "form.moreAvailable": "Mai multe disponibile",
@@ -279,5 +283,13 @@
   "server.hooks": "Hook-uri",
   "roles.unknownPermission": "Nu există permisiunea {name}.",
   "roles.needsLabel": "Un rol trebuie să aibă o etichetă.",
-  "roles.nameTaken": "Există deja un rol cu această cheie."
+  "roles.nameTaken": "Există deja un rol cu această cheie.",
+  "roles.canDo": "Ce poate face ({count})",
+  "roles.superAll": "Super administrator: poate face orice, indiferent de roluri.",
+  "roles.nothingHeld": "Încă nu poate face nimic în panou.",
+  "roles.preview": "Vedeți panoul cu acest rol",
+  "roles.previewing": "Vedeți panoul ca {role}. Aceasta este o previzualizare; nu se salvează nimic.",
+  "roles.endPreview": "Încheiați previzualizarea",
+  "roles.previewOnly": "Aceasta este o previzualizare; nu se salvează nimic.",
+  "roles.affects": "Persoane cu acest rol: {count}"
 }

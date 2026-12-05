@@ -148,6 +148,10 @@
   "form.useTheirs": "ប្រើរបស់ពួកគេ",
   "form.selectAll": "ជ្រើសរើសទាំងអស់",
   "form.selectNone": "មិនជ្រើសរើស",
+  "form.chosenOf": "{count} ក្នុងចំណោម {total}",
+  "form.saveSure": "រក្សាទុកការផ្លាស់ប្តូរទាំងនេះឬ?",
+  "form.added": "នឹងបន្ថែម",
+  "form.removed": "នឹងដកចេញ",
   "form.optionsError": "មិនអាចផ្ទុកជម្រើសបានទេ។",
   "form.searchMore": "វាយដើម្បីស្វែងរកបន្ថែម។",
   "form.moreAvailable": "មានបន្ថែមទៀត",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "គ្មានសិទ្ធិ {name} ទេ។",
   "roles.needsLabel": "តួនាទីត្រូវការស្លាក។",
-  "roles.nameTaken": "តួនាទីដែលមានកូនសោនេះមានរួចហើយ។"
+  "roles.nameTaken": "តួនាទីដែលមានកូនសោនេះមានរួចហើយ។",
+  "roles.canDo": "អ្វីដែលអាចធ្វើបាន ({count})",
+  "roles.superAll": "អ្នកគ្រប់គ្រងកំពូល៖ អាចធ្វើបានគ្រប់យ៉ាង មិនថាមានតួនាទីអ្វីទេ។",
+  "roles.nothingHeld": "មិនទាន់អាចធ្វើអ្វីបាននៅក្នុងផ្ទាំងគ្រប់គ្រងនៅឡើយទេ។",
+  "roles.preview": "មើលផ្ទាំងគ្រប់គ្រងជាតួនាទីនេះ",
+  "roles.previewing": "អ្នកកំពុងមើលផ្ទាំងគ្រប់គ្រងជា {role}។ នេះជាការមើលជាមុន គ្មានអ្វីត្រូវបានរក្សាទុកទេ។",
+  "roles.endPreview": "បញ្ចប់ការមើលជាមុន",
+  "roles.previewOnly": "នេះជាការមើលជាមុន គ្មានអ្វីត្រូវបានរក្សាទុកទេ។",
+  "roles.affects": "មនុស្សដែលមានតួនាទីនេះ៖ {count}"
 }

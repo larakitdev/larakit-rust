@@ -148,6 +148,10 @@
   "form.useTheirs": "Käytä heidän versiotaan",
   "form.selectAll": "Valitse kaikki",
   "form.selectNone": "Poista valinta",
+  "form.chosenOf": "{count}/{total}",
+  "form.saveSure": "Tallennetaanko nämä muutokset?",
+  "form.added": "Lisätään",
+  "form.removed": "Poistetaan",
   "form.optionsError": "Vaihtoehtojen lataaminen epäonnistui.",
   "form.searchMore": "Kirjoita hakeaksesi lisää.",
   "form.moreAvailable": "Lisää saatavilla",
@@ -279,5 +283,13 @@
   "server.hooks": "Koukut",
   "roles.unknownPermission": "Oikeutta {name} ei ole.",
   "roles.needsLabel": "Roolilla on oltava nimi.",
-  "roles.nameTaken": "Tällä avaimella on jo rooli."
+  "roles.nameTaken": "Tällä avaimella on jo rooli.",
+  "roles.canDo": "Mitä hän voi tehdä ({count})",
+  "roles.superAll": "Pääkäyttäjä: voi tehdä kaiken rooleista riippumatta.",
+  "roles.nothingHeld": "Ei voi vielä tehdä paneelissa mitään.",
+  "roles.preview": "Näytä paneeli tämän roolin silmin",
+  "roles.previewing": "Katselet paneelia roolilla {role}. Tämä on esikatselu; mitään ei tallenneta.",
+  "roles.endPreview": "Lopeta esikatselu",
+  "roles.previewOnly": "Tämä on esikatselu; mitään ei tallenneta.",
+  "roles.affects": "Henkilöt, joilla on tämä rooli: {count}"
 }

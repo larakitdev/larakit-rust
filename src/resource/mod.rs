@@ -454,7 +454,10 @@ impl<M> Field<M> {
         }
         if self.roles {
             let choices = request.extension::<crate::rolesfield::RoleChoices>();
-            v["options"] = json!(choices.map(|c| c.0.clone()).unwrap_or_default());
+            v["options"] = json!(choices.map(|c| c.options.clone()).unwrap_or_default());
+            if let Some(c) = choices {
+                v["props"] = c.props.clone();
+            }
         }
         let new = self
             .choosing

@@ -148,6 +148,10 @@
   "form.useTheirs": "তাঁদেরটা ব্যবহার করুন",
   "form.selectAll": "সব নির্বাচন করুন",
   "form.selectNone": "কোনোটিই নয়",
+  "form.chosenOf": "{total}টির মধ্যে {count}টি",
+  "form.saveSure": "এই পরিবর্তনগুলো কি সংরক্ষণ করবেন?",
+  "form.added": "যোগ হবে",
+  "form.removed": "সরানো হবে",
   "form.optionsError": "অপশনগুলো লোড করা যায়নি।",
   "form.searchMore": "আরও খুঁজতে টাইপ করুন।",
   "form.moreAvailable": "আরও রয়েছে",
@@ -279,5 +283,13 @@
   "server.hooks": "হুক",
   "roles.unknownPermission": "{name} নামে কোনো অনুমতি নেই।",
   "roles.needsLabel": "ভূমিকার একটি লেবেল প্রয়োজন।",
-  "roles.nameTaken": "এই কী সহ একটি ভূমিকা ইতিমধ্যে আছে।"
+  "roles.nameTaken": "এই কী সহ একটি ভূমিকা ইতিমধ্যে আছে।",
+  "roles.canDo": "তিনি যা করতে পারেন ({count})",
+  "roles.superAll": "সুপার অ্যাডমিন: ভূমিকা যা-ই হোক, তিনি সবকিছু করতে পারেন।",
+  "roles.nothingHeld": "তিনি এখনও প্যানেলে কিছুই করতে পারেন না।",
+  "roles.preview": "এই ভূমিকা হিসেবে প্যানেল দেখুন",
+  "roles.previewing": "আপনি {role} হিসেবে প্যানেল দেখছেন। এটি একটি প্রিভিউ; কিছুই সংরক্ষিত হবে না।",
+  "roles.endPreview": "প্রিভিউ শেষ করুন",
+  "roles.previewOnly": "এটি একটি প্রিভিউ; কিছুই সংরক্ষিত হবে না।",
+  "roles.affects": "এই ভূমিকা আছে এমন মানুষ: {count}"
 }

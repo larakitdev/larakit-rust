@@ -148,6 +148,10 @@
   "form.useTheirs": "Аз они онҳоро истифода баред",
   "form.selectAll": "Интихоби ҳама",
   "form.selectNone": "Ҳеҷ кадомро интихоб накардан",
+  "form.chosenOf": "{count} аз {total}",
+  "form.saveSure": "Ин тағйиротро нигоҳ доштан мехоҳед?",
+  "form.added": "Илова мешавад",
+  "form.removed": "Хориҷ мешавад",
   "form.optionsError": "Интихобҳо бор карда нашуданд.",
   "form.searchMore": "Барои ҷустуҷӯи бештар нависед.",
   "form.moreAvailable": "Боз мавҷуд аст",
@@ -279,5 +283,13 @@
   "server.hooks": "Ҳукҳо",
   "roles.unknownPermission": "Иҷозати {name} вуҷуд надорад.",
   "roles.needsLabel": "Нақш бояд нишона дошта бошад.",
-  "roles.nameTaken": "Нақш бо ин калид аллакай вуҷуд дорад."
+  "roles.nameTaken": "Нақш бо ин калид аллакай вуҷуд дорад.",
+  "roles.canDo": "Чӣ кор карда метавонад ({count})",
+  "roles.superAll": "Суперадминистратор: новобаста аз нақшҳо ҳама корро карда метавонад.",
+  "roles.nothingHeld": "Ҳоло дар панел ҳеҷ кор карда наметавонад.",
+  "roles.preview": "Панелро бо ин нақш дидан",
+  "roles.previewing": "Шумо панелро ҳамчун {role} мебинед. Ин пешнамоиш аст; ҳеҷ чиз нигоҳ дошта намешавад.",
+  "roles.endPreview": "Анҷоми пешнамоиш",
+  "roles.previewOnly": "Ин пешнамоиш аст; ҳеҷ чиз нигоҳ дошта намешавад.",
+  "roles.affects": "Одамоне, ки ин нақш доранд: {count}"
 }

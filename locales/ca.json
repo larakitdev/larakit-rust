@@ -148,6 +148,10 @@
   "form.useTheirs": "Fes servir el seu",
   "form.selectAll": "Selecciona-ho tot",
   "form.selectNone": "No en seleccionis cap",
+  "form.chosenOf": "{count} de {total}",
+  "form.saveSure": "Voleu desar aquests canvis?",
+  "form.added": "S'afegeix",
+  "form.removed": "Es treu",
   "form.optionsError": "No s'han pogut carregar les opcions.",
   "form.searchMore": "Escriviu per cercar-ne més.",
   "form.moreAvailable": "N'hi ha més disponibles",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "No existeix el permís {name}.",
   "roles.needsLabel": "Un rol necessita una etiqueta.",
-  "roles.nameTaken": "Ja existeix un rol amb aquesta clau."
+  "roles.nameTaken": "Ja existeix un rol amb aquesta clau.",
+  "roles.canDo": "Què pot fer ({count})",
+  "roles.superAll": "Superadministrador: pot fer-ho tot, siguin quins siguin els seus rols.",
+  "roles.nothingHeld": "Encara no pot fer res al tauler.",
+  "roles.preview": "Mostra el tauler amb aquest rol",
+  "roles.previewing": "Esteu veient el tauler com a {role}. Això és una previsualització; no es desa res.",
+  "roles.endPreview": "Acaba la previsualització",
+  "roles.previewOnly": "Això és una previsualització; no es desa res.",
+  "roles.affects": "Persones amb aquest rol: {count}"
 }

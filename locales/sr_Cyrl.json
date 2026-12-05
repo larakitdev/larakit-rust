@@ -148,6 +148,10 @@
   "form.useTheirs": "Користи њихово",
   "form.selectAll": "Изабери све",
   "form.selectNone": "Поништи избор",
+  "form.chosenOf": "{count} од {total}",
+  "form.saveSure": "Сачувати ове измене?",
+  "form.added": "Додаје се",
+  "form.removed": "Уклања се",
   "form.optionsError": "Није могуће учитати опције.",
   "form.searchMore": "Куцајте да претражите више.",
   "form.moreAvailable": "Доступно је још",
@@ -279,5 +283,13 @@
   "server.hooks": "Хукови",
   "roles.unknownPermission": "Не постоји дозвола {name}.",
   "roles.needsLabel": "Улога мора имати ознаку.",
-  "roles.nameTaken": "Улога са овим кључем већ постоји."
+  "roles.nameTaken": "Улога са овим кључем већ постоји.",
+  "roles.canDo": "Шта може да ради ({count})",
+  "roles.superAll": "Суперадминистратор: може све, без обзира на улоге.",
+  "roles.nothingHeld": "Још не може ништа у панелу.",
+  "roles.preview": "Погледајте панел са овом улогом",
+  "roles.previewing": "Гледате панел као {role}. Ово је преглед; ништа се не чува.",
+  "roles.endPreview": "Заврши преглед",
+  "roles.previewOnly": "Ово је преглед; ништа се не чува.",
+  "roles.affects": "Особе са овом улогом: {count}"
 }

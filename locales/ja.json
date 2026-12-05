@@ -148,6 +148,10 @@
   "form.useTheirs": "相手の変更を使う",
   "form.selectAll": "すべて選択",
   "form.selectNone": "選択を解除",
+  "form.chosenOf": "{count} / {total}",
+  "form.saveSure": "これらの変更を保存しますか？",
+  "form.added": "追加",
+  "form.removed": "削除",
   "form.optionsError": "オプションを読み込めませんでした。",
   "form.searchMore": "入力してさらに検索します。",
   "form.moreAvailable": "さらに表示可能",
@@ -279,5 +283,13 @@
   "server.hooks": "フック",
   "roles.unknownPermission": "権限 {name} は存在しません。",
   "roles.needsLabel": "ロールにはラベルが必要です。",
-  "roles.nameTaken": "このキーのロールは既に存在します。"
+  "roles.nameTaken": "このキーのロールは既に存在します。",
+  "roles.canDo": "できること（{count}）",
+  "roles.superAll": "スーパー管理者：ロールに関係なくすべての操作ができます。",
+  "roles.nothingHeld": "パネルではまだ何もできません。",
+  "roles.preview": "このロールでパネルを表示",
+  "roles.previewing": "{role} としてパネルを表示しています。これはプレビューのため、何も保存されません。",
+  "roles.endPreview": "プレビューを終了",
+  "roles.previewOnly": "これはプレビューのため、何も保存されません。",
+  "roles.affects": "このロールを持つユーザー: {count}"
 }

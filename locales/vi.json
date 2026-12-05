@@ -148,6 +148,10 @@
   "form.useTheirs": "Dùng bản của họ",
   "form.selectAll": "Chọn tất cả",
   "form.selectNone": "Không chọn mục nào",
+  "form.chosenOf": "{count}/{total}",
+  "form.saveSure": "Lưu các thay đổi này?",
+  "form.added": "Sẽ thêm",
+  "form.removed": "Sẽ gỡ",
   "form.optionsError": "Không thể tải các tùy chọn.",
   "form.searchMore": "Nhập để tìm kiếm thêm.",
   "form.moreAvailable": "Còn thêm nữa",
@@ -279,5 +283,13 @@
   "server.hooks": "Hook",
   "roles.unknownPermission": "Không có quyền {name}.",
   "roles.needsLabel": "Vai trò cần có nhãn.",
-  "roles.nameTaken": "Đã có vai trò với khóa này."
+  "roles.nameTaken": "Đã có vai trò với khóa này.",
+  "roles.canDo": "Những gì có thể làm ({count})",
+  "roles.superAll": "Quản trị viên cấp cao: làm được mọi thứ, bất kể vai trò.",
+  "roles.nothingHeld": "Chưa làm được gì trong bảng điều khiển.",
+  "roles.preview": "Xem bảng điều khiển với vai trò này",
+  "roles.previewing": "Bạn đang xem bảng điều khiển với vai trò {role}. Đây là bản xem trước; không có gì được lưu.",
+  "roles.endPreview": "Kết thúc xem trước",
+  "roles.previewOnly": "Đây là bản xem trước; không có gì được lưu.",
+  "roles.affects": "Số người có vai trò này: {count}"
 }

@@ -148,6 +148,10 @@
   "form.useTheirs": "Usar los suyos",
   "form.selectAll": "Seleccionar todo",
   "form.selectNone": "No seleccionar nada",
+  "form.chosenOf": "{count} de {total}",
+  "form.saveSure": "¿Guardar estos cambios?",
+  "form.added": "Se añaden",
+  "form.removed": "Se quitan",
   "form.optionsError": "No se pudieron cargar las opciones.",
   "form.searchMore": "Escriba para buscar más.",
   "form.moreAvailable": "Más disponibles",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "No existe el permiso {name}.",
   "roles.needsLabel": "Un rol necesita una etiqueta.",
-  "roles.nameTaken": "Ya existe un rol con esta clave."
+  "roles.nameTaken": "Ya existe un rol con esta clave.",
+  "roles.canDo": "Lo que puede hacer ({count})",
+  "roles.superAll": "Superadministrador: puede hacerlo todo, sean cuales sean sus roles.",
+  "roles.nothingHeld": "Todavía no puede hacer nada en el panel.",
+  "roles.preview": "Ver el panel con este rol",
+  "roles.previewing": "Está viendo el panel como {role}. Es una vista previa; no se guarda nada.",
+  "roles.endPreview": "Terminar vista previa",
+  "roles.previewOnly": "Es una vista previa; no se guarda nada.",
+  "roles.affects": "Personas con este rol: {count}"
 }

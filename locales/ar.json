@@ -148,6 +148,10 @@
   "form.useTheirs": "استخدام نسختهم",
   "form.selectAll": "تحديد الكل",
   "form.selectNone": "إلغاء التحديد",
+  "form.chosenOf": "{count} من {total}",
+  "form.saveSure": "هل تريد حفظ هذه التغييرات؟",
+  "form.added": "ستُضاف",
+  "form.removed": "ستُزال",
   "form.optionsError": "تعذّر تحميل الخيارات.",
   "form.searchMore": "اكتب للبحث عن المزيد.",
   "form.moreAvailable": "يتوفر المزيد",
@@ -279,5 +283,13 @@
   "server.hooks": "الخطافات",
   "roles.unknownPermission": "لا توجد صلاحية باسم {name}.",
   "roles.needsLabel": "يجب أن يكون للدور تسمية.",
-  "roles.nameTaken": "يوجد دور بهذا المفتاح بالفعل."
+  "roles.nameTaken": "يوجد دور بهذا المفتاح بالفعل.",
+  "roles.canDo": "ما يمكنه فعله ({count})",
+  "roles.superAll": "مسؤول أعلى: يمكنه فعل كل شيء، أياً كانت أدواره.",
+  "roles.nothingHeld": "لا يمكنه فعل أي شيء في اللوحة بعد.",
+  "roles.preview": "اعرض اللوحة بهذا الدور",
+  "roles.previewing": "أنت تشاهد اللوحة بدور {role}. هذه معاينة؛ لن يُحفظ أي شيء.",
+  "roles.endPreview": "إنهاء المعاينة",
+  "roles.previewOnly": "هذه معاينة؛ لن يُحفظ أي شيء.",
+  "roles.affects": "الأشخاص الذين لديهم هذا الدور: {count}"
 }

@@ -148,6 +148,10 @@
   "form.useTheirs": "ان کا استعمال کریں",
   "form.selectAll": "سب منتخب کریں",
   "form.selectNone": "کچھ منتخب نہ کریں",
+  "form.chosenOf": "{total} میں سے {count}",
+  "form.saveSure": "یہ تبدیلیاں محفوظ کریں؟",
+  "form.added": "شامل ہوں گی",
+  "form.removed": "ہٹائی جائیں گی",
   "form.optionsError": "آپشنز لوڈ نہیں ہو سکے۔",
   "form.searchMore": "مزید تلاش کرنے کے لیے ٹائپ کریں۔",
   "form.moreAvailable": "مزید دستیاب ہیں",
@@ -279,5 +283,13 @@
   "server.hooks": "ہُکس",
   "roles.unknownPermission": "{name} نام کی کوئی اجازت نہیں ہے۔",
   "roles.needsLabel": "رول کا لیبل ہونا ضروری ہے۔",
-  "roles.nameTaken": "اس کلید کے ساتھ رول پہلے سے موجود ہے۔"
+  "roles.nameTaken": "اس کلید کے ساتھ رول پہلے سے موجود ہے۔",
+  "roles.canDo": "وہ کیا کر سکتا ہے ({count})",
+  "roles.superAll": "سپر ایڈمن: رولز چاہے کچھ بھی ہوں، سب کچھ کر سکتا ہے۔",
+  "roles.nothingHeld": "ابھی پینل میں کچھ نہیں کر سکتا۔",
+  "roles.preview": "اس رول کے طور پر پینل دیکھیں",
+  "roles.previewing": "آپ پینل کو {role} کے طور پر دیکھ رہے ہیں۔ یہ پیش نظارہ ہے؛ کچھ بھی محفوظ نہیں ہوتا۔",
+  "roles.endPreview": "پیش نظارہ ختم کریں",
+  "roles.previewOnly": "یہ پیش نظارہ ہے؛ کچھ بھی محفوظ نہیں ہوتا۔",
+  "roles.affects": "اس رول والے لوگ: {count}"
 }

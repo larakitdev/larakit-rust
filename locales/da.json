@@ -148,6 +148,10 @@
   "form.useTheirs": "Brug deres",
   "form.selectAll": "Vælg alle",
   "form.selectNone": "Vælg ingen",
+  "form.chosenOf": "{count} af {total}",
+  "form.saveSure": "Gem disse ændringer?",
+  "form.added": "Tilføjes",
+  "form.removed": "Fjernes",
   "form.optionsError": "Kunne ikke indlæse indstillingerne.",
   "form.searchMore": "Skriv for at søge efter flere.",
   "form.moreAvailable": "Flere tilgængelige",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Der findes ingen tilladelse {name}.",
   "roles.needsLabel": "En rolle skal have en etiket.",
-  "roles.nameTaken": "Der findes allerede en rolle med denne nøgle."
+  "roles.nameTaken": "Der findes allerede en rolle med denne nøgle.",
+  "roles.canDo": "Hvad de kan ({count})",
+  "roles.superAll": "Superadministrator: kan alt, uanset roller.",
+  "roles.nothingHeld": "Kan endnu ikke gøre noget i panelet.",
+  "roles.preview": "Se panelet som denne rolle",
+  "roles.previewing": "Du ser panelet som {role}. Dette er en forhåndsvisning; intet gemmes.",
+  "roles.endPreview": "Afslut forhåndsvisning",
+  "roles.previewOnly": "Dette er en forhåndsvisning; intet gemmes.",
+  "roles.affects": "Personer med denne rolle: {count}"
 }

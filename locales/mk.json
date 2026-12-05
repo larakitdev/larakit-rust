@@ -148,6 +148,10 @@
   "form.useTheirs": "Користи го нивното",
   "form.selectAll": "Избери сите",
   "form.selectNone": "Не избирај ништо",
+  "form.chosenOf": "{count} од {total}",
+  "form.saveSure": "Да се зачуваат овие промени?",
+  "form.added": "Се додава",
+  "form.removed": "Се отстранува",
   "form.optionsError": "Не можеа да се вчитаат опциите.",
   "form.searchMore": "Внесете за да пребарате повеќе.",
   "form.moreAvailable": "Има уште достапни",
@@ -279,5 +283,13 @@
   "server.hooks": "Куки",
   "roles.unknownPermission": "Не постои дозвола {name}.",
   "roles.needsLabel": "Улогата мора да има назив.",
-  "roles.nameTaken": "Веќе постои улога со овој клуч."
+  "roles.nameTaken": "Веќе постои улога со овој клуч.",
+  "roles.canDo": "Што може да прави ({count})",
+  "roles.superAll": "Супер администратор: може да прави сè, без оглед на улогите.",
+  "roles.nothingHeld": "Сè уште не може ништо да прави во панелот.",
+  "roles.preview": "Погледнете го панелот со оваа улога",
+  "roles.previewing": "Го гледате панелот како {role}. Ова е преглед; ништо не се зачувува.",
+  "roles.endPreview": "Заврши преглед",
+  "roles.previewOnly": "Ова е преглед; ништо не се зачувува.",
+  "roles.affects": "Луѓе со оваа улога: {count}"
 }

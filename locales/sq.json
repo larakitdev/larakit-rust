@@ -148,6 +148,10 @@
   "form.useTheirs": "Përdor të tyret",
   "form.selectAll": "Zgjidh të gjitha",
   "form.selectNone": "Mos zgjidh asnjë",
+  "form.chosenOf": "{count} nga {total}",
+  "form.saveSure": "T’i ruani këto ndryshime?",
+  "form.added": "Do të shtohen",
+  "form.removed": "Do të hiqen",
   "form.optionsError": "Opsionet nuk u ngarkuan dot.",
   "form.searchMore": "Shkruani për të kërkuar më shumë.",
   "form.moreAvailable": "Ka më shumë",
@@ -279,5 +283,13 @@
   "server.hooks": "Hook-et",
   "roles.unknownPermission": "Nuk ekziston leja {name}.",
   "roles.needsLabel": "Një rol duhet të ketë etiketë.",
-  "roles.nameTaken": "Ekziston tashmë një rol me këtë çelës."
+  "roles.nameTaken": "Ekziston tashmë një rol me këtë çelës.",
+  "roles.canDo": "Çfarë mund të bëjë ({count})",
+  "roles.superAll": "Superadministrator: mund të bëjë gjithçka, pavarësisht roleve.",
+  "roles.nothingHeld": "Ende nuk mund të bëjë asgjë në panel.",
+  "roles.preview": "Shiheni panelin me këtë rol",
+  "roles.previewing": "Po e shihni panelin si {role}. Kjo është një parapamje; asgjë nuk ruhet.",
+  "roles.endPreview": "Mbyll parapamjen",
+  "roles.previewOnly": "Kjo është një parapamje; asgjë nuk ruhet.",
+  "roles.affects": "Persona me këtë rol: {count}"
 }

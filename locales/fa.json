@@ -148,6 +148,10 @@
   "form.useTheirs": "استفاده از نسخه آن‌ها",
   "form.selectAll": "انتخاب همه",
   "form.selectNone": "انتخاب هیچ‌کدام",
+  "form.chosenOf": "{count} از {total}",
+  "form.saveSure": "این تغییرات ذخیره شوند؟",
+  "form.added": "افزوده می‌شود",
+  "form.removed": "حذف می‌شود",
   "form.optionsError": "بارگذاری گزینه‌ها انجام نشد.",
   "form.searchMore": "برای جستجوی موارد بیشتر تایپ کنید.",
   "form.moreAvailable": "موارد بیشتر موجود است",
@@ -279,5 +283,13 @@
   "server.hooks": "هوک‌ها",
   "roles.unknownPermission": "مجوز {name} وجود ندارد.",
   "roles.needsLabel": "نقش به یک برچسب نیاز دارد.",
-  "roles.nameTaken": "نقشی با این کلید از قبل وجود دارد."
+  "roles.nameTaken": "نقشی با این کلید از قبل وجود دارد.",
+  "roles.canDo": "کارهایی که می‌تواند انجام دهد ({count})",
+  "roles.superAll": "مدیر ارشد: صرف‌نظر از نقش‌هایش، همه کار می‌تواند انجام دهد.",
+  "roles.nothingHeld": "هنوز در پنل هیچ کاری نمی‌تواند انجام دهد.",
+  "roles.preview": "دیدن پنل با این نقش",
+  "roles.previewing": "شما پنل را با نقش {role} می‌بینید. این یک پیش‌نمایش است؛ چیزی ذخیره نمی‌شود.",
+  "roles.endPreview": "پایان پیش‌نمایش",
+  "roles.previewOnly": "این یک پیش‌نمایش است؛ چیزی ذخیره نمی‌شود.",
+  "roles.affects": "افراد دارای این نقش: {count}"
 }

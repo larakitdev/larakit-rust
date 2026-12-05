@@ -148,6 +148,10 @@
   "form.useTheirs": "An ta hmang rawh",
   "form.selectAll": "Avaia thlanna",
   "form.selectNone": "Engmah thlang suh",
+  "form.chosenOf": "{total} zingah {count}",
+  "form.saveSure": "Heng thlâkthlengte hi i dah that duh em?",
+  "form.added": "Belh tur",
+  "form.removed": "Paih tur",
   "form.optionsError": "Duh thlan turte a load thei lo.",
   "form.searchMore": "A dang zawn nan chhu lut rawh.",
   "form.moreAvailable": "A dang a la awm",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Phalna {name} a awm lo.",
   "roles.needsLabel": "Role hian label a mamawh.",
-  "roles.nameTaken": "He key hmang role hi a awm tawh."
+  "roles.nameTaken": "He key hmang role hi a awm tawh.",
+  "roles.canDo": "An tih theih te ({count})",
+  "roles.superAll": "Super admin: an role-te eng pawh ni se, engkim an ti thei.",
+  "roles.nothingHeld": "Panel-ah engmah an la ti thei lo.",
+  "roles.preview": "He role hian panel en rawh",
+  "roles.previewing": "Panel hi {role} angin i en mek a ni. Hei hi preview mai a ni a; engmah save a ni lo ang.",
+  "roles.endPreview": "Preview tawp rawh",
+  "roles.previewOnly": "Hei hi preview mai a ni a; engmah save a ni lo ang.",
+  "roles.affects": "He role nei mite: {count}"
 }

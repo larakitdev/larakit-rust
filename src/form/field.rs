@@ -240,6 +240,9 @@ looks! {
     grouped() "grouped" = true;
     /// Adds buttons to a checkbox list that choose all or none.
     select_all() "selectAll" = true;
+    /// Asks before an edit form saves a change to a checkbox list: it lists the options that were added
+    /// and taken away, by group.
+    confirm_changes() "confirmChanges" = true;
     /// Spreads options over columns.
     columns(n: u8) "columns" = n;
     /// The color of a toggle that is on.

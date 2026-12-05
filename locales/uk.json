@@ -148,6 +148,10 @@
   "form.useTheirs": "Використати їхнє",
   "form.selectAll": "Обрати все",
   "form.selectNone": "Нічого не обирати",
+  "form.chosenOf": "{count} з {total}",
+  "form.saveSure": "Зберегти ці зміни?",
+  "form.added": "Додаються",
+  "form.removed": "Вилучаються",
   "form.optionsError": "Не вдалося завантажити варіанти.",
   "form.searchMore": "Введіть текст, щоб шукати далі.",
   "form.moreAvailable": "Доступно більше",
@@ -279,5 +283,13 @@
   "server.hooks": "Хуки",
   "roles.unknownPermission": "Дозволу {name} не існує.",
   "roles.needsLabel": "Ролі потрібна мітка.",
-  "roles.nameTaken": "Роль із таким ключем уже існує."
+  "roles.nameTaken": "Роль із таким ключем уже існує.",
+  "roles.canDo": "Що може робити ({count})",
+  "roles.superAll": "Суперадміністратор: може все, незалежно від ролей.",
+  "roles.nothingHeld": "Поки нічого не може в панелі.",
+  "roles.preview": "Подивитися панель очима цієї ролі",
+  "roles.previewing": "Ви дивитеся на панель як {role}. Це попередній перегляд; нічого не зберігається.",
+  "roles.endPreview": "Завершити перегляд",
+  "roles.previewOnly": "Це попередній перегляд; нічого не зберігається.",
+  "roles.affects": "Людей із цією роллю: {count}"
 }

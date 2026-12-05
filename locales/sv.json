@@ -148,6 +148,10 @@
   "form.useTheirs": "Använd deras",
   "form.selectAll": "Markera alla",
   "form.selectNone": "Avmarkera alla",
+  "form.chosenOf": "{count} av {total}",
+  "form.saveSure": "Spara de här ändringarna?",
+  "form.added": "Läggs till",
+  "form.removed": "Tas bort",
   "form.optionsError": "Kunde inte ladda alternativen.",
   "form.searchMore": "Skriv för att söka efter fler.",
   "form.moreAvailable": "Fler tillgängliga",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Behörigheten {name} finns inte.",
   "roles.needsLabel": "En roll behöver en etikett.",
-  "roles.nameTaken": "Det finns redan en roll med den här nyckeln."
+  "roles.nameTaken": "Det finns redan en roll med den här nyckeln.",
+  "roles.canDo": "Vad de kan göra ({count})",
+  "roles.superAll": "Superadmin: kan göra allt, oavsett roller.",
+  "roles.nothingHeld": "Kan inte göra något i panelen än.",
+  "roles.preview": "Se panelen som den här rollen",
+  "roles.previewing": "Du ser panelen som {role}. Det här är en förhandsvisning; inget sparas.",
+  "roles.endPreview": "Avsluta förhandsvisning",
+  "roles.previewOnly": "Det här är en förhandsvisning; inget sparas.",
+  "roles.affects": "Personer med den här rollen: {count}"
 }

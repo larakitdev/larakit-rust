@@ -148,6 +148,10 @@
   "form.useTheirs": "Usar o deles",
   "form.selectAll": "Seleccionar tudo",
   "form.selectNone": "Não seleccionar nada",
+  "form.chosenOf": "{count} de {total}",
+  "form.saveSure": "Guardar estas alterações?",
+  "form.added": "Adicionadas",
+  "form.removed": "Removidas",
   "form.optionsError": "Não foi possível carregar as opções.",
   "form.searchMore": "Escreva para procurar mais.",
   "form.moreAvailable": "Mais disponíveis",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "Não existe a permissão {name}.",
   "roles.needsLabel": "Uma função precisa de um rótulo.",
-  "roles.nameTaken": "Já existe uma função com esta chave."
+  "roles.nameTaken": "Já existe uma função com esta chave.",
+  "roles.canDo": "O que pode fazer ({count})",
+  "roles.superAll": "Superadministrador: pode fazer tudo, sejam quais forem as suas funções.",
+  "roles.nothingHeld": "Ainda não pode fazer nada no painel.",
+  "roles.preview": "Ver o painel com esta função",
+  "roles.previewing": "Está a ver o painel como {role}. Isto é uma pré-visualização; nada é guardado.",
+  "roles.endPreview": "Terminar pré-visualização",
+  "roles.previewOnly": "Isto é uma pré-visualização; nada é guardado.",
+  "roles.affects": "Pessoas com esta função: {count}"
 }

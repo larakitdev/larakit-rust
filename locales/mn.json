@@ -148,6 +148,10 @@
   "form.useTheirs": "Тэднийхийг ашиглах",
   "form.selectAll": "Бүгдийг сонгох",
   "form.selectNone": "Алийг нь ч сонгохгүй",
+  "form.chosenOf": "{total}-с {count}",
+  "form.saveSure": "Эдгээр өөрчлөлтийг хадгалах уу?",
+  "form.added": "Нэмэгдэнэ",
+  "form.removed": "Хасагдана",
   "form.optionsError": "Сонголтуудыг ачаалж чадсангүй.",
   "form.searchMore": "Нэмж хайхын тулд бичнэ үү.",
   "form.moreAvailable": "Өөр байгаа",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "{name} эрх байхгүй.",
   "roles.needsLabel": "Үүрэгт нэр шаардлагатай.",
-  "roles.nameTaken": "Ийм түлхүүртэй үүрэг аль хэдийн байна."
+  "roles.nameTaken": "Ийм түлхүүртэй үүрэг аль хэдийн байна.",
+  "roles.canDo": "Хийж чадах зүйлс ({count})",
+  "roles.superAll": "Супер админ: үүргээс үл хамааран бүгдийг хийж чадна.",
+  "roles.nothingHeld": "Самбарт одоогоор юу ч хийж чадахгүй.",
+  "roles.preview": "Энэ үүргээр самбарыг харах",
+  "roles.previewing": "Та самбарыг {role} үүргээр харж байна. Энэ бол урьдчилан харах горим; юу ч хадгалагдахгүй.",
+  "roles.endPreview": "Урьдчилан харахыг дуусгах",
+  "roles.previewOnly": "Энэ бол урьдчилан харах горим; юу ч хадгалагдахгүй.",
+  "roles.affects": "Энэ үүрэгтэй хүмүүс: {count}"
 }

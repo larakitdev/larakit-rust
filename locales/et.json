@@ -148,6 +148,10 @@
   "form.useTheirs": "Kasuta nende oma",
   "form.selectAll": "Vali kõik",
   "form.selectNone": "Ära vali midagi",
+  "form.chosenOf": "{count}/{total}",
+  "form.saveSure": "Kas salvestada need muudatused?",
+  "form.added": "Lisatakse",
+  "form.removed": "Eemaldatakse",
   "form.optionsError": "Valikute laadimine ebaõnnestus.",
   "form.searchMore": "Sisestage, et otsida rohkem.",
   "form.moreAvailable": "Saadaval rohkem",
@@ -279,5 +283,13 @@
   "server.hooks": "Konksud",
   "roles.unknownPermission": "Õigust {name} ei ole olemas.",
   "roles.needsLabel": "Rollil peab olema nimetus.",
-  "roles.nameTaken": "Selle võtmega roll on juba olemas."
+  "roles.nameTaken": "Selle võtmega roll on juba olemas.",
+  "roles.canDo": "Mida ta saab teha ({count})",
+  "roles.superAll": "Superadministraator: saab teha kõike, olenemata rollidest.",
+  "roles.nothingHeld": "Ei saa paneelis veel midagi teha.",
+  "roles.preview": "Vaata paneeli selle rolli silmade läbi",
+  "roles.previewing": "Vaatate paneeli rollis {role}. See on eelvaade; midagi ei salvestata.",
+  "roles.endPreview": "Lõpeta eelvaade",
+  "roles.previewOnly": "See on eelvaade; midagi ei salvestata.",
+  "roles.affects": "Selle rolliga inimesed: {count}"
 }

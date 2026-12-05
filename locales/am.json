@@ -148,6 +148,10 @@
   "form.useTheirs": "የእነሱን ተጠቀም",
   "form.selectAll": "ሁሉንም ምረጥ",
   "form.selectNone": "ምንም አትምረጥ",
+  "form.chosenOf": "{count} ከ{total}",
+  "form.saveSure": "እነዚህን ለውጦች ያስቀምጡ?",
+  "form.added": "የሚጨመሩ",
+  "form.removed": "የሚወገዱ",
   "form.optionsError": "አማራጮቹን መጫን አልተቻለም።",
   "form.searchMore": "ተጨማሪ ለመፈለግ ይጻፉ።",
   "form.moreAvailable": "ተጨማሪ ይገኛል",
@@ -279,5 +283,13 @@
   "server.hooks": "Hooks",
   "roles.unknownPermission": "{name} የሚባል ፈቃድ የለም።",
   "roles.needsLabel": "ሚና መለያ ስም ያስፈልገዋል።",
-  "roles.nameTaken": "በዚህ ቁልፍ ሚና አስቀድሞ አለ።"
+  "roles.nameTaken": "በዚህ ቁልፍ ሚና አስቀድሞ አለ።",
+  "roles.canDo": "ማድረግ የሚችሉት ({count})",
+  "roles.superAll": "ሱፐር አስተዳዳሪ፦ ሚናቸው ምንም ይሁን ምን ሁሉንም ማድረግ ይችላሉ።",
+  "roles.nothingHeld": "እስካሁን በፓነሉ ውስጥ ምንም ማድረግ አይችሉም።",
+  "roles.preview": "ፓነሉን በዚህ ሚና ይመልከቱ",
+  "roles.previewing": "ፓነሉን እንደ {role} እየተመለከቱ ነው። ይህ ቅድመ እይታ ነው፤ ምንም አይቀመጥም።",
+  "roles.endPreview": "ቅድመ እይታውን ይጨርሱ",
+  "roles.previewOnly": "ይህ ቅድመ እይታ ነው፤ ምንም አይቀመጥም።",
+  "roles.affects": "ይህ ሚና ያላቸው ሰዎች፦ {count}"
 }
