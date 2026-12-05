@@ -65,9 +65,31 @@ trait Users: Send + Sync {
     ) -> BoxFuture<laravel::Result<bool>>;
     fn update_password(&self, request: Request, password: String)
     -> BoxFuture<laravel::Result<()>>;
+    /// Whether a user has this email.
+    fn taken(&self, column: String, email: String) -> BoxFuture<laravel::Result<bool>>;
+    /// Adds a user and gives their id.
+    fn create(
+        &self,
+        columns: (String, String),
+        name: String,
+        email: String,
+        password: String,
+    ) -> BoxFuture<laravel::Result<i64>>;
+    /// How many users there are.
+    fn count(&self) -> BoxFuture<laravel::Result<u64>>;
+    /// The table of the users.
+    fn table(&self) -> &'static str;
 }
 
 struct Of<U>(PhantomData<fn() -> U>);
+
+/// The connection of the users' table.
+fn connection_of<U: Model>() -> laravel::Result<db::AnyConnection> {
+    match U::META.connection {
+        Some(name) => db::connection(name),
+        None => db::default_connection(),
+    }
+}
 
 async fn guard<U: Authenticatable>(request: Request) -> laravel::Result<Auth<U>> {
     let (parts, _) = request.into_http().into_parts();
@@ -173,10 +195,7 @@ where
             let Some(user) = guard::<U>(request).await?.user().await? else {
                 return Err(laravel::abort(401));
             };
-            let conn = match U::META.connection {
-                Some(name) => db::connection(name)?,
-                None => db::default_connection()?,
-            };
+            let conn = connection_of::<U>()?;
             let key = U::META.key.name();
             let id = user.auth_id();
             let taken = conn
@@ -224,6 +243,50 @@ where
                 .update_password(&Password::from(password))
                 .await
         })
+    }
+
+    fn taken(&self, column: String, email: String) -> BoxFuture<laravel::Result<bool>> {
+        Box::pin(async move {
+            connection_of::<U>()?
+                .table(U::META.table)
+                .filter(db::col(column.as_str()).eq(email))
+                .exists()
+                .await
+        })
+    }
+
+    fn create(
+        &self,
+        (name_column, email_column): (String, String),
+        name: String,
+        email: String,
+        password: String,
+    ) -> BoxFuture<laravel::Result<i64>> {
+        Box::pin(async move {
+            let hashed = laravel::hash::make(&password).await?;
+            let mut row = Values::new()
+                .set(name_column.as_str(), name)
+                .set(email_column.as_str(), email)
+                .set("password", hashed.into_string());
+            for stamp in [&U::META.created_at, &U::META.updated_at]
+                .into_iter()
+                .flatten()
+            {
+                row = row.set(stamp.name, laravel::time::Timestamp::now());
+            }
+            connection_of::<U>()?
+                .table(U::META.table)
+                .insert_get_id(row, U::META.key.name())
+                .await
+        })
+    }
+
+    fn count(&self) -> BoxFuture<laravel::Result<u64>> {
+        Box::pin(async move { connection_of::<U>()?.table(U::META.table).count().await })
+    }
+
+    fn table(&self) -> &'static str {
+        U::META.table
     }
 }
 
@@ -291,6 +354,40 @@ impl AuthPages {
         self.name = name.into();
         self.email = email.into();
         self
+    }
+
+    /// Whether a user has this email.
+    pub(crate) async fn taken(&self, email: &str) -> laravel::Result<bool> {
+        self.users
+            .taken(self.email.clone(), email.to_string())
+            .await
+    }
+
+    /// Adds a user and gives their id.
+    pub(crate) async fn create(
+        &self,
+        name: &str,
+        email: &str,
+        password: &str,
+    ) -> laravel::Result<i64> {
+        self.users
+            .create(
+                (self.name.clone(), self.email.clone()),
+                name.to_string(),
+                email.to_string(),
+                password.to_string(),
+            )
+            .await
+    }
+
+    /// How many users there are.
+    pub(crate) async fn count(&self) -> laravel::Result<u64> {
+        self.users.count().await
+    }
+
+    /// The table of the users.
+    pub(crate) fn table(&self) -> &'static str {
+        self.users.table()
     }
 
     /// Where guests sign in.

@@ -3296,3 +3296,100 @@ fn auth_takes_the_place_of_login() {
             .is_err()
     );
 }
+
+#[laravel::test(app = with_auth)]
+async fn make_user_asks(app: Application) {
+    seed_members().await;
+    app.command("larakit:user")
+        .expects_question("Name", "Cy")
+        .expects_question("Email", "cy@example.com")
+        .expects_password("Password", "secret-password")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("cy@example.com can sign in at /admin/login. Their id is 3.");
+    let signed = app
+        .post("/admin/api/auth/login")
+        .json(serde_json::json!({ "email": "cy@example.com", "password": "secret-password" }))
+        .await;
+    signed.assert_status(200);
+    app.get("/admin/api/panel")
+        .with_cookies_from(&signed)
+        .await
+        .assert_json_path("user.name", "Cy");
+}
+
+#[laravel::test(app = with_auth)]
+async fn make_user_takes_options(app: Application) {
+    app.command("larakit:user --name Di --email di@example.com --password long-enough")
+        .await
+        .assert_successful();
+    app.post("/admin/api/auth/login")
+        .json(serde_json::json!({ "email": "di@example.com", "password": "long-enough" }))
+        .await
+        .assert_status(200);
+}
+
+#[laravel::test(app = with_auth)]
+async fn make_user_checks_the_answers(app: Application) {
+    seed_members().await;
+    for (line, problem) in [
+        (
+            "--name Ada --email ada@example.com --password long-enough",
+            "another account uses ada@example.com",
+        ),
+        (
+            "--name Di --email di --password long-enough",
+            "enter an email address",
+        ),
+        (
+            "--name Di --email di@example.com --password short",
+            "at least 8 characters",
+        ),
+    ] {
+        app.command(&format!("larakit:user {line}"))
+            .await
+            .assert_failed()
+            .assert_error_output_contains(problem);
+    }
+}
+
+#[laravel::test(app = create)]
+async fn make_user_needs_auth(app: Application) {
+    app.command("larakit:user --name Di --email di@example.com --password long-enough")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("the panel has no sign-in page of its own");
+}
+
+#[laravel::test(app = with_auth)]
+async fn doctor(app: Application) {
+    seed_members().await;
+    app.command("larakit:doctor")
+        .await
+        .assert_error_output_contains("APP_KEY is set.")
+        .assert_error_output_contains("The database answers.")
+        .assert_error_output_contains("2 people can sign in at /admin/login.");
+    laravel::db::table("members").delete().await.unwrap();
+    app.command("larakit:doctor")
+        .await
+        .assert_error_output_contains("Nobody can sign in yet. Add someone with larakit:user.");
+}
+
+fn auth_without_its_table() -> Application {
+    app::configure_with(
+        app::panel_of(|r| larakit::user_id(r).is_some(), false)
+            .auth(larakit::auth::<members::Member>()),
+    )
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+#[laravel::test(app = auth_without_its_table)]
+async fn doctor_finds_a_missing_table(app: Application) {
+    app.command("larakit:doctor")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("The table members is missing");
+}
