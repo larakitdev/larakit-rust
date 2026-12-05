@@ -9,6 +9,7 @@ use laravel::validation::InvalidInput;
 
 use crate::action::BoxFuture;
 use crate::permission::{Gate, twice};
+use crate::rolescreen::People;
 
 type FindUser = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Option<String>>> + Send + Sync>;
 type FindSuper = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<bool>> + Send + Sync>;
@@ -20,6 +21,8 @@ type FindSuper = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<bool>> + Send 
 pub struct Roles {
     user: FindUser,
     super_admin: Option<FindSuper>,
+    pub(crate) screen: bool,
+    pub(crate) people: People,
 }
 
 impl Roles {
@@ -31,6 +34,8 @@ impl Roles {
         Self {
             user: Arc::new(move |request| Box::pin(user(request))),
             super_admin: None,
+            screen: false,
+            people: People::default(),
         }
     }
 
@@ -62,6 +67,25 @@ impl Roles {
         self
     }
 
+    /// Puts a Roles screen in the menu, where roles are made and given to people. It needs the
+    /// `roles` permission; super admins always have it.
+    pub fn screen(mut self) -> Self {
+        self.screen = true;
+        self
+    }
+
+    /// Where the role screen finds people: a table, the column with a person's name, and the
+    /// column shown under it. The default is Laravel's `users` table, with `name` and `email`.
+    /// The table's `id` is the one that the roles' user gives.
+    pub fn people(mut self, table: &str, name: &str, detail: &str) -> Self {
+        self.people = People {
+            table: table.into(),
+            name: name.into(),
+            detail: detail.into(),
+        };
+        self
+    }
+
     /// Reads what the visitor was given, once for the request. If it can't be read, nothing is.
     pub(crate) async fn grant(&self, request: Request) -> Request {
         let (request, copy) = twice(request);
@@ -73,15 +97,17 @@ impl Roles {
 
     async fn granted(&self, request: Request) -> laravel::Result<Granted> {
         let (request, copy) = twice(request);
+        let id = (self.user)(copy).await?.filter(|id| !id.is_empty());
         if let Some(check) = &self.super_admin
-            && check(copy).await?
+            && check(request).await?
         {
             return Ok(Granted {
                 all: true,
                 names: Arc::default(),
+                id,
             });
         }
-        let Some(id) = (self.user)(request).await?.filter(|id| !id.is_empty()) else {
+        let Some(id) = id else {
             return Ok(Granted::default());
         };
         let rows = db::query!(
@@ -96,6 +122,7 @@ impl Roles {
         Ok(Granted {
             all: false,
             names: Arc::new(names),
+            id: Some(id),
         })
     }
 
@@ -109,11 +136,12 @@ impl Roles {
     }
 }
 
-/// What one visitor may do.
+/// What one visitor may do, and who they are.
 #[derive(Clone, Default)]
-struct Granted {
-    all: bool,
-    names: Arc<HashSet<String>>,
+pub(crate) struct Granted {
+    pub(crate) all: bool,
+    pub(crate) names: Arc<HashSet<String>>,
+    pub(crate) id: Option<String>,
 }
 
 /// A named set of permissions.

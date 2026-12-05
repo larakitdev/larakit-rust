@@ -17,6 +17,7 @@ mod plugin;
 mod resource;
 mod rich;
 mod roles;
+mod rolescreen;
 mod theme;
 
 use std::collections::HashMap;
@@ -293,6 +294,9 @@ impl Panel {
         if self.notifications.is_some() {
             list.push(Permission::new("notifications", "Notifications", "Topbar"));
         }
+        if self.roles.as_ref().is_some_and(|r| r.screen) {
+            list.push(Permission::new(rolescreen::ROLES, "Manage roles", "Roles"));
+        }
         list
     }
 
@@ -419,6 +423,9 @@ impl Panel {
         if self.roles.is_some() && self.can.is_some() {
             return Err("larakit: a panel takes roles or can, not both".into());
         }
+        if let Some(roles) = self.roles.as_ref().filter(|r| r.screen) {
+            roles.people.check()?;
+        }
         bar::check_icons(&self.icons)?;
         for link in self.links.iter().chain(&self.user_menu) {
             link.check(&self.icons)?;
@@ -445,6 +452,9 @@ impl Panel {
             widget.check(&installed)?;
         }
         let mut seen = vec!["panel", "dashboard", "plugins", "notifications"];
+        if self.roles.as_ref().is_some_and(|r| r.screen) {
+            seen.push("roles");
+        }
         for screen in &self.all_screens() {
             if !segment(screen.name()) || seen.contains(&screen.name()) {
                 return Err(format!(
@@ -626,6 +636,13 @@ impl ServiceProvider for Panel {
         }
         let own = Arc::new(own);
         let locale = self.locale.clone();
+        // The role screen, when roles have one.
+        let role_screen = self.roles.as_ref().filter(|r| r.screen).map(|r| {
+            Arc::new(rolescreen::Screen {
+                permissions: self.permissions(),
+                people: r.people.clone(),
+            })
+        });
         app.routing().assets("larakit", laravel::embed!("assets"));
         app.middleware().append(packed::Packed);
         app.routing().web(move |route| {
@@ -704,6 +721,7 @@ impl ServiceProvider for Panel {
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
                 let listed = own.clone();
                 let (signs_out, base) = (logout.is_some(), path.clone());
+                let has_roles = role_screen.is_some();
                 let panel_locale = locale.clone();
                 route.get(&format!("{path}/api/panel"), move |request: Request| {
                     let (locale, _, dir, messages) = panel_locale.resolve(Some(&request));
@@ -742,6 +760,7 @@ impl ServiceProvider for Panel {
                         "pages": pages,
                         "plugins": plugins,
                         "protocol": 1, "name": name, "theme": theme, "layout": layout, "dates": days,
+                        "roles": (has_roles && rolescreen::open(&request)).then(|| json!({ "icon": "shield" })),
                         "dashboard": widgets.iter().filter(|w| w.allowed(&request)).map(Widget::define).collect::<Vec<_>>(),
                         "resources": all.iter().filter(|s| s.visible(&request)).map(|s| s.define(&request)).collect::<Vec<_>>(),
                     });
@@ -754,6 +773,9 @@ impl ServiceProvider for Panel {
                         Ok::<_, laravel::Error>(Json(body))
                     }
                 });
+                if let Some(screen) = &role_screen {
+                    rolescreen::routes(route, &path, screen.clone());
+                }
                 for screen in screens {
                     screen.routes(route, &path);
                 }

@@ -65,7 +65,32 @@ fn dig<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
 
 #[laravel::test(app = create)]
 async fn conformance(app: Application) {
-    let Some(cases) = protocol_file("../protocol/conformance/cases.json") else {
+    run_cases(&app, "../protocol/conformance/cases.json").await;
+}
+
+/// The role screen. The visitor is the X-User header, and X-Super makes them a super admin.
+fn with_role_screen() -> Application {
+    let roles = larakit::Roles::new(|request: Request| async move {
+        Ok(request.header("x-user").map(str::to_owned))
+    })
+    .super_admin(|request: Request| async move { Ok(request.header("x-super") == Some("1")) })
+    .screen()
+    // The users of the test app have no email.
+    .people("users", "name", "name");
+    app::configure_with(app::panel(|_| true).roles(roles))
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+#[laravel::test(app = with_role_screen)]
+async fn role_conformance(app: Application) {
+    run_cases(&app, "../protocol/conformance/roles.json").await;
+}
+
+async fn run_cases(app: &Application, file: &str) {
+    let Some(cases) = protocol_file(file) else {
         return;
     };
     let cases: Value = serde_json::from_str(&cases).unwrap();
@@ -91,6 +116,7 @@ async fn conformance(app: Application) {
             "GET" => app.get(&url),
             "POST" => app.post(&url).json(value(&case["body"])),
             "PUT" => app.put(&url).json(value(&case["body"])),
+            "DELETE" => app.delete(&url),
             other => panic!("{other}"),
         };
         let mut request = request.header("accept", "application/json");
@@ -1731,4 +1757,52 @@ async fn locales_are_checked_and_served(app: Application) {
 
     let tr_req: Value = app.get("/admin/api/panel?lang=tr&req=1").await.json();
     assert_eq!(tr_req["messages"]["form.save"], "İstek Özel");
+}
+
+/// Every address of the role screen needs the `roles` permission.
+#[laravel::test(app = with_role_screen)]
+async fn every_role_address_asks_permission(app: Application) {
+    larakit::save_role(&role("editor", "Editor", &["posts.view"]))
+        .await
+        .unwrap();
+    larakit::give_role("7", "editor").await.unwrap();
+    let routes: Vec<_> = app
+        .routes()
+        .iter()
+        .filter(|r| r.uri.starts_with("/admin/api/roles"))
+        .map(|r| {
+            let path = r.uri.replace("{role}", "editor").replace("{user}", "3");
+            (r.methods.clone(), path)
+        })
+        .collect();
+    let body = serde_json::json!({ "name": "x", "label": "X", "user": "3" });
+    let mut checked = 0;
+    for (methods, path) in routes {
+        for method in methods {
+            let request = match method.as_str() {
+                "GET" => app.get(&path),
+                "POST" => app.post(&path).json(body.clone()),
+                "PUT" => app.put(&path).json(body.clone()),
+                "DELETE" => app.delete(&path),
+                _ => continue,
+            };
+            let response = request
+                .header("accept", "application/json")
+                .header("x-user", "7")
+                .await;
+            checked += 1;
+            let status = response.status().as_u16();
+            assert_eq!(
+                status, 403,
+                "{method} {path} answered {status} without the roles permission"
+            );
+        }
+    }
+    assert!(checked >= 8, "only {checked} addresses were checked");
+    let panel: Value = app
+        .get("/admin/api/panel")
+        .header("x-user", "7")
+        .await
+        .json();
+    assert!(panel["roles"].is_null());
 }
