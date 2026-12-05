@@ -21,6 +21,8 @@ type FindSuper = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<bool>> + Send 
 pub struct Roles {
     user: FindUser,
     super_admin: Option<FindSuper>,
+    /// The super admins by id, so that the Roles screen can tell them for anyone.
+    pub(crate) super_ids: Vec<&'static str>,
     pub(crate) screen: bool,
     pub(crate) people: People,
 }
@@ -34,6 +36,7 @@ impl Roles {
         Self {
             user: Arc::new(move |request| Box::pin(user(request))),
             super_admin: None,
+            super_ids: Vec::new(),
             screen: false,
             people: People::default(),
         }
@@ -44,17 +47,10 @@ impl Roles {
         Self::new(|request: Request| async move { Ok(crate::user_id(&request).map(str::to_owned)) })
     }
 
-    /// Users who may do everything, by id. Like [`Roles::super_admin`], with a list.
-    pub fn super_admins<const N: usize>(self, ids: [&'static str; N]) -> Self {
-        let user = self.user.clone();
-        self.super_admin(move |request: Request| {
-            let user = user.clone();
-            async move {
-                Ok(user(request)
-                    .await?
-                    .is_some_and(|id| ids.contains(&id.as_str())))
-            }
-        })
+    /// Users who may do everything, by id. It adds to [`Roles::super_admin`], which can be used too.
+    pub fn super_admins<const N: usize>(mut self, ids: [&'static str; N]) -> Self {
+        self.super_ids.extend(ids);
+        self
     }
 
     /// Says who may do everything. It comes from code, never from the database.
@@ -99,8 +95,12 @@ impl Roles {
     async fn granted(&self, request: Request) -> laravel::Result<Granted> {
         let (request, copy) = twice(request);
         let id = (self.user)(copy).await?.filter(|id| !id.is_empty());
-        if let Some(check) = &self.super_admin
-            && check(request).await?
+        let listed = id.as_deref().is_some_and(|id| self.super_ids.contains(&id));
+        if listed
+            || match &self.super_admin {
+                Some(check) => check(request).await?,
+                None => false,
+            }
         {
             return Ok(Granted {
                 all: true,

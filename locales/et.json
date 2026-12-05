@@ -244,5 +244,14 @@
   "roles.saveSure": "Kas salvestada roll „{label}“?",
   "roles.added": "Lisatakse",
   "roles.removed": "Eemaldatakse",
-  "roles.affects": "Selle rolliga inimesed: {count}"
+  "roles.affects": "Selle rolliga inimesed: {count}",
+  "roles.choosePerson": "Otsige inimest",
+  "roles.whoHint": "Valige keegi, et näha, mida ta teha saab ja milline roll annab iga õiguse.",
+  "roles.superAll": "Superadministraator: saab teha kõike, olenemata rollidest.",
+  "roles.super": "Superadministraator",
+  "roles.noRolesHeld": "Rolle pole.",
+  "roles.onlyHeld": "Ainult see, mida ta saab",
+  "roles.nothingHeld": "Ei saa paneelis veel midagi teha.",
+  "roles.canDo": "Saab",
+  "roles.cantDo": "Ei saa"
 }

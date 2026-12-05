@@ -244,5 +244,14 @@
   "roles.saveSure": "رول \"{label}\" محفوظ کریں؟",
   "roles.added": "شامل ہوں گی",
   "roles.removed": "ہٹائی جائیں گی",
-  "roles.affects": "اس رول والے لوگ: {count}"
+  "roles.affects": "اس رول والے لوگ: {count}",
+  "roles.choosePerson": "کسی کو تلاش کریں",
+  "roles.whoHint": "کسی کو منتخب کریں تاکہ دیکھ سکیں کہ وہ کیا کر سکتا ہے، اور ہر اجازت کون سا رول دیتا ہے۔",
+  "roles.superAll": "سپر ایڈمن: رولز چاہے کچھ بھی ہوں، سب کچھ کر سکتا ہے۔",
+  "roles.super": "سپر ایڈمن",
+  "roles.noRolesHeld": "کوئی رول نہیں۔",
+  "roles.onlyHeld": "صرف وہ جو کر سکتا ہے",
+  "roles.nothingHeld": "ابھی پینل میں کچھ نہیں کر سکتا۔",
+  "roles.canDo": "کر سکتا ہے",
+  "roles.cantDo": "نہیں کر سکتا"
 }

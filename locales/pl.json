@@ -244,5 +244,14 @@
   "roles.saveSure": "Zapisać rolę „{label}”?",
   "roles.added": "Dodane",
   "roles.removed": "Usunięte",
-  "roles.affects": "Osoby z tą rolą: {count}"
+  "roles.affects": "Osoby z tą rolą: {count}",
+  "roles.choosePerson": "Wyszukaj osobę",
+  "roles.whoHint": "Wybierz osobę, aby zobaczyć, co może robić i która rola daje każde uprawnienie.",
+  "roles.superAll": "Superadministrator: może robić wszystko, niezależnie od ról.",
+  "roles.super": "Superadministrator",
+  "roles.noRolesHeld": "Brak ról.",
+  "roles.onlyHeld": "Tylko to, co może",
+  "roles.nothingHeld": "Nie może jeszcze nic robić w panelu.",
+  "roles.canDo": "Może",
+  "roles.cantDo": "Nie może"
 }

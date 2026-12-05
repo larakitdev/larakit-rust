@@ -244,5 +244,14 @@
   "roles.saveSure": "هل تريد حفظ الدور \"{label}\"؟",
   "roles.added": "ستُضاف",
   "roles.removed": "ستُزال",
-  "roles.affects": "الأشخاص الذين لديهم هذا الدور: {count}"
+  "roles.affects": "الأشخاص الذين لديهم هذا الدور: {count}",
+  "roles.choosePerson": "ابحث عن شخص",
+  "roles.whoHint": "اختر شخصاً لترى ما يمكنه فعله، وأي دور يمنحه كل صلاحية.",
+  "roles.superAll": "مسؤول أعلى: يمكنه فعل كل شيء، أياً كانت أدواره.",
+  "roles.super": "مسؤول أعلى",
+  "roles.noRolesHeld": "لا أدوار.",
+  "roles.onlyHeld": "ما يمكنه فعله فقط",
+  "roles.nothingHeld": "لا يمكنه فعل أي شيء في اللوحة بعد.",
+  "roles.canDo": "يمكنه",
+  "roles.cantDo": "لا يمكنه"
 }

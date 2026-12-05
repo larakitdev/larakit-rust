@@ -582,6 +582,7 @@ impl ServiceProvider for Panel {
             Arc::new(rolescreen::Screen {
                 permissions: self.permissions(),
                 people: r.people.clone(),
+                super_ids: r.super_ids.clone(),
             })
         });
         let guard = Guard {

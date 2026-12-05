@@ -244,5 +244,14 @@
   "roles.saveSure": "Salvar a função \"{label}\"?",
   "roles.added": "Adicionadas",
   "roles.removed": "Removidas",
-  "roles.affects": "Pessoas com esta função: {count}"
+  "roles.affects": "Pessoas com esta função: {count}",
+  "roles.choosePerson": "Pesquisar alguém",
+  "roles.whoHint": "Escolha alguém para ver o que essa pessoa pode fazer e qual função concede cada permissão.",
+  "roles.superAll": "Superadministrador: pode fazer tudo, independentemente das funções.",
+  "roles.super": "Superadministrador",
+  "roles.noRolesHeld": "Nenhuma função.",
+  "roles.onlyHeld": "Só o que pode fazer",
+  "roles.nothingHeld": "Ainda não pode fazer nada no painel.",
+  "roles.canDo": "Pode fazer",
+  "roles.cantDo": "Não pode fazer"
 }

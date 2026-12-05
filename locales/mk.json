@@ -244,5 +244,14 @@
   "roles.saveSure": "Да се зачува улогата „{label}“?",
   "roles.added": "Се додава",
   "roles.removed": "Се отстранува",
-  "roles.affects": "Луѓе со оваа улога: {count}"
+  "roles.affects": "Луѓе со оваа улога: {count}",
+  "roles.choosePerson": "Пребарајте личност",
+  "roles.whoHint": "Изберете некого за да видите што може да прави и која улога ја дава секоја дозвола.",
+  "roles.superAll": "Супер администратор: може да прави сè, без оглед на улогите.",
+  "roles.super": "Супер администратор",
+  "roles.noRolesHeld": "Нема улоги.",
+  "roles.onlyHeld": "Само она што може",
+  "roles.nothingHeld": "Сè уште не може ништо да прави во панелот.",
+  "roles.canDo": "Може",
+  "roles.cantDo": "Не може"
 }

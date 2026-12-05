@@ -62,6 +62,7 @@ struct Person {
 pub(crate) struct Screen {
     pub(crate) permissions: Vec<Permission>,
     pub(crate) people: People,
+    pub(crate) super_ids: Vec<&'static str>,
 }
 
 /// Whether the visitor has a permission, so that they may give it.
@@ -341,6 +342,45 @@ impl Screen {
         Ok(Json(json!({ "users": users, "you": me(request) })).into_response())
     }
 
+    /// What someone can do and why: whether they are a super admin, and their roles with the
+    /// permissions of each.
+    async fn person(&self, request: &Request) -> laravel::Result<Response> {
+        let who: Who = request.query().await?;
+        let user = who.id.as_deref().unwrap_or_default();
+        if user.is_empty() {
+            return Err(laravel::abort(404));
+        }
+        let rows = db::query!(
+            "SELECT larakit_roles.id, larakit_roles.name, larakit_roles.label FROM larakit_roles JOIN larakit_role_users ON larakit_role_users.role_id = larakit_roles.id WHERE larakit_role_users.user_id = {user} ORDER BY larakit_roles.label, larakit_roles.name"
+        )
+        .select()
+        .await?;
+        let mut roles = Vec::with_capacity(rows.len());
+        for row in rows {
+            let id: i64 = row.try_get("id")?;
+            roles.push(json!({
+                "name": row.try_get::<String>("name")?,
+                "label": row.try_get::<String>("label")?,
+                "permissions": permissions_of(id).await?,
+            }));
+        }
+        // A super admin by the list is known for anyone; by a check only for the visitor.
+        let granted = request.extension::<Granted>();
+        let is_super = self.super_ids.contains(&user)
+            || granted.is_some_and(|g| g.all && g.id.as_deref() == Some(user));
+        let person = match self.by_id(&[user.to_string()]).await?.into_iter().next() {
+            Some(p) => p,
+            None if roles.is_empty() && !is_super => return Err(laravel::abort(404)),
+            // Someone who is no longer among the people still has their roles, so they are shown by id.
+            None => Person {
+                id: user.to_string(),
+                name: user.to_string(),
+                detail: String::new(),
+            },
+        };
+        Ok(Json(json!({ "person": person, "super": is_super, "roles": roles })).into_response())
+    }
+
     /// Checks that the visitor may give or take the role of the address from someone else.
     async fn member(&self, request: &Request, role: &str, user: &str) -> laravel::Result<()> {
         self.role(request, role).await?;
@@ -398,6 +438,12 @@ struct MemberInput {
 #[laravel::query]
 struct Asked {
     q: Option<String>,
+}
+
+/// The person of the address `?id=`.
+#[laravel::query]
+struct Who {
+    id: Option<String>,
 }
 
 /// Checks what is common to creating and changing a role, and gives the label.
@@ -548,6 +594,16 @@ pub(crate) fn routes(route: &mut Router, path: &str, screen: Arc<Screen>) {
                 return Err(forbidden());
             }
             s.find(&request).await
+        }
+    });
+    let s = screen.clone();
+    route.get(&format!("{at}/person"), move |request: Request| {
+        let s = s.clone();
+        async move {
+            if !open(&request) {
+                return Err(forbidden());
+            }
+            s.person(&request).await
         }
     });
     let s = screen.clone();

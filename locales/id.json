@@ -244,5 +244,14 @@
   "roles.saveSure": "Simpan peran \"{label}\"?",
   "roles.added": "Ditambahkan",
   "roles.removed": "Dihapus",
-  "roles.affects": "Orang dengan peran ini: {count}"
+  "roles.affects": "Orang dengan peran ini: {count}",
+  "roles.choosePerson": "Cari seseorang",
+  "roles.whoHint": "Pilih seseorang untuk melihat apa yang dapat dilakukannya dan peran mana yang memberikan setiap izin.",
+  "roles.superAll": "Super admin: dapat melakukan apa saja, apa pun perannya.",
+  "roles.super": "Super admin",
+  "roles.noRolesHeld": "Tidak memiliki peran.",
+  "roles.onlyHeld": "Hanya yang dapat dilakukan",
+  "roles.nothingHeld": "Belum dapat melakukan apa pun di panel.",
+  "roles.canDo": "Dapat",
+  "roles.cantDo": "Tidak dapat"
 }

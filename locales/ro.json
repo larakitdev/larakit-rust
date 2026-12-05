@@ -244,5 +244,14 @@
   "roles.saveSure": "Salvați rolul „{label}”?",
   "roles.added": "Se adaugă",
   "roles.removed": "Se elimină",
-  "roles.affects": "Persoane cu acest rol: {count}"
+  "roles.affects": "Persoane cu acest rol: {count}",
+  "roles.choosePerson": "Căutați pe cineva",
+  "roles.whoHint": "Alegeți pe cineva pentru a vedea ce poate face și ce rol îi dă fiecare permisiune.",
+  "roles.superAll": "Super administrator: poate face orice, indiferent de roluri.",
+  "roles.super": "Super administrator",
+  "roles.noRolesHeld": "Niciun rol.",
+  "roles.onlyHeld": "Doar ce poate face",
+  "roles.nothingHeld": "Încă nu poate face nimic în panou.",
+  "roles.canDo": "Poate face",
+  "roles.cantDo": "Nu poate face"
 }

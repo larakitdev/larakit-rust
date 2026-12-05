@@ -244,5 +244,14 @@
   "roles.saveSure": "Išsaugoti rolę „{label}“?",
   "roles.added": "Pridedama",
   "roles.removed": "Pašalinama",
-  "roles.affects": "Žmonės su šia role: {count}"
+  "roles.affects": "Žmonės su šia role: {count}",
+  "roles.choosePerson": "Ieškoti žmogaus",
+  "roles.whoHint": "Pasirinkite žmogų, kad pamatytumėte, ką jis gali daryti ir kuri rolė suteikia kiekvieną leidimą.",
+  "roles.superAll": "Superadministratorius: gali daryti viską, nepriklausomai nuo rolių.",
+  "roles.super": "Superadministratorius",
+  "roles.noRolesHeld": "Rolių nėra.",
+  "roles.onlyHeld": "Tik tai, ką gali",
+  "roles.nothingHeld": "Skydelyje kol kas nieko negali daryti.",
+  "roles.canDo": "Gali",
+  "roles.cantDo": "Negali"
 }

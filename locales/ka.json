@@ -244,5 +244,14 @@
   "roles.saveSure": "შევინახო როლი „{label}“?",
   "roles.added": "დაემატება",
   "roles.removed": "მოიხსნება",
-  "roles.affects": "ამ როლის მქონე ადამიანები: {count}"
+  "roles.affects": "ამ როლის მქონე ადამიანები: {count}",
+  "roles.choosePerson": "მოძებნეთ ადამიანი",
+  "roles.whoHint": "აირჩიეთ ვინმე, რომ ნახოთ, რისი გაკეთება შეუძლია და რომელი როლი იძლევა თითოეულ ნებართვას.",
+  "roles.superAll": "სუპერადმინი: ყველაფრის გაკეთება შეუძლია, როლების მიუხედავად.",
+  "roles.super": "სუპერადმინი",
+  "roles.noRolesHeld": "როლები არ აქვს.",
+  "roles.onlyHeld": "მხოლოდ ის, რაც შეუძლია",
+  "roles.nothingHeld": "პანელში ჯერ ვერაფერს აკეთებს.",
+  "roles.canDo": "შეუძლია",
+  "roles.cantDo": "არ შეუძლია"
 }

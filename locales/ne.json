@@ -244,5 +244,14 @@
   "roles.saveSure": "\"{label}\" भूमिका सुरक्षित गर्ने?",
   "roles.added": "थपिने",
   "roles.removed": "हटाइने",
-  "roles.affects": "यो भूमिका भएका मानिसहरू: {count}"
+  "roles.affects": "यो भूमिका भएका मानिसहरू: {count}",
+  "roles.choosePerson": "व्यक्ति खोज्नुहोस्",
+  "roles.whoHint": "कसैलाई चयन गरेर उनले के गर्न सक्छन् र कुन भूमिकाले प्रत्येक अनुमति दिन्छ हेर्नुहोस्।",
+  "roles.superAll": "सुपर एडमिन: भूमिका जेसुकै भए पनि सबै गर्न सक्छन्।",
+  "roles.super": "सुपर एडमिन",
+  "roles.noRolesHeld": "कुनै भूमिका छैन।",
+  "roles.onlyHeld": "गर्न सक्ने मात्र",
+  "roles.nothingHeld": "प्यानलमा अहिलेसम्म केही गर्न सक्दैनन्।",
+  "roles.canDo": "गर्न सक्छन्",
+  "roles.cantDo": "गर्न सक्दैनन्"
 }

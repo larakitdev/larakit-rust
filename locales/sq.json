@@ -244,5 +244,14 @@
   "roles.saveSure": "Të ruhet roli „{label}”?",
   "roles.added": "Do të shtohen",
   "roles.removed": "Do të hiqen",
-  "roles.affects": "Persona me këtë rol: {count}"
+  "roles.affects": "Persona me këtë rol: {count}",
+  "roles.choosePerson": "Kërko dikë",
+  "roles.whoHint": "Zgjidhni dikë për të parë çfarë mund të bëjë dhe cili rol i jep secilën leje.",
+  "roles.superAll": "Superadministrator: mund të bëjë gjithçka, pavarësisht roleve.",
+  "roles.super": "Superadministrator",
+  "roles.noRolesHeld": "Asnjë rol.",
+  "roles.onlyHeld": "Vetëm ato që mund të bëjë",
+  "roles.nothingHeld": "Ende nuk mund të bëjë asgjë në panel.",
+  "roles.canDo": "Mund ta bëjë",
+  "roles.cantDo": "Nuk mund ta bëjë"
 }

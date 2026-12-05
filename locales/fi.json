@@ -244,5 +244,14 @@
   "roles.saveSure": "Tallennetaanko rooli ”{label}”?",
   "roles.added": "Lisätään",
   "roles.removed": "Poistetaan",
-  "roles.affects": "Henkilöt, joilla on tämä rooli: {count}"
+  "roles.affects": "Henkilöt, joilla on tämä rooli: {count}",
+  "roles.choosePerson": "Hae henkilöä",
+  "roles.whoHint": "Valitse joku nähdäksesi, mitä hän voi tehdä ja mikä rooli antaa kunkin oikeuden.",
+  "roles.superAll": "Pääkäyttäjä: voi tehdä kaiken rooleista riippumatta.",
+  "roles.super": "Pääkäyttäjä",
+  "roles.noRolesHeld": "Ei rooleja.",
+  "roles.onlyHeld": "Vain mitä hän voi tehdä",
+  "roles.nothingHeld": "Ei voi vielä tehdä paneelissa mitään.",
+  "roles.canDo": "Voi",
+  "roles.cantDo": "Ei voi"
 }

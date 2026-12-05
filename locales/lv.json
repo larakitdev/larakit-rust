@@ -244,5 +244,14 @@
   "roles.saveSure": "Vai saglabāt lomu “{label}”?",
   "roles.added": "Tiks pievienotas",
   "roles.removed": "Tiks noņemtas",
-  "roles.affects": "Personas ar šo lomu: {count}"
+  "roles.affects": "Personas ar šo lomu: {count}",
+  "roles.choosePerson": "Meklēt personu",
+  "roles.whoHint": "Izvēlieties kādu, lai redzētu, ko viņš var darīt un kura loma piešķir katru atļauju.",
+  "roles.superAll": "Superadministrators: var darīt visu neatkarīgi no lomām.",
+  "roles.super": "Superadministrators",
+  "roles.noRolesHeld": "Nav lomu.",
+  "roles.onlyHeld": "Tikai to, ko var",
+  "roles.nothingHeld": "Panelī vēl neko nevar darīt.",
+  "roles.canDo": "Var",
+  "roles.cantDo": "Nevar"
 }

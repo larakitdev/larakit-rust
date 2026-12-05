@@ -244,5 +244,14 @@
   "roles.saveSure": "Hifadhi jukumu \"{label}\"?",
   "roles.added": "Zitaongezwa",
   "roles.removed": "Zitaondolewa",
-  "roles.affects": "Watu wenye jukumu hili: {count}"
+  "roles.affects": "Watu wenye jukumu hili: {count}",
+  "roles.choosePerson": "Tafuta mtu",
+  "roles.whoHint": "Chagua mtu ili uone anachoweza kufanya, na jukumu gani linampa kila ruhusa.",
+  "roles.superAll": "Msimamizi mkuu: anaweza kufanya kila kitu, bila kujali majukumu yake.",
+  "roles.super": "Msimamizi mkuu",
+  "roles.noRolesHeld": "Hana majukumu.",
+  "roles.onlyHeld": "Anachoweza kufanya tu",
+  "roles.nothingHeld": "Bado hawezi kufanya chochote kwenye paneli.",
+  "roles.canDo": "Anaweza",
+  "roles.cantDo": "Hawezi"
 }

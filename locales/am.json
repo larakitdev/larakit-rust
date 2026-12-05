@@ -244,5 +244,14 @@
   "roles.saveSure": "የ\"{label}\" ሚና ይቀመጥ?",
   "roles.added": "የሚጨመሩ",
   "roles.removed": "የሚወገዱ",
-  "roles.affects": "ይህ ሚና ያላቸው ሰዎች፦ {count}"
+  "roles.affects": "ይህ ሚና ያላቸው ሰዎች፦ {count}",
+  "roles.choosePerson": "አንድ ሰው ይፈልጉ",
+  "roles.whoHint": "ምን ማድረግ እንደሚችሉ እና እያንዳንዱን ፈቃድ የትኛው ሚና እንደሚሰጥ ለማየት አንድ ሰው ይምረጡ።",
+  "roles.superAll": "ሱፐር አስተዳዳሪ፦ ሚናቸው ምንም ይሁን ምን ሁሉንም ማድረግ ይችላሉ።",
+  "roles.super": "ሱፐር አስተዳዳሪ",
+  "roles.noRolesHeld": "ምንም ሚና የለም።",
+  "roles.onlyHeld": "ማድረግ የሚችሉትን ብቻ",
+  "roles.nothingHeld": "እስካሁን በፓነሉ ውስጥ ምንም ማድረግ አይችሉም።",
+  "roles.canDo": "ይችላል",
+  "roles.cantDo": "አይችልም"
 }

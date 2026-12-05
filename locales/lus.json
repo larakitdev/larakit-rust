@@ -244,5 +244,14 @@
   "roles.saveSure": "Role \"{label}\" hi save dawn em?",
   "roles.added": "Belh tur",
   "roles.removed": "Paih tur",
-  "roles.affects": "He role nei mite: {count}"
+  "roles.affects": "He role nei mite: {count}",
+  "roles.choosePerson": "Mi zawng rawh",
+  "roles.whoHint": "Mi pakhat thlang la, an tih theih leh phalna tinte role eng ania pe tih hmu rawh.",
+  "roles.superAll": "Super admin: an role-te eng pawh ni se, engkim an ti thei.",
+  "roles.super": "Super admin",
+  "roles.noRolesHeld": "Role an nei lo.",
+  "roles.onlyHeld": "An tih theih chiah",
+  "roles.nothingHeld": "Panel-ah engmah an la ti thei lo.",
+  "roles.canDo": "An ti thei",
+  "roles.cantDo": "An ti thei lo"
 }

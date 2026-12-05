@@ -244,5 +244,14 @@
   "roles.saveSure": "Spara rollen ”{label}”?",
   "roles.added": "Läggs till",
   "roles.removed": "Tas bort",
-  "roles.affects": "Personer med den här rollen: {count}"
+  "roles.affects": "Personer med den här rollen: {count}",
+  "roles.choosePerson": "Sök efter någon",
+  "roles.whoHint": "Välj någon för att se vad personen kan göra och vilken roll som ger varje behörighet.",
+  "roles.superAll": "Superadmin: kan göra allt, oavsett roller.",
+  "roles.super": "Superadmin",
+  "roles.noRolesHeld": "Inga roller.",
+  "roles.onlyHeld": "Bara det personen kan göra",
+  "roles.nothingHeld": "Kan inte göra något i panelen än.",
+  "roles.canDo": "Kan",
+  "roles.cantDo": "Kan inte"
 }

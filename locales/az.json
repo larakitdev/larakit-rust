@@ -244,5 +244,14 @@
   "roles.saveSure": "\"{label}\" rolu yadda saxlanılsın?",
   "roles.added": "Əlavə olunacaq",
   "roles.removed": "Silinəcək",
-  "roles.affects": "Bu rola sahib olanlar: {count}"
+  "roles.affects": "Bu rola sahib olanlar: {count}",
+  "roles.choosePerson": "Birini axtarın",
+  "roles.whoHint": "Nə edə bildiyini və hər icazəni hansı rolun verdiyini görmək üçün birini seçin.",
+  "roles.superAll": "Super admin: rollarından asılı olmayaraq hər şeyi edə bilər.",
+  "roles.super": "Super admin",
+  "roles.noRolesHeld": "Rolu yoxdur.",
+  "roles.onlyHeld": "Yalnız edə bildikləri",
+  "roles.nothingHeld": "Hələ paneldə heç nə edə bilmir.",
+  "roles.canDo": "Edə bilər",
+  "roles.cantDo": "Edə bilməz"
 }

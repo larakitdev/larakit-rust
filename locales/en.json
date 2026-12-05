@@ -244,5 +244,14 @@
   "roles.saveSure": "Save the role \"{label}\"?",
   "roles.added": "Added",
   "roles.removed": "Removed",
-  "roles.affects": "People with this role: {count}"
+  "roles.affects": "People with this role: {count}",
+  "roles.choosePerson": "Search for someone",
+  "roles.whoHint": "Choose someone to see what they can do, and which role gives each permission.",
+  "roles.superAll": "A super admin: they can do everything, whatever their roles.",
+  "roles.super": "Super admin",
+  "roles.noRolesHeld": "No roles.",
+  "roles.onlyHeld": "Only what they can do",
+  "roles.nothingHeld": "They can't do anything in the panel yet.",
+  "roles.canDo": "Can do",
+  "roles.cantDo": "Can't do"
 }

@@ -244,5 +244,14 @@
   "roles.saveSure": "Voleu desar el rol «{label}»?",
   "roles.added": "S'afegeix",
   "roles.removed": "Es treu",
-  "roles.affects": "Persones amb aquest rol: {count}"
+  "roles.affects": "Persones amb aquest rol: {count}",
+  "roles.choosePerson": "Cerqueu algú",
+  "roles.whoHint": "Trieu algú per veure què pot fer i quin rol li dona cada permís.",
+  "roles.superAll": "Superadministrador: pot fer-ho tot, siguin quins siguin els seus rols.",
+  "roles.super": "Superadministrador",
+  "roles.noRolesHeld": "Cap rol.",
+  "roles.onlyHeld": "Només el que pot fer",
+  "roles.nothingHeld": "Encara no pot fer res al tauler.",
+  "roles.canDo": "Pot fer-ho",
+  "roles.cantDo": "No pot fer-ho"
 }

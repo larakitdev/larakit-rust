@@ -244,5 +244,14 @@
   "roles.saveSure": "I-save ang role na \"{label}\"?",
   "roles.added": "Idadagdag",
   "roles.removed": "Aalisin",
-  "roles.affects": "Mga taong may ganitong role: {count}"
+  "roles.affects": "Mga taong may ganitong role: {count}",
+  "roles.choosePerson": "Maghanap ng tao",
+  "roles.whoHint": "Pumili ng tao para makita kung ano ang kaya niyang gawin, at kung aling role ang nagbibigay ng bawat pahintulot.",
+  "roles.superAll": "Super admin: kaya niyang gawin ang lahat, anuman ang kanyang mga role.",
+  "roles.super": "Super admin",
+  "roles.noRolesHeld": "Walang role.",
+  "roles.onlyHeld": "Ang kaya lang niyang gawin",
+  "roles.nothingHeld": "Wala pa siyang magagawa sa panel.",
+  "roles.canDo": "Kaya",
+  "roles.cantDo": "Hindi kaya"
 }

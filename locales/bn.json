@@ -244,5 +244,14 @@
   "roles.saveSure": "\"{label}\" ভূমিকা সংরক্ষণ করবেন?",
   "roles.added": "যোগ হবে",
   "roles.removed": "সরানো হবে",
-  "roles.affects": "এই ভূমিকা আছে এমন মানুষ: {count}"
+  "roles.affects": "এই ভূমিকা আছে এমন মানুষ: {count}",
+  "roles.choosePerson": "কাউকে খুঁজুন",
+  "roles.whoHint": "কেউ কী করতে পারেন এবং কোন ভূমিকা থেকে প্রতিটি অনুমতি আসে তা দেখতে কাউকে নির্বাচন করুন।",
+  "roles.superAll": "সুপার অ্যাডমিন: ভূমিকা যা-ই হোক, তিনি সবকিছু করতে পারেন।",
+  "roles.super": "সুপার অ্যাডমিন",
+  "roles.noRolesHeld": "কোনো ভূমিকা নেই।",
+  "roles.onlyHeld": "শুধু যা করতে পারেন",
+  "roles.nothingHeld": "তিনি এখনও প্যানেলে কিছুই করতে পারেন না।",
+  "roles.canDo": "করতে পারেন",
+  "roles.cantDo": "করতে পারেন না"
 }

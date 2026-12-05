@@ -244,5 +244,14 @@
   "roles.saveSure": "Shranim vlogo »{label}«?",
   "roles.added": "Dodano",
   "roles.removed": "Odstranjeno",
-  "roles.affects": "Osebe s to vlogo: {count}"
+  "roles.affects": "Osebe s to vlogo: {count}",
+  "roles.choosePerson": "Poiščite osebo",
+  "roles.whoHint": "Izberite osebo, da vidite, kaj lahko počne in katera vloga ji daje posamezno dovoljenje.",
+  "roles.superAll": "Superskrbnik: lahko počne vse, ne glede na vloge.",
+  "roles.super": "Superskrbnik",
+  "roles.noRolesHeld": "Brez vlog.",
+  "roles.onlyHeld": "Samo to, kar lahko počne",
+  "roles.nothingHeld": "V panelu še ne more početi ničesar.",
+  "roles.canDo": "Lahko",
+  "roles.cantDo": "Ne more"
 }

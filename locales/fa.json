@@ -244,5 +244,14 @@
   "roles.saveSure": "نقش «{label}» ذخیره شود؟",
   "roles.added": "افزوده می‌شود",
   "roles.removed": "حذف می‌شود",
-  "roles.affects": "افراد دارای این نقش: {count}"
+  "roles.affects": "افراد دارای این نقش: {count}",
+  "roles.choosePerson": "جستجوی یک نفر",
+  "roles.whoHint": "یک نفر را انتخاب کنید تا ببینید چه کارهایی می‌تواند انجام دهد و هر مجوز از کدام نقش می‌آید.",
+  "roles.superAll": "مدیر ارشد: صرف‌نظر از نقش‌هایش، همه کار می‌تواند انجام دهد.",
+  "roles.super": "مدیر ارشد",
+  "roles.noRolesHeld": "بدون نقش.",
+  "roles.onlyHeld": "فقط کارهایی که می‌تواند",
+  "roles.nothingHeld": "هنوز در پنل هیچ کاری نمی‌تواند انجام دهد.",
+  "roles.canDo": "می‌تواند",
+  "roles.cantDo": "نمی‌تواند"
 }

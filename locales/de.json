@@ -244,5 +244,14 @@
   "roles.saveSure": "Rolle „{label}“ speichern?",
   "roles.added": "Hinzugefügt",
   "roles.removed": "Entfernt",
-  "roles.affects": "Personen mit dieser Rolle: {count}"
+  "roles.affects": "Personen mit dieser Rolle: {count}",
+  "roles.choosePerson": "Person suchen",
+  "roles.whoHint": "Wählen Sie eine Person, um zu sehen, was sie darf und welche Rolle jede Berechtigung gibt.",
+  "roles.superAll": "Super-Admin: darf alles, unabhängig von den Rollen.",
+  "roles.super": "Super-Admin",
+  "roles.noRolesHeld": "Keine Rollen.",
+  "roles.onlyHeld": "Nur was die Person darf",
+  "roles.nothingHeld": "Darf im Panel noch nichts.",
+  "roles.canDo": "Darf",
+  "roles.cantDo": "Darf nicht"
 }

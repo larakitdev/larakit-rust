@@ -74,6 +74,7 @@ fn with_role_screen() -> Application {
         Ok(request.header("x-user").map(str::to_owned))
     })
     .super_admin(|request: Request| async move { Ok(request.header("x-super") == Some("1")) })
+    .super_admins(["6"])
     .screen()
     // The users of the test app have no email.
     .people("users", "name", "name");

@@ -244,5 +244,14 @@
   "roles.saveSure": "Պահե՞լ «{label}» դերը",
   "roles.added": "Կավելացվի",
   "roles.removed": "Կհեռացվի",
-  "roles.affects": "Այս դերն ունեցող մարդիկ՝ {count}"
+  "roles.affects": "Այս դերն ունեցող մարդիկ՝ {count}",
+  "roles.choosePerson": "Որոնել մարդու",
+  "roles.whoHint": "Ընտրեք որևէ մեկին՝ տեսնելու, թե ինչ կարող է անել, և որ դերն է տալիս յուրաքանչյուր թույլտվություն։",
+  "roles.superAll": "Սուպեր ադմին՝ կարող է անել ամեն ինչ՝ անկախ դերերից։",
+  "roles.super": "Սուպեր ադմին",
+  "roles.noRolesHeld": "Դերեր չունի։",
+  "roles.onlyHeld": "Միայն այն, ինչ կարող է",
+  "roles.nothingHeld": "Դեռ ոչինչ չի կարող անել վահանակում։",
+  "roles.canDo": "Կարող է",
+  "roles.cantDo": "Չի կարող"
 }

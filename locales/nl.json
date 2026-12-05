@@ -244,5 +244,14 @@
   "roles.saveSure": "De rol ‘{label}’ opslaan?",
   "roles.added": "Toegevoegd",
   "roles.removed": "Verwijderd",
-  "roles.affects": "Mensen met deze rol: {count}"
+  "roles.affects": "Mensen met deze rol: {count}",
+  "roles.choosePerson": "Zoek een persoon",
+  "roles.whoHint": "Kies iemand om te zien wat diegene kan doen en welke rol elk recht geeft.",
+  "roles.superAll": "Superbeheerder: kan alles, ongeacht de rollen.",
+  "roles.super": "Superbeheerder",
+  "roles.noRolesHeld": "Geen rollen.",
+  "roles.onlyHeld": "Alleen wat diegene kan",
+  "roles.nothingHeld": "Kan nog niets in het paneel.",
+  "roles.canDo": "Kan",
+  "roles.cantDo": "Kan niet"
 }

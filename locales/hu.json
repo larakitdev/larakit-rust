@@ -244,5 +244,14 @@
   "roles.saveSure": "Menti a(z) „{label}” szerepkört?",
   "roles.added": "Hozzáadva",
   "roles.removed": "Eltávolítva",
-  "roles.affects": "Ezzel a szerepkörrel rendelkezők: {count}"
+  "roles.affects": "Ezzel a szerepkörrel rendelkezők: {count}",
+  "roles.choosePerson": "Személy keresése",
+  "roles.whoHint": "Válasszon valakit, hogy lássa, mit tehet, és melyik szerepkör adja az egyes jogosultságokat.",
+  "roles.superAll": "Szuperadminisztrátor: szerepköreitől függetlenül mindent megtehet.",
+  "roles.super": "Szuperadminisztrátor",
+  "roles.noRolesHeld": "Nincs szerepköre.",
+  "roles.onlyHeld": "Csak amit megtehet",
+  "roles.nothingHeld": "Még semmit sem tehet a panelen.",
+  "roles.canDo": "Megteheti",
+  "roles.cantDo": "Nem teheti meg"
 }

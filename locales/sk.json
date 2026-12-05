@@ -244,5 +244,14 @@
   "roles.saveSure": "Uložiť rolu „{label}“?",
   "roles.added": "Pridané",
   "roles.removed": "Odobraté",
-  "roles.affects": "Ľudia s touto rolou: {count}"
+  "roles.affects": "Ľudia s touto rolou: {count}",
+  "roles.choosePerson": "Hľadať niekoho",
+  "roles.whoHint": "Vyberte niekoho a uvidíte, čo môže robiť a ktorá rola mu dáva každé oprávnenie.",
+  "roles.superAll": "Superadministrátor: môže robiť všetko bez ohľadu na roly.",
+  "roles.super": "Superadministrátor",
+  "roles.noRolesHeld": "Žiadne roly.",
+  "roles.onlyHeld": "Iba to, čo môže robiť",
+  "roles.nothingHeld": "Zatiaľ nemôže v paneli robiť nič.",
+  "roles.canDo": "Môže",
+  "roles.cantDo": "Nemôže"
 }

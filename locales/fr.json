@@ -244,5 +244,14 @@
   "roles.saveSure": "Enregistrer le rôle « {label} » ?",
   "roles.added": "Ajoutées",
   "roles.removed": "Retirées",
-  "roles.affects": "Personnes ayant ce rôle : {count}"
+  "roles.affects": "Personnes ayant ce rôle : {count}",
+  "roles.choosePerson": "Rechercher une personne",
+  "roles.whoHint": "Choisissez une personne pour voir ce qu'elle peut faire et quel rôle donne chaque permission.",
+  "roles.superAll": "Super administrateur : peut tout faire, quels que soient ses rôles.",
+  "roles.super": "Super administrateur",
+  "roles.noRolesHeld": "Aucun rôle.",
+  "roles.onlyHeld": "Seulement ce qu'elle peut faire",
+  "roles.nothingHeld": "Ne peut encore rien faire dans le panneau.",
+  "roles.canDo": "Autorisé",
+  "roles.cantDo": "Non autorisé"
 }

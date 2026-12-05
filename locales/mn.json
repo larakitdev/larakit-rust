@@ -244,5 +244,14 @@
   "roles.saveSure": "\"{label}\" үүргийг хадгалах уу?",
   "roles.added": "Нэмэгдэнэ",
   "roles.removed": "Хасагдана",
-  "roles.affects": "Энэ үүрэгтэй хүмүүс: {count}"
+  "roles.affects": "Энэ үүрэгтэй хүмүүс: {count}",
+  "roles.choosePerson": "Хүн хайх",
+  "roles.whoHint": "Хэн нэгнийг сонгож, юу хийж чадах болон эрх бүрийг аль үүрэг олгосныг харна уу.",
+  "roles.superAll": "Супер админ: үүргээс үл хамааран бүгдийг хийж чадна.",
+  "roles.super": "Супер админ",
+  "roles.noRolesHeld": "Үүрэг алга.",
+  "roles.onlyHeld": "Зөвхөн хийж чадахыг",
+  "roles.nothingHeld": "Самбарт одоогоор юу ч хийж чадахгүй.",
+  "roles.canDo": "Чадна",
+  "roles.cantDo": "Чадахгүй"
 }

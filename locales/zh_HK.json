@@ -244,5 +244,14 @@
   "roles.saveSure": "儲存角色「{label}」嗎？",
   "roles.added": "將加入",
   "roles.removed": "將移除",
-  "roles.affects": "擁有此角色的用戶：{count}"
+  "roles.affects": "擁有此角色的用戶：{count}",
+  "roles.choosePerson": "搜尋用戶",
+  "roles.whoHint": "選擇一位用戶，查看其可以做甚麼，以及每項權限來自哪個角色。",
+  "roles.superAll": "超級管理員：無論角色如何，均可執行所有操作。",
+  "roles.super": "超級管理員",
+  "roles.noRolesHeld": "沒有角色。",
+  "roles.onlyHeld": "只顯示可執行的操作",
+  "roles.nothingHeld": "暫時未能在面板中執行任何操作。",
+  "roles.canDo": "可以",
+  "roles.cantDo": "不可以"
 }

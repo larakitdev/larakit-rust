@@ -244,5 +244,14 @@
   "roles.saveSure": "Зберегти роль «{label}»?",
   "roles.added": "Додаються",
   "roles.removed": "Вилучаються",
-  "roles.affects": "Людей із цією роллю: {count}"
+  "roles.affects": "Людей із цією роллю: {count}",
+  "roles.choosePerson": "Знайти людину",
+  "roles.whoHint": "Оберіть людину, щоб побачити, що вона може і яка роль дає кожен дозвіл.",
+  "roles.superAll": "Суперадміністратор: може все, незалежно від ролей.",
+  "roles.super": "Суперадміністратор",
+  "roles.noRolesHeld": "Немає ролей.",
+  "roles.onlyHeld": "Лише те, що може",
+  "roles.nothingHeld": "Поки нічого не може в панелі.",
+  "roles.canDo": "Може",
+  "roles.cantDo": "Не може"
 }

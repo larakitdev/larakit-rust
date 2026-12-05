@@ -244,5 +244,14 @@
   "roles.saveSure": "\"{label}\" भूमिका सेव करें?",
   "roles.added": "जोड़ी जाएँगी",
   "roles.removed": "हटाई जाएँगी",
-  "roles.affects": "इस भूमिका वाले लोग: {count}"
+  "roles.affects": "इस भूमिका वाले लोग: {count}",
+  "roles.choosePerson": "किसी को खोजें",
+  "roles.whoHint": "किसी को चुनें और देखें कि वे क्या कर सकते हैं, और हर अनुमति कौन-सी भूमिका देती है।",
+  "roles.superAll": "सुपर एडमिन: भूमिकाएँ जो भी हों, वे सब कुछ कर सकते हैं।",
+  "roles.super": "सुपर एडमिन",
+  "roles.noRolesHeld": "कोई भूमिका नहीं।",
+  "roles.onlyHeld": "केवल जो वे कर सकते हैं",
+  "roles.nothingHeld": "वे अभी पैनल में कुछ भी नहीं कर सकते।",
+  "roles.canDo": "कर सकते हैं",
+  "roles.cantDo": "नहीं कर सकते"
 }

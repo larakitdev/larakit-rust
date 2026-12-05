@@ -244,5 +244,14 @@
   "roles.saveSure": "\"{label}\" roli saqlansinmi?",
   "roles.added": "Qo‘shiladi",
   "roles.removed": "Olib tashlanadi",
-  "roles.affects": "Bu rolga ega odamlar: {count}"
+  "roles.affects": "Bu rolga ega odamlar: {count}",
+  "roles.choosePerson": "Kimnidir qidiring",
+  "roles.whoHint": "U nima qila olishini va har bir ruxsatni qaysi rol berishini ko'rish uchun kimnidir tanlang.",
+  "roles.superAll": "Superadmin: rollaridan qat'i nazar, hamma narsani qila oladi.",
+  "roles.super": "Superadmin",
+  "roles.noRolesHeld": "Rollar yo'q.",
+  "roles.onlyHeld": "Faqat qila oladiganlari",
+  "roles.nothingHeld": "Hozircha panelda hech narsa qila olmaydi.",
+  "roles.canDo": "Qila oladi",
+  "roles.cantDo": "Qila olmaydi"
 }

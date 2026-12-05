@@ -244,5 +244,14 @@
   "roles.saveSure": "Salvare il ruolo \"{label}\"?",
   "roles.added": "Aggiunti",
   "roles.removed": "Rimossi",
-  "roles.affects": "Persone con questo ruolo: {count}"
+  "roles.affects": "Persone con questo ruolo: {count}",
+  "roles.choosePerson": "Cerca una persona",
+  "roles.whoHint": "Scegli una persona per vedere cosa può fare e quale ruolo dà ogni permesso.",
+  "roles.superAll": "Super admin: può fare tutto, qualunque siano i suoi ruoli.",
+  "roles.super": "Super admin",
+  "roles.noRolesHeld": "Nessun ruolo.",
+  "roles.onlyHeld": "Solo ciò che può fare",
+  "roles.nothingHeld": "Non può ancora fare nulla nel pannello.",
+  "roles.canDo": "Può farlo",
+  "roles.cantDo": "Non può farlo"
 }

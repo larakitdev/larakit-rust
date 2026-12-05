@@ -244,5 +244,14 @@
   "roles.saveSure": "לשמור את התפקיד \"{label}\"?",
   "roles.added": "יתווספו",
   "roles.removed": "יוסרו",
-  "roles.affects": "אנשים עם תפקיד זה: {count}"
+  "roles.affects": "אנשים עם תפקיד זה: {count}",
+  "roles.choosePerson": "חפש אדם",
+  "roles.whoHint": "בחר מישהו כדי לראות מה הוא יכול לעשות ואיזה תפקיד נותן כל הרשאה.",
+  "roles.superAll": "מנהל־על: יכול לעשות הכול, ללא קשר לתפקידיו.",
+  "roles.super": "מנהל־על",
+  "roles.noRolesHeld": "אין תפקידים.",
+  "roles.onlyHeld": "רק מה שהוא יכול",
+  "roles.nothingHeld": "עדיין אינו יכול לעשות דבר בפאנל.",
+  "roles.canDo": "יכול",
+  "roles.cantDo": "לא יכול"
 }

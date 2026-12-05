@@ -244,5 +244,14 @@
   "roles.saveSure": "บันทึกบทบาท \"{label}\" หรือไม่",
   "roles.added": "จะเพิ่ม",
   "roles.removed": "จะนำออก",
-  "roles.affects": "ผู้ที่มีบทบาทนี้: {count}"
+  "roles.affects": "ผู้ที่มีบทบาทนี้: {count}",
+  "roles.choosePerson": "ค้นหาบุคคล",
+  "roles.whoHint": "เลือกบุคคลเพื่อดูว่าทำอะไรได้บ้าง และแต่ละสิทธิ์มาจากบทบาทใด",
+  "roles.superAll": "ผู้ดูแลระบบสูงสุด: ทำได้ทุกอย่าง ไม่ว่าจะมีบทบาทใด",
+  "roles.super": "ผู้ดูแลระบบสูงสุด",
+  "roles.noRolesHeld": "ไม่มีบทบาท",
+  "roles.onlyHeld": "เฉพาะสิ่งที่ทำได้",
+  "roles.nothingHeld": "ยังทำอะไรในแผงควบคุมไม่ได้",
+  "roles.canDo": "ทำได้",
+  "roles.cantDo": "ทำไม่ได้"
 }

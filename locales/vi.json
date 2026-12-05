@@ -244,5 +244,14 @@
   "roles.saveSure": "Lưu vai trò \"{label}\"?",
   "roles.added": "Sẽ thêm",
   "roles.removed": "Sẽ gỡ",
-  "roles.affects": "Số người có vai trò này: {count}"
+  "roles.affects": "Số người có vai trò này: {count}",
+  "roles.choosePerson": "Tìm một người",
+  "roles.whoHint": "Chọn một người để xem họ làm được gì và vai trò nào cấp từng quyền.",
+  "roles.superAll": "Quản trị viên cấp cao: làm được mọi thứ, bất kể vai trò.",
+  "roles.super": "Quản trị viên cấp cao",
+  "roles.noRolesHeld": "Không có vai trò.",
+  "roles.onlyHeld": "Chỉ những gì họ làm được",
+  "roles.nothingHeld": "Chưa làm được gì trong bảng điều khiển.",
+  "roles.canDo": "Làm được",
+  "roles.cantDo": "Không làm được"
 }

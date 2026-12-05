@@ -244,5 +244,14 @@
   "roles.saveSure": "\"{label}\" rola gorde?",
   "roles.added": "Gehituko dira",
   "roles.removed": "Kenduko dira",
-  "roles.affects": "Rol hau duten pertsonak: {count}"
+  "roles.affects": "Rol hau duten pertsonak: {count}",
+  "roles.choosePerson": "Bilatu norbait",
+  "roles.whoHint": "Aukeratu norbait zer egin dezakeen eta baimen bakoitza zein rolek ematen dion ikusteko.",
+  "roles.superAll": "Superadministratzailea: dena egin dezake, edozein direla ere bere rolak.",
+  "roles.super": "Superadministratzailea",
+  "roles.noRolesHeld": "Rolik ez.",
+  "roles.onlyHeld": "Egin dezakeena soilik",
+  "roles.nothingHeld": "Oraindik ezin du ezer egin panelean.",
+  "roles.canDo": "Egin dezake",
+  "roles.cantDo": "Ezin du egin"
 }

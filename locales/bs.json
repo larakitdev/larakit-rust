@@ -244,5 +244,14 @@
   "roles.saveSure": "Sačuvati ulogu „{label}“?",
   "roles.added": "Dodaje se",
   "roles.removed": "Uklanja se",
-  "roles.affects": "Osobe s ovom ulogom: {count}"
+  "roles.affects": "Osobe s ovom ulogom: {count}",
+  "roles.choosePerson": "Pretražite osobu",
+  "roles.whoHint": "Odaberite osobu da vidite šta može raditi i koja uloga daje svaku dozvolu.",
+  "roles.superAll": "Super administrator: može sve, bez obzira na uloge.",
+  "roles.super": "Super administrator",
+  "roles.noRolesHeld": "Nema uloga.",
+  "roles.onlyHeld": "Samo ono što može",
+  "roles.nothingHeld": "Još ne može ništa raditi u panelu.",
+  "roles.canDo": "Može",
+  "roles.cantDo": "Ne može"
 }

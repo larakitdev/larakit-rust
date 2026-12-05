@@ -244,5 +244,14 @@
   "roles.saveSure": "ロール「{label}」を保存しますか？",
   "roles.added": "追加",
   "roles.removed": "削除",
-  "roles.affects": "このロールを持つユーザー: {count}"
+  "roles.affects": "このロールを持つユーザー: {count}",
+  "roles.choosePerson": "ユーザーを検索",
+  "roles.whoHint": "ユーザーを選択すると、できることと、各権限をどのロールが与えているかを確認できます。",
+  "roles.superAll": "スーパー管理者：ロールに関係なくすべての操作ができます。",
+  "roles.super": "スーパー管理者",
+  "roles.noRolesHeld": "ロールはありません。",
+  "roles.onlyHeld": "できることのみ",
+  "roles.nothingHeld": "パネルではまだ何もできません。",
+  "roles.canDo": "可",
+  "roles.cantDo": "不可"
 }

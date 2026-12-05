@@ -244,5 +244,14 @@
   "roles.saveSure": "保存角色“{label}”吗？",
   "roles.added": "将添加",
   "roles.removed": "将移除",
-  "roles.affects": "拥有此角色的人：{count}"
+  "roles.affects": "拥有此角色的人：{count}",
+  "roles.choosePerson": "搜索人员",
+  "roles.whoHint": "选择一个人，查看其能做什么，以及每项权限来自哪个角色。",
+  "roles.superAll": "超级管理员：无论角色如何，都可以执行所有操作。",
+  "roles.super": "超级管理员",
+  "roles.noRolesHeld": "没有角色。",
+  "roles.onlyHeld": "仅显示可执行的操作",
+  "roles.nothingHeld": "目前还无法在面板中执行任何操作。",
+  "roles.canDo": "可以",
+  "roles.cantDo": "不可以"
 }

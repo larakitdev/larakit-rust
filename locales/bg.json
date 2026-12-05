@@ -244,5 +244,14 @@
   "roles.saveSure": "Да се запази ли ролята „{label}“?",
   "roles.added": "Добавени",
   "roles.removed": "Премахнати",
-  "roles.affects": "Хора с тази роля: {count}"
+  "roles.affects": "Хора с тази роля: {count}",
+  "roles.choosePerson": "Търсете човек",
+  "roles.whoHint": "Изберете човек, за да видите какво може да прави и коя роля дава всяко право.",
+  "roles.superAll": "Супер администратор: може всичко, независимо от ролите си.",
+  "roles.super": "Супер администратор",
+  "roles.noRolesHeld": "Няма роли.",
+  "roles.onlyHeld": "Само това, което може",
+  "roles.nothingHeld": "Все още не може да прави нищо в панела.",
+  "roles.canDo": "Може",
+  "roles.cantDo": "Не може"
 }

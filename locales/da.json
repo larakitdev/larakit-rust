@@ -244,5 +244,14 @@
   "roles.saveSure": "Gem rollen »{label}«?",
   "roles.added": "Tilføjes",
   "roles.removed": "Fjernes",
-  "roles.affects": "Personer med denne rolle: {count}"
+  "roles.affects": "Personer med denne rolle: {count}",
+  "roles.choosePerson": "Søg efter en person",
+  "roles.whoHint": "Vælg en person for at se, hvad vedkommende kan, og hvilken rolle der giver hver tilladelse.",
+  "roles.superAll": "Superadministrator: kan alt, uanset roller.",
+  "roles.super": "Superadministrator",
+  "roles.noRolesHeld": "Ingen roller.",
+  "roles.onlyHeld": "Kun det, personen kan",
+  "roles.nothingHeld": "Kan endnu ikke gøre noget i panelet.",
+  "roles.canDo": "Kan",
+  "roles.cantDo": "Kan ikke"
 }
