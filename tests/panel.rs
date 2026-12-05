@@ -1732,3 +1732,1142 @@ async fn locales_are_checked_and_served(app: Application) {
     let tr_req: Value = app.get("/admin/api/panel?lang=tr&req=1").await.json();
     assert_eq!(tr_req["messages"]["form.save"], "İstek Özel");
 }
+
+#[test]
+fn extended_tones_variants_tokens_and_parts_are_checked() {
+    let post = larakit::Resource::new("posts", "Posts", app::Post::query)
+        .columns([
+            larakit::text("title", "Title", |p: &app::Post| p.title.clone()),
+            larakit::badge("status", "Status", |p: &app::Post| p.status.clone())
+                .colors([("a", "indigo"), ("b", "purple"), ("c", "rose"), ("d", "orange"), ("e", "teal"), ("f", "cyan")]),
+        ])
+        .actions([
+            larakit::action::Action::new("pub", "Publish", |_: app::Post| async { Ok(String::new()) })
+                .color("indigo")
+                .solid()
+                .size("sm"),
+        ])
+        .bulk_actions([
+            larakit::action::Bulk::new("arch", "Archive", |_: Vec<app::Post>| async { Ok(String::new()) })
+                .color("teal")
+                .outline()
+                .size("xs"),
+        ])
+        .view_button(larakit::Button {
+            color: "cyan",
+            variant: "ghost",
+            size: "sm",
+            ..Default::default()
+        })
+        .edit_button(larakit::Button {
+            color: "rose",
+            variant: "link",
+            size: "xs",
+            ..Default::default()
+        })
+        .form(
+            [
+                larakit::toggle_buttons("status", "Status", &[], |p: &app::Post| p.status.clone())
+                    .choices([larakit::Choice::new("a", "A"), larakit::Choice::new("b", "B")])
+                    .colors([("a", "indigo"), ("b", "rose")])
+                    .solid()
+                    .size("md"),
+            ],
+            |_: app::PostInput| async { Err(laravel::abort(500)) },
+            |p: app::Post, _: app::PostInput| async { Ok(p) },
+        );
+
+    let mut theme = larakit::Theme::default();
+    theme.tokens.insert("surface-2".into(), "#f3f4f6".into());
+    theme.tokens.insert("btn-radius".into(), "9999px".into());
+
+    assert!(
+        Panel::new("x", "/admin", |_| true)
+            .theme(theme)
+            .screen(post)
+            .plugin(
+                larakit::Plugin::new(
+                    r#"{"id":"ui","name":"UI","version":"1.0.0","protocol":1,"languages":["rust"],"script":"plugin.js","replaces":["nav","topbar","header","breadcrumb","table","cell","badge","empty","pagination","filters","form","field","button","section","tabs","modal","dashboard","widget","stat","toast","loading"]}"#,
+                )
+                .files(laravel::embed!("tests/testapp/stars/assets"))
+            )
+            .check()
+            .is_ok()
+    );
+
+    assert!(
+        Panel::new("x", "/admin", |_| true)
+            .screen(
+                larakit::Resource::new("posts", "Posts", app::Post::query).actions([
+                    larakit::action::Action::new("bad", "Bad", |_: app::Post| async { Ok(String::new()) })
+                        .variant("3d")
+                ])
+            )
+            .check()
+            .is_err()
+    );
+    assert!(
+        Panel::new("x", "/admin", |_| true)
+            .screen(
+                larakit::Resource::new("posts", "Posts", app::Post::query).form(
+                    [
+                        larakit::toggle_buttons("status", "Status", &[], |p: &app::Post| p.status.clone())
+                            .choices([larakit::Choice::new("a", "A")])
+                            .variant("ghost"),
+                    ],
+                    |_: app::PostInput| async { Err(laravel::abort(500)) },
+                    |p: app::Post, _: app::PostInput| async { Ok(p) },
+                )
+            )
+            .check()
+            .is_err()
+    );
+}
+
+#[laravel::test(app = empty_filter_app)]
+async fn empty_filter_filters_null_and_non_null_rows(app: Application) {
+    let panel: Value = app.get("/admin/api/panel").await.json();
+    assert_eq!(
+        dig(&panel, "resources.0.filters.0.options.0.label"),
+        Some(&Value::from("With tags"))
+    );
+    assert_eq!(
+        dig(&panel, "resources.0.filters.0.options.1.label"),
+        Some(&Value::from("Without tags"))
+    );
+
+    let before_all: Value = app.get("/admin/api/posts").await.json();
+    let before_yes: Value = app.get("/admin/api/posts?filter.tags=yes").await.json();
+    let before_no: Value = app.get("/admin/api/posts?filter.tags=no").await.json();
+    assert_eq!(
+        before_yes["total"].as_u64().unwrap() + before_no["total"].as_u64().unwrap(),
+        before_all["total"].as_u64().unwrap()
+    );
+
+    let with_tags = app
+        .post("/admin/api/posts")
+        .json(serde_json::json!({ "title": "Tagged", "status": "draft", "tags": ["rust"] }))
+        .await;
+    assert_eq!(with_tags.status().as_u16(), 201);
+    let without_tags = app
+        .post("/admin/api/posts")
+        .json(serde_json::json!({ "title": "Untagged", "status": "draft" }))
+        .await;
+    assert_eq!(without_tags.status().as_u16(), 201);
+
+    let yes: Value = app
+        .get("/admin/api/posts?filter.tags=yes&sort=-id")
+        .await
+        .json();
+    assert_eq!(
+        yes["total"].as_u64().unwrap(),
+        before_yes["total"].as_u64().unwrap() + 1
+    );
+    assert_eq!(yes["data"][0]["cells"]["title"], "Tagged");
+
+    let no: Value = app
+        .get("/admin/api/posts?filter.tags=no&sort=-id")
+        .await
+        .json();
+    assert_eq!(
+        no["total"].as_u64().unwrap(),
+        before_no["total"].as_u64().unwrap() + 1
+    );
+    assert_eq!(no["data"][0]["cells"]["title"], "Untagged");
+
+    let bad = app
+        .get("/admin/api/posts?filter.tags=maybe")
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(bad.status().as_u16(), 422);
+}
+
+fn empty_filter_app() -> Application {
+    let posts = larakit::Resource::new("posts", "Posts", app::Post::query)
+        .columns([
+            text("id", "ID", |p: &app::Post| p.id).sortable(app::Post::id),
+            text("title", "Title", |p: &app::Post| p.title.clone()),
+        ])
+        .filters([
+            larakit::empty_filter("tags", "Tags", app::Post::tags)
+                .labels("With tags", "Without tags"),
+        ])
+        .form(
+            [
+                larakit::text_input("title", "Title", |p: &app::Post| p.title.clone()),
+                larakit::text_input("status", "Status", |p: &app::Post| p.status.clone()),
+                larakit::select("tags", "Tags", &["rust", "go"], |p: &app::Post| {
+                    serde_json::json!(p.tags.as_ref().map(|t| &t.0))
+                })
+                .multiple(),
+            ],
+            |input: app::PostInput| async move {
+                laravel::model::create!(app::Post {
+                    user_id: 1,
+                    title: input.title,
+                    status: input.status,
+                    note: String::new(),
+                    group: String::new(),
+                    rating: "0".to_string(),
+                    category: "guide".to_string(),
+                    tags: input.tags.map(laravel::db::Json),
+                    featured: false,
+                    priority: 0,
+                    visibility: "everyone".to_string(),
+                    layout: "narrow".to_string(),
+                    publish_on: None,
+                    remind_at: None,
+                    code: String::new(),
+                    internal: String::new(),
+                    cover: String::new(),
+                })
+                .await
+            },
+            |p: app::Post, _: app::PostInput| async { Ok(p) },
+        );
+
+    let panel = Panel::new("EmptyFilter", "/admin", |_| true).screen(posts);
+    app::configure_with(panel)
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+const EMBEDDED_LANGS: &[(&str, &[u8])] = &[
+    (
+        "tr.json",
+        br#"{"nav.dashboard":"FS Panel","form.save":"FS Kaydet","table.new":"FS Yeni"}"#,
+    ),
+    (
+        "vendor/larakit/fr.json",
+        br#"{"nav.dashboard":"Panneau Vendor"}"#,
+    ),
+    ("zz.json", br#"{"_dir":"rtl","nav.dashboard":"Zeta"}"#),
+];
+
+fn lang_fs_panel() -> Application {
+    let tmp = std::env::temp_dir().join(format!("larakit-rust-langfs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    std::fs::write(tmp.join("tr.json"), r#"{"nav.dashboard":"Dir Panel"}"#).unwrap();
+
+    let fs = laravel::embed::Embedded::__new("", EMBEDDED_LANGS);
+    let panel = Panel::new("LangFS", "/admin", |_| true)
+        .lang_fs(fs)
+        .lang_dir(tmp.to_string_lossy().into_owned())
+        .locale("zz")
+        .locale_by(|r| {
+            r.uri()
+                .query()
+                .and_then(|q| {
+                    q.split('&')
+                        .find_map(|p| p.strip_prefix("lang="))
+                        .map(str::to_string)
+                })
+                .unwrap_or_default()
+        })
+        .translations("tr", [("form.save", "Map Kaydet")])
+        .translations_by(|r, _| {
+            if r.uri().query().is_some_and(|q| q.contains("req=1")) {
+                std::collections::HashMap::from([("form.save".into(), "Req Kaydet".into())])
+            } else {
+                std::collections::HashMap::new()
+            }
+        });
+
+    app::configure_with(panel)
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .create()
+}
+
+#[laravel::test(app = lang_fs_panel)]
+async fn lang_fs_is_checked_and_precedence_matches_go(app: Application) {
+    let bad_fs = laravel::embed::Embedded::__new("", &[("tr.json", b"{not valid json")]);
+    assert!(
+        Panel::new("x", "/admin", |_| true)
+            .no_lang_dir()
+            .lang_fs(bad_fs)
+            .check()
+            .is_err()
+    );
+
+    let zz: Value = app.get("/admin/api/panel").await.json();
+    assert_eq!(zz["locale"], "zz");
+    assert_eq!(zz["dir"], "rtl");
+    assert_eq!(zz["messages"]["nav.dashboard"], "Zeta");
+    assert_eq!(zz["messages"]["form.cancel"], "Cancel");
+
+    let fr: Value = app.get("/admin/api/panel?lang=fr").await.json();
+    assert_eq!(fr["locale"], "fr");
+    assert_eq!(fr["messages"]["nav.dashboard"], "Panneau Vendor");
+
+    // Precedence: built-in < lang_fs < lang_dir < translations < translations_by
+    let tr: Value = app.get("/admin/api/panel?lang=tr").await.json();
+    assert_eq!(tr["messages"]["table.new"], "FS Yeni");
+    assert_eq!(tr["messages"]["nav.dashboard"], "Dir Panel");
+    assert_eq!(tr["messages"]["form.save"], "Map Kaydet");
+
+    let tr_req: Value = app.get("/admin/api/panel?lang=tr&req=1").await.json();
+    assert_eq!(tr_req["messages"]["form.save"], "Req Kaydet");
+}
+
+#[laravel::test(app = create)]
+async fn optimistic_lock_version_is_deterministic_sha256(app: Application) {
+    let first: Value = app.get("/admin/api/posts/1").await.json();
+    let second: Value = app.get("/admin/api/posts/1").await.json();
+    let v1 = first["version"].as_str().unwrap();
+    let v2 = second["version"].as_str().unwrap();
+    assert_eq!(v1.len(), 64);
+    assert!(
+        v1.chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    );
+    assert_eq!(v1, v2);
+
+    let updated = app
+        .put("/admin/api/posts/1")
+        .header("x-larakit-version", v1)
+        .json(serde_json::json!({ "title": "Renamed", "status": "draft" }))
+        .await;
+    assert_eq!(updated.status().as_u16(), 200);
+
+    let stale = app
+        .put("/admin/api/posts/1")
+        .header("x-larakit-version", v1)
+        .json(serde_json::json!({ "title": "Again", "status": "draft" }))
+        .await;
+    assert_eq!(stale.status().as_u16(), 409);
+    let body: Value = stale.json();
+    let v3 = body["version"].as_str().unwrap();
+    assert_eq!(v3.len(), 64);
+    assert_ne!(v3, v1);
+}
+
+#[test]
+fn action_ask_and_page_form_are_checked_at_panel_check() {
+    use larakit::action::Action;
+    use larakit::{
+        Choice, Page, file_upload, hidden_field, nothing, select, select_from, text_input,
+        textarea,
+    };
+
+    // Constructing Action::ask with hidden or file fields must not panic.
+    let make_row = |fields: Vec<larakit::Field<()>>| {
+        Action::ask(
+            "bad",
+            "Bad",
+            fields,
+            |_: app::Post, _: app::NoteInput| async { Ok(String::new()) },
+        )
+    };
+    let make_header = |fields: Vec<larakit::Field<()>>| {
+        Action::ask(
+            "bad",
+            "Bad",
+            fields,
+            |_: (), _: app::NoteInput| async { Ok(String::new()) },
+        )
+    };
+    let none = |_: app::TopicInput| async { Ok(Choice::new(1, "a")) };
+    let bad_fields = || {
+        vec![
+            ("hidden", vec![hidden_field("h", nothing)]),
+            ("file", vec![file_upload("f", "File", nothing)]),
+            (
+                "remote",
+                vec![select_from(
+                    "user_id",
+                    "User",
+                    app::User::query,
+                    app::User::name,
+                    nothing,
+                )],
+            ),
+            (
+                "creating",
+                vec![
+                    select("s", "S", &["a"], nothing)
+                        .creating([text_input("name", "Name", nothing)], none),
+                ],
+            ),
+            (
+                "choosing",
+                vec![select("s", "S", &["a"], nothing).native().searchable()],
+            ),
+            (
+                "duplicate",
+                vec![
+                    text_input("dup", "A", nothing),
+                    text_input("dup", "B", nothing),
+                ],
+            ),
+            (
+                "field check",
+                vec![textarea("bio", "Bio", nothing).email()],
+            ),
+        ]
+    };
+
+    for (label, fields) in bad_fields() {
+        let err = Panel::new("x", "/admin", |_| true)
+            .screen(
+                larakit::Resource::new("posts", "Posts", app::Post::query)
+                    .actions([make_row(fields)]),
+            )
+            .check();
+        assert!(err.is_err(), "row action should fail check for {label}");
+    }
+    for (label, fields) in bad_fields() {
+        let err = Panel::new("x", "/admin", |_| true)
+            .screen(
+                larakit::Resource::new("posts", "Posts", app::Post::query)
+                    .header_actions([make_header(fields)]),
+            )
+            .check();
+        assert!(err.is_err(), "header action should fail check for {label}");
+    }
+    for (label, fields) in bad_fields() {
+        let err = Panel::new("x", "/admin", |_| true)
+            .page(Page::new("tools", "Tools").actions([make_header(fields)]))
+            .check();
+        assert!(err.is_err(), "page action should fail check for {label}");
+    }
+
+    // PageForm fields must also validate choices via choosing.check().
+    let bad_page_form = Panel::new("x", "/admin", |_| true)
+        .page(Page::new("tools", "Tools").form(
+            [select("s", "S", &["a"], nothing).native().searchable()],
+            || async { Ok(serde_json::json!({ "s": "a" })) },
+            |_: app::NoteInput| async { Ok(String::new()) },
+        ))
+        .check();
+    assert!(bad_page_form.is_err());
+}
+
+fn new_fields_panel() -> Application {
+    use larakit::{
+        Choice, Page, Resource, callout, code_editor, key_value, markdown_editor, nothing,
+        one_time_code, repeater, rich_editor, select, slider, step, tags_input, text_input,
+        toggle_buttons, wizard,
+    };
+
+    let resource = Resource::new("posts", "Posts", app::Post::query).form(
+        [
+            callout("Publishing notice")
+                .description("Changes go live immediately.")
+                .icon("warning")
+                .color("warning"),
+            wizard([
+                step(
+                    "Basics",
+                    [
+                        text_input("title", "Title", |p: &app::Post| p.title.clone()).required(),
+                        tags_input("tags", "Tags", |p: &app::Post| {
+                            serde_json::json!(p.tags.as_ref().map(|t| &t.0))
+                        })
+                        .separator(",")
+                        .suggestions(["go", "rust"])
+                        .min_items(1)
+                        .max_items(5)
+                        .tone("indigo")
+                        .placeholder("Add tag"),
+                        key_value("meta", "Metadata", nothing)
+                            .key_label("Key")
+                            .value_label("Value")
+                            .key_placeholder("k")
+                            .value_placeholder("v")
+                            .add_label("Add pair")
+                            .disable_editing_keys()
+                            .disable_editing_values()
+                            .reorderable(),
+                        toggle_buttons("status", "Status", &["draft", "published"], |p: &app::Post| {
+                            p.status.clone()
+                        })
+                        .full_width(),
+                        select("kind", "Kind", &[], nothing)
+                            .choices([Choice::new("a", "A").icon("check")]),
+                    ],
+                )
+                .description("Core fields")
+                .icon("edit")
+                .badge("Required")
+                .badge_color("primary"),
+                step(
+                    "Advanced",
+                    [
+                        repeater(
+                            "items",
+                            "Items",
+                            [
+                                text_input("name", "Name", nothing).required(),
+                                select("role", "Role", &["admin", "user"], nothing),
+                            ],
+                            nothing,
+                        )
+                        .min_items(1)
+                        .max_items(4)
+                        .add_label("Add row")
+                        .reorderable()
+                        .item_label("name")
+                        .collapsed()
+                        .cloneable()
+                        .table()
+                        .columns(2),
+                        slider("score", "Score", |p: &app::Post| p.priority)
+                            .min(0)
+                            .max(100)
+                            .step(5)
+                            .range()
+                            .marks()
+                            .tone("success"),
+                        code_editor("code", "Code", |_: &app::Post| Option::<String>::None)
+                            .language("rust")
+                            .wrap()
+                            .rows(12),
+                        markdown_editor("md", "Markdown", |_: &app::Post| Option::<String>::None)
+                            .min_height(120)
+                            .max_height(400),
+                        rich_editor("body", "Body", |p: &app::Post| p.note.clone())
+                            .min_height(100)
+                            .max_height(300),
+                        one_time_code("otp", "OTP", |_: &app::Post| Option::<String>::None)
+                            .length(6)
+                            .numeric()
+                            .submit_on_completion(),
+                    ],
+                )
+                .description("Markup & verification")
+                .icon("code"),
+            ])
+            .skippable(),
+        ],
+        |_: app::PostInput| async { Err(laravel::abort(500)) },
+        |p: app::Post, _: app::PostInput| async { Ok(p) },
+    );
+
+    let bare_page = Page::new("bare", "Bare").form(
+        [
+            tags_input("tags", "Tags", nothing),
+            key_value("meta", "Meta", nothing),
+            slider("score", "Score", nothing),
+            code_editor("code", "Code", nothing),
+            markdown_editor("md", "Markdown", nothing),
+            one_time_code("otp", "OTP", nothing),
+        ],
+        || async { Ok(serde_json::json!({})) },
+        |_: app::NoteInput| async { Ok(String::new()) },
+    );
+
+    app::configure_with(
+        Panel::new("Fields", "/admin", |_| true)
+            .screen(resource)
+            .page(bare_page),
+    )
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+#[laravel::test(app = new_fields_panel)]
+async fn new_form_fields_and_layout_groups_serialize_accurately(app: Application) {
+    let panel: Value = app.get("/admin/api/panel").await.json();
+
+    // Unset look omits `look` key on bare new fields.
+    for i in 0..6 {
+        assert_eq!(
+            dig(&panel, &format!("pages.0.form.fields.{i}.look")),
+            None,
+            "expected look to be omitted on bare field {i}"
+        );
+    }
+
+    let checks: &[(&str, Value)] = &[
+        ("resources.0.form.items.0.type", Value::from("callout")),
+        (
+            "resources.0.form.items.0.heading",
+            Value::from("Publishing notice"),
+        ),
+        (
+            "resources.0.form.items.0.description",
+            Value::from("Changes go live immediately."),
+        ),
+        ("resources.0.form.items.0.icon", Value::from("warning")),
+        ("resources.0.form.items.0.color", Value::from("warning")),
+        ("resources.0.form.items.1.type", Value::from("wizard")),
+        ("resources.0.form.items.1.skippable", Value::from(true)),
+        (
+            "resources.0.form.items.1.items.0.type",
+            Value::from("step"),
+        ),
+        (
+            "resources.0.form.items.1.items.0.heading",
+            Value::from("Basics"),
+        ),
+        (
+            "resources.0.form.items.1.items.0.description",
+            Value::from("Core fields"),
+        ),
+        ("resources.0.form.items.1.items.0.icon", Value::from("edit")),
+        (
+            "resources.0.form.items.1.items.0.badge",
+            Value::from("Required"),
+        ),
+        (
+            "resources.0.form.items.1.items.0.badgeColor",
+            Value::from("primary"),
+        ),
+        (
+            "resources.0.form.items.1.items.1.type",
+            Value::from("step"),
+        ),
+        (
+            "resources.0.form.items.1.items.1.heading",
+            Value::from("Advanced"),
+        ),
+        // tags
+        ("resources.0.fields.1.type", Value::from("tags")),
+        ("resources.0.fields.1.look.separator", Value::from(",")),
+        ("resources.0.fields.1.look.suggestions.0", Value::from("go")),
+        ("resources.0.fields.1.look.suggestions.1", Value::from("rust")),
+        ("resources.0.fields.1.look.minItems", Value::from(1)),
+        ("resources.0.fields.1.look.maxItems", Value::from(5)),
+        ("resources.0.fields.1.look.color", Value::from("indigo")),
+        (
+            "resources.0.fields.1.look.placeholder",
+            Value::from("Add tag"),
+        ),
+        // keyvalue
+        ("resources.0.fields.2.type", Value::from("keyvalue")),
+        ("resources.0.fields.2.look.keyLabel", Value::from("Key")),
+        ("resources.0.fields.2.look.valueLabel", Value::from("Value")),
+        ("resources.0.fields.2.look.keyPlaceholder", Value::from("k")),
+        (
+            "resources.0.fields.2.look.valuePlaceholder",
+            Value::from("v"),
+        ),
+        (
+            "resources.0.fields.2.look.addLabel",
+            Value::from("Add pair"),
+        ),
+        ("resources.0.fields.2.look.editableKeys", Value::from(false)),
+        (
+            "resources.0.fields.2.look.editableValues",
+            Value::from(false),
+        ),
+        ("resources.0.fields.2.look.reorderable", Value::from(true)),
+        // toggle buttons fullWidth
+        ("resources.0.fields.3.type", Value::from("buttons")),
+        ("resources.0.fields.3.look.fullWidth", Value::from(true)),
+        // Choice::icon
+        ("resources.0.fields.4.options.0.icon", Value::from("check")),
+        // repeater
+        ("resources.0.fields.5.type", Value::from("repeater")),
+        (
+            "resources.0.fields.5.look.fields.0.key",
+            Value::from("name"),
+        ),
+        (
+            "resources.0.fields.5.look.fields.0.look.required",
+            Value::from(true),
+        ),
+        (
+            "resources.0.fields.5.look.fields.1.key",
+            Value::from("role"),
+        ),
+        ("resources.0.fields.5.look.minItems", Value::from(1)),
+        ("resources.0.fields.5.look.maxItems", Value::from(4)),
+        ("resources.0.fields.5.look.addLabel", Value::from("Add row")),
+        ("resources.0.fields.5.look.reorderable", Value::from(true)),
+        ("resources.0.fields.5.look.itemLabel", Value::from("name")),
+        ("resources.0.fields.5.look.collapsible", Value::from(true)),
+        ("resources.0.fields.5.look.collapsed", Value::from(true)),
+        ("resources.0.fields.5.look.cloneable", Value::from(true)),
+        ("resources.0.fields.5.look.table", Value::from(true)),
+        ("resources.0.fields.5.look.columns", Value::from(2)),
+        // slider
+        ("resources.0.fields.6.type", Value::from("slider")),
+        ("resources.0.fields.6.look.min", Value::from(0)),
+        ("resources.0.fields.6.look.max", Value::from(100)),
+        ("resources.0.fields.6.look.step", Value::from(5)),
+        ("resources.0.fields.6.look.range", Value::from(true)),
+        ("resources.0.fields.6.look.marks", Value::from(true)),
+        ("resources.0.fields.6.look.color", Value::from("success")),
+        // code
+        ("resources.0.fields.7.type", Value::from("code")),
+        ("resources.0.fields.7.look.language", Value::from("rust")),
+        ("resources.0.fields.7.look.wrap", Value::from(true)),
+        ("resources.0.fields.7.look.rows", Value::from(12)),
+        // markdown
+        ("resources.0.fields.8.type", Value::from("markdown")),
+        ("resources.0.fields.8.look.minHeight", Value::from(120)),
+        ("resources.0.fields.8.look.maxHeight", Value::from(400)),
+        // rich
+        ("resources.0.fields.9.type", Value::from("rich")),
+        ("resources.0.fields.9.look.minHeight", Value::from(100)),
+        ("resources.0.fields.9.look.maxHeight", Value::from(300)),
+        // otp
+        ("resources.0.fields.10.type", Value::from("otp")),
+        ("resources.0.fields.10.look.length", Value::from(6)),
+        ("resources.0.fields.10.look.numeric", Value::from(true)),
+        (
+            "resources.0.fields.10.look.submitOnCompletion",
+            Value::from(true),
+        ),
+    ];
+    for (path, want) in checks {
+        assert_eq!(dig(&panel, path), Some(want), "{path}");
+    }
+    assert_eq!(
+        dig(&panel, "resources.0.fields.10.look.input"),
+        None,
+        "otp numeric() must not set look.input"
+    );
+
+    // Null values for code, markdown, and otp read as "" in record form responses.
+    let record: Value = app.get("/admin/api/posts/1").await.json();
+    assert_eq!(record["values"]["code"], Value::from(""));
+    assert_eq!(record["values"]["md"], Value::from(""));
+    assert_eq!(record["values"]["otp"], Value::from(""));
+}
+
+#[test]
+fn new_form_fields_and_groups_are_checked() {
+    use larakit::{
+        Choice, Page, Resource, callout, code_editor, custom_field, file_upload, key_value,
+        markdown_editor, nothing, one_time_code, repeater, rich_editor, section, select, slider,
+        step, tab, tabs, tags_input, text_input, textarea, toggle_buttons, wizard,
+    };
+
+    let check_item = |item: larakit::Item<app::Post>| {
+        let screen = Resource::new("posts", "Posts", app::Post::query).form(
+            [item],
+            |_: app::PostInput| async { Err(laravel::abort(500)) },
+            |p: app::Post, _: app::PostInput| async { Ok(p) },
+        );
+        Panel::new("x", "/admin", |_| true).screen(screen).check()
+    };
+
+    // Valid comprehensive form passes check.
+    let valid = Panel::new("x", "/admin", |_| true)
+        .screen(
+            Resource::new("posts", "Posts", app::Post::query).form(
+                [
+                    callout("Heads up")
+                        .description("Fill all fields.")
+                        .icon("warning")
+                        .color("warning"),
+                    wizard([
+                        step(
+                            "Details",
+                            [
+                                text_input("title", "Title", |p: &app::Post| p.title.clone()),
+                                tags_input("tags", "Tags", nothing)
+                                    .separator(",")
+                                    .suggestions(["a", "b"])
+                                    .min_items(1)
+                                    .max_items(4)
+                                    .tone("primary"),
+                                key_value("meta", "Meta", nothing)
+                                    .key_label("K")
+                                    .value_label("V")
+                                    .disable_editing_keys()
+                                    .reorderable(),
+                            ],
+                        )
+                        .description("Basic")
+                        .icon("file")
+                        .badge("1")
+                        .badge_color("info"),
+                        step(
+                            "Content",
+                            [
+                                repeater(
+                                    "items",
+                                    "Items",
+                                    [
+                                        text_input("label", "Label", nothing),
+                                        select("status", "Status", &[], nothing)
+                                            .choices([Choice::new("ok", "OK").icon("check")]),
+                                    ],
+                                    nothing,
+                                )
+                                .min_items(1)
+                                .max_items(3)
+                                .collapsible()
+                                .cloneable()
+                                .table()
+                                .item_label("label"),
+                                slider("score", "Score", nothing)
+                                    .min(0)
+                                    .max(10)
+                                    .step(1)
+                                    .range()
+                                    .marks()
+                                    .tone("success"),
+                                code_editor("code", "Code", nothing)
+                                    .language("rust")
+                                    .wrap()
+                                    .rows(10),
+                                markdown_editor("markdown", "Markdown", nothing)
+                                    .min_height(120)
+                                    .max_height(320),
+                                rich_editor("body", "Body", nothing)
+                                    .min_height(100)
+                                    .max_height(240),
+                                one_time_code("otp", "OTP", nothing)
+                                    .length(6)
+                                    .numeric()
+                                    .submit_on_completion(),
+                                toggle_buttons("status", "Status", &["draft", "published"], nothing)
+                                    .full_width(),
+                            ],
+                        )
+                        .description("Advanced")
+                        .icon("code"),
+                    ])
+                    .skippable(),
+                ],
+                |_: app::PostInput| async { Err(laravel::abort(500)) },
+                |p: app::Post, _: app::PostInput| async { Ok(p) },
+            ),
+        )
+        .check();
+    assert_eq!(valid, Ok(()));
+
+    let bad_fields: Vec<(&str, larakit::Field<app::Post>, &str)> = vec![
+        (
+            "invalid tags tone",
+            tags_input("tags", "Tags", nothing).tone("pink"),
+            "no color",
+        ),
+        (
+            "invalid slider tone",
+            slider("score", "Score", nothing).tone("pink"),
+            "no color",
+        ),
+        (
+            "tone on text",
+            text_input("title", "Title", nothing).tone("primary"),
+            "tone color",
+        ),
+        (
+            "fullWidth on text",
+            text_input("title", "Title", nothing).full_width(),
+            "full width",
+        ),
+        (
+            "minHeight on textarea",
+            textarea("body", "Body", nothing).min_height(100),
+            "min or max height",
+        ),
+        (
+            "minHeight > maxHeight",
+            rich_editor("body", "Body", nothing)
+                .min_height(300)
+                .max_height(200),
+            "exceed",
+        ),
+        (
+            "separator on text",
+            text_input("title", "Title", nothing).separator(","),
+            "tags input",
+        ),
+        (
+            "suggestions on text",
+            text_input("title", "Title", nothing).suggestions(["a"]),
+            "tags input",
+        ),
+        (
+            "minItems on select",
+            select("status", "Status", &["a"], nothing)
+                .multiple()
+                .min_items(1),
+            "minItems or maxItems",
+        ),
+        (
+            "minItems > maxItems",
+            tags_input("tags", "Tags", nothing)
+                .min_items(5)
+                .max_items(2),
+            "exceed",
+        ),
+        (
+            "keyLabel on text",
+            text_input("title", "Title", nothing).key_label("K"),
+            "key-value",
+        ),
+        (
+            "disableEditingKeys on text",
+            text_input("title", "Title", nothing).disable_editing_keys(),
+            "key-value",
+        ),
+        (
+            "disableEditingValues on text",
+            text_input("title", "Title", nothing).disable_editing_values(),
+            "key-value",
+        ),
+        (
+            "addLabel on text",
+            text_input("title", "Title", nothing).add_label("Add"),
+            "addLabel or reorderable",
+        ),
+        (
+            "reorderable on text",
+            text_input("title", "Title", nothing).reorderable(),
+            "addLabel or reorderable",
+        ),
+        (
+            "itemLabel on text",
+            text_input("title", "Title", nothing).item_label("x"),
+            "only a repeater",
+        ),
+        (
+            "collapsible on text",
+            text_input("title", "Title", nothing).collapsible(),
+            "only a repeater",
+        ),
+        (
+            "collapsed on text",
+            text_input("title", "Title", nothing).collapsed(),
+            "only a repeater",
+        ),
+        (
+            "cloneable on text",
+            text_input("title", "Title", nothing).cloneable(),
+            "only a repeater",
+        ),
+        (
+            "table on text",
+            text_input("title", "Title", nothing).table(),
+            "only a repeater",
+        ),
+        (
+            "empty repeater",
+            repeater("items", "Items", [], nothing),
+            "at least one field",
+        ),
+        (
+            "repeater empty subfield key",
+            repeater("items", "Items", [text_input("", "A", nothing)], nothing),
+            "unique non-empty keys",
+        ),
+        (
+            "repeater duplicate subfield key",
+            repeater(
+                "items",
+                "Items",
+                [
+                    text_input("a", "A", nothing),
+                    text_input("a", "B", nothing),
+                ],
+                nothing,
+            ),
+            "unique non-empty keys",
+        ),
+        (
+            "nested repeater",
+            repeater(
+                "items",
+                "Items",
+                [repeater(
+                    "sub",
+                    "Sub",
+                    [text_input("x", "X", nothing)],
+                    nothing,
+                )],
+                nothing,
+            ),
+            "nested repeater or file",
+        ),
+        (
+            "file in repeater",
+            repeater("items", "Items", [file_upload("f", "F", nothing)], nothing),
+            "nested repeater or file",
+        ),
+        (
+            "invalid look inside repeater",
+            repeater(
+                "items",
+                "Items",
+                [text_input("x", "X", nothing).revealable()],
+                nothing,
+            ),
+            "revealable needs",
+        ),
+        (
+            "unknown field type inside repeater",
+            repeater(
+                "items",
+                "Items",
+                [custom_field("missing/widget", "x", "X", nothing)],
+                nothing,
+            ),
+            "missing/widget",
+        ),
+        (
+            "range on text",
+            text_input("title", "Title", nothing).range(),
+            "only a slider",
+        ),
+        (
+            "marks on text",
+            text_input("title", "Title", nothing).marks(),
+            "only a slider",
+        ),
+        (
+            "language on text",
+            text_input("title", "Title", nothing).language("rust"),
+            "only a code editor",
+        ),
+        (
+            "wrap on text",
+            text_input("title", "Title", nothing).wrap(),
+            "only a code editor",
+        ),
+        (
+            "rows on text",
+            text_input("title", "Title", nothing).rows(5),
+            "textarea or code editor",
+        ),
+        (
+            "autosize on code",
+            code_editor("code", "Code", nothing).autosize(),
+            "autosize",
+        ),
+        (
+            "length on text",
+            text_input("title", "Title", nothing).length(6),
+            "one-time code",
+        ),
+        (
+            "numeric on non-otp textarea",
+            textarea("bio", "Bio", nothing).numeric(),
+            "only a text input",
+        ),
+        (
+            "submitOnCompletion on text",
+            text_input("title", "Title", nothing).submit_on_completion(),
+            "one-time code",
+        ),
+        (
+            "otp length too small",
+            one_time_code("otp", "OTP", nothing).length(1),
+            "between 2 and 12",
+        ),
+        (
+            "otp length too large",
+            one_time_code("otp", "OTP", nothing).length(13),
+            "between 2 and 12",
+        ),
+        (
+            "unknown choice icon",
+            select("status", "Status", &[], nothing)
+                .choices([Choice::new("a", "A").icon("nonexistent-icon")]),
+            "unknown icon",
+        ),
+        (
+            "unknown choice icon inside repeater",
+            repeater(
+                "items",
+                "Items",
+                [select("status", "Status", &[], nothing)
+                    .choices([Choice::new("a", "A").icon("nonexistent-icon")])],
+                nothing,
+            ),
+            "unknown icon",
+        ),
+    ];
+
+    for (name, field, want) in bad_fields {
+        let err = check_item(field.into()).unwrap_err();
+        assert!(err.contains(want), "{name}: got {err:?}, want {want:?}");
+    }
+
+    let bad_groups: Vec<(&str, larakit::Group<app::Post>, &str)> = vec![
+        (
+            "non-step in wizard",
+            wizard([section("A", [text_input("title", "Title", nothing)])]),
+            "wizard holds steps",
+        ),
+        (
+            "step outside wizard",
+            step("S", [text_input("title", "Title", nothing)]),
+            "wizard holds steps",
+        ),
+        (
+            "skippable on section",
+            section("S", [text_input("title", "Title", nothing)]).skippable(),
+            "only a wizard",
+        ),
+        (
+            "color on section",
+            section("S", [text_input("title", "Title", nothing)]).color("info"),
+            "only a callout",
+        ),
+        (
+            "invalid callout color",
+            callout("C").color("pink"),
+            "no color pink",
+        ),
+        (
+            "invalid badgeColor",
+            tabs([tab("T", [text_input("title", "Title", nothing)]).badge_color("pink")]),
+            "no color pink",
+        ),
+        (
+            "description on tab",
+            tabs([tab("T", [text_input("title", "Title", nothing)]).description("nope")]),
+            "only a section, callout or step",
+        ),
+        (
+            "unknown group icon",
+            section("S", [text_input("title", "Title", nothing)]).icon("nonexistent-icon"),
+            "unknown icon",
+        ),
+    ];
+
+    for (name, group, want) in bad_groups {
+        let err = check_item(group.into()).unwrap_err();
+        assert!(err.contains(want), "{name}: got {err:?}, want {want:?}");
+    }
+
+    // PageForm checks group icons, new fields, and repeater subfields.
+    let bad_page = Panel::new("x", "/admin", |_| true)
+        .page(Page::new("settings", "Settings").form(
+            larakit::items![
+                callout("Notice").icon("bad-icon").color("info"),
+                code_editor("code", "Code", nothing).language("json"),
+            ],
+            || async { Ok(serde_json::json!({})) },
+            |_: app::NoteInput| async { Ok(String::new()) },
+        ))
+        .check()
+        .unwrap_err();
+    assert!(bad_page.contains("unknown icon"), "{bad_page}");
+
+    let good_page = Panel::new("x", "/admin", |_| true)
+        .page(Page::new("settings", "Settings").form(
+            [wizard([step(
+                "Step 1",
+                larakit::items![
+                    callout("Notice")
+                        .description("Check carefully")
+                        .icon("check")
+                        .color("info"),
+                    tags_input("tags", "Tags", nothing).suggestions(["alpha", "beta"]),
+                ],
+            )
+            .description("Step one")
+            .icon("gear")
+            .badge("New")
+            .badge_color("primary")])
+            .skippable()],
+            || async { Ok(serde_json::json!({})) },
+            |_: app::NoteInput| async { Ok(String::new()) },
+        ))
+        .check();
+    assert_eq!(good_page, Ok(()));
+}

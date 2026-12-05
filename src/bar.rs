@@ -10,8 +10,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::action::BoxFuture;
+use crate::column::TONES;
 use crate::permission::{Gate, allows, twice};
 use crate::plugin::segment;
+use crate::resource::looks;
 
 /// The built-in icons. Part of the protocol. [`Panel::icon`](crate::Panel::icon) adds more.
 pub const ICONS: &[&str] = &[
@@ -88,13 +90,92 @@ pub(crate) type SignOut = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<()>> 
 pub(crate) type FindVisitor =
     Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Option<Visitor>>> + Send + Sync>;
 
+/// Shared styling and POST behavior for topbar links and hook buttons.
+#[derive(Clone, Default)]
+pub(crate) struct ButtonStyle {
+    pub icon: &'static str,
+    pub color: &'static str,
+    pub variant: &'static str,
+    pub size: &'static str,
+    pub badge: &'static str,
+    pub badge_color: &'static str,
+    pub icon_only: bool,
+    pub post: bool,
+}
+
+impl ButtonStyle {
+    pub(crate) fn check(
+        &self,
+        kind: &str,
+        name: &str,
+        href: &str,
+        icons: &Icons,
+    ) -> Result<(), String> {
+        if self.post && !href.starts_with('/') {
+            return Err(format!(
+                "larakit: the {kind} {name:?} can only post to a path on this site"
+            ));
+        }
+        check_icon(icons, self.icon)?;
+        looks(
+            kind,
+            name,
+            self.color,
+            self.variant,
+            self.size,
+            self.icon_only,
+            self.icon,
+        )?;
+        check_tone(kind, name, "badge color", self.badge_color)
+    }
+
+    pub(crate) fn write_optional(&self, obj: &mut Value, include_icon_and_post: bool) {
+        if include_icon_and_post && !self.icon.is_empty() {
+            obj["icon"] = self.icon.into();
+        }
+        if !self.color.is_empty() {
+            obj["color"] = self.color.into();
+        }
+        if !self.variant.is_empty() {
+            obj["variant"] = self.variant.into();
+        }
+        if !self.size.is_empty() {
+            obj["size"] = self.size.into();
+        }
+        if !self.badge.is_empty() {
+            obj["badge"] = self.badge.into();
+        }
+        if !self.badge_color.is_empty() {
+            obj["badgeColor"] = self.badge_color.into();
+        }
+        if self.icon_only {
+            obj["iconOnly"] = true.into();
+        }
+        if include_icon_and_post && self.post {
+            obj["post"] = true.into();
+        }
+    }
+}
+
+/// Validates an optional semantic color tone against the protocol palette.
+pub(crate) fn check_tone(
+    kind: &str,
+    name: &str,
+    role: &str,
+    tone: &str,
+) -> Result<(), String> {
+    if !tone.is_empty() && !TONES.contains(&tone) {
+        return Err(format!("larakit: {kind} {name:?} has no {role} {tone:?}"));
+    }
+    Ok(())
+}
+
 /// A button in the topbar or a line in the user menu.
 #[derive(Clone)]
 pub struct Link {
     label: &'static str,
     href: &'static str,
-    icon: &'static str,
-    post: bool,
+    style: ButtonStyle,
     allow: Arc<dyn Fn(&Request) -> bool + Send + Sync>,
 }
 
@@ -104,20 +185,81 @@ impl Link {
         Self {
             label,
             href,
-            icon: "",
-            post: false,
+            style: ButtonStyle::default(),
             allow: Arc::new(|_| true),
         }
     }
 
+    /// Sets the icon shown on the link button.
     pub fn icon(mut self, name: &'static str) -> Self {
-        self.icon = name;
+        self.style.icon = name;
+        self
+    }
+
+    /// Sets the button color tone (for example `primary`, `success`, or `danger`).
+    pub fn color(mut self, tone: &'static str) -> Self {
+        self.style.color = tone;
+        self
+    }
+
+    /// Sets the button style variant: `solid`, `soft`, `outline`, `ghost`, or `link`.
+    pub fn variant(mut self, variant: &'static str) -> Self {
+        self.style.variant = variant;
+        self
+    }
+
+    /// Uses the `solid` button variant.
+    pub fn solid(self) -> Self {
+        self.variant("solid")
+    }
+
+    /// Uses the `soft` button variant.
+    pub fn soft(self) -> Self {
+        self.variant("soft")
+    }
+
+    /// Uses the `outline` button variant.
+    pub fn outline(self) -> Self {
+        self.variant("outline")
+    }
+
+    /// Uses the `ghost` button variant.
+    pub fn ghost(self) -> Self {
+        self.variant("ghost")
+    }
+
+    /// Uses the `link` button variant.
+    pub fn link(self) -> Self {
+        self.variant("link")
+    }
+
+    /// Sets the button size: `xs`, `sm`, `md`, or `lg`.
+    pub fn size(mut self, size: &'static str) -> Self {
+        self.style.size = size;
+        self
+    }
+
+    /// Displays a small badge next to the link label.
+    pub fn badge(mut self, text: &'static str) -> Self {
+        self.style.badge = text;
+        self
+    }
+
+    /// Sets the badge color tone.
+    pub fn badge_color(mut self, tone: &'static str) -> Self {
+        self.style.badge_color = tone;
+        self
+    }
+
+    /// Shows only the icon, using the label as its accessible tooltip.
+    pub fn icon_only(mut self) -> Self {
+        self.style.icon_only = true;
         self
     }
 
     /// Sends a POST request, such as for logging out. The address must be a path on this site.
     pub fn post(mut self) -> Self {
-        self.post = true;
+        self.style.post = true;
         self
     }
 
@@ -134,20 +276,23 @@ impl Link {
                 self.label
             ));
         }
-        if self.post && !self.href.starts_with('/') {
-            return Err(format!(
-                "larakit: the link {:?} can only post to a path on this site",
-                self.label
-            ));
-        }
-        check_icon(icons, self.icon)
+        self.style.check("link", self.label, self.href, icons)
     }
 
     pub(crate) fn define(links: &[Self], request: &Request) -> Vec<Value> {
         links
             .iter()
             .filter(|l| (l.allow)(request))
-            .map(|l| json!({ "label": l.label, "href": l.href, "icon": l.icon, "post": l.post }))
+            .map(|l| {
+                let mut v = json!({
+                    "label": l.label,
+                    "href": l.href,
+                    "icon": l.style.icon,
+                    "post": l.style.post,
+                });
+                l.style.write_optional(&mut v, false);
+                v
+            })
             .collect()
     }
 }
@@ -281,7 +426,7 @@ pub(crate) fn good_path(path: &str) -> bool {
         .is_some_and(|rest| !rest.is_empty() && !rest.starts_with(['/', '\\']))
 }
 
-fn good_href(href: &str) -> bool {
+pub(crate) fn good_href(href: &str) -> bool {
     (href == "/" || good_path(href) || href.starts_with("#/") || href.starts_with("https://"))
         && !href.contains(|c: char| c.is_whitespace() || c == '\\')
 }

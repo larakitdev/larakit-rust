@@ -1,43 +1,55 @@
 //! Named server actions on a model. This module knows nothing about panels or
 //! HTML, so other front ends can use it too.
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{
+    future::Future,
+    ops::{Deref, DerefMut},
+    pin::Pin,
+    sync::Arc,
+};
 
 use laravel::http::Request;
+use serde_json::{Value, json};
 
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
-type Run<M> = Arc<dyn Fn(M) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
+type Run<M> = Arc<dyn Fn(&Request, M) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
 type Check<M> = Arc<dyn Fn(&Request, &M) -> bool + Send + Sync>;
 pub(crate) type Asked<M> =
     Arc<dyn Fn(M, Request) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
-pub(crate) type Define = Arc<dyn Fn(&Request) -> serde_json::Value + Send + Sync>;
+pub(crate) type Define = Arc<dyn Fn(&Request) -> Value + Send + Sync>;
+pub(crate) type FormCheck = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
 
-/// A named operation on one model.
-pub struct Action<M> {
+/// Shared metadata and button styling for [`Action`] and [`Bulk`].
+#[derive(Clone, Debug)]
+pub struct ActionMeta {
     pub name: &'static str,
     pub label: &'static str,
     pub confirm: &'static str,
     pub danger: bool,
     pub icon: &'static str,
-    /// The color of the button's icon and text: gray, primary, info, success, warning or danger.
+    /// The color of the button: gray, primary, info, success, warning, danger, indigo, purple, rose, orange, teal or cyan.
     pub color: &'static str,
+    /// The button style variant: solid, soft, outline, ghost or link.
+    pub variant: &'static str,
+    /// The button size: xs, sm, md or lg.
+    pub size: &'static str,
     /// Shows only the icon, with the label as its tooltip.
     pub icon_only: bool,
-    /// `menu` or `row` for an action of a row. Empty lets the table decide: a row with more
-    /// than one such action puts them in a menu.
-    pub place: &'static str,
-    authorize: Option<Check<M>>,
-    run: Run<M>,
-    pub(crate) auto: bool,
-    /// The form that the user fills in first, and the field types it uses.
-    pub(crate) form: Option<(Define, Vec<&'static str>, Asked<M>)>,
+    /// Small uppercase label shown above the modal heading.
+    pub eyebrow: &'static str,
+    /// Supporting copy shown under the modal heading.
+    pub description: &'static str,
+    /// Opens the action's modal as a slide-over drawer.
+    pub slide_over: bool,
+    /// Modal width: sm, md, lg, xl, 2xl or full.
+    pub modal_width: &'static str,
+    /// Custom label for the modal submit button.
+    pub submit_label: &'static str,
+    /// Custom label for the modal cancel button.
+    pub cancel_label: &'static str,
 }
 
-impl<M: 'static> Action<M> {
-    pub fn new<F, Fut>(name: &'static str, label: &'static str, run: F) -> Self
-    where
-        F: Fn(M) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = laravel::Result<String>> + Send + 'static,
-    {
+impl ActionMeta {
+    pub(crate) fn new(name: &'static str, label: &'static str) -> Self {
         Self {
             name,
             label,
@@ -45,42 +57,288 @@ impl<M: 'static> Action<M> {
             danger: false,
             icon: "",
             color: "",
+            variant: "",
+            size: "",
             icon_only: false,
-            place: "",
-            authorize: None,
-            run: Arc::new(move |m| Box::pin(run(m))),
-            auto: false,
-            form: None,
+            eyebrow: "",
+            description: "",
+            slide_over: false,
+            modal_width: "",
+            submit_label: "",
+            cancel_label: "",
         }
     }
 
-    /// Asks a question before running.
-    pub fn confirm(mut self, question: &'static str) -> Self {
-        self.confirm = question;
-        self
+    pub(crate) fn define(&self) -> Value {
+        let mut v = json!({
+            "name": self.name,
+            "label": self.label,
+            "confirm": self.confirm,
+            "danger": self.danger,
+            "icon": self.icon,
+        });
+        if !self.color.is_empty() {
+            v["color"] = self.color.into();
+        }
+        if !self.variant.is_empty() {
+            v["variant"] = self.variant.into();
+        }
+        if !self.size.is_empty() {
+            v["size"] = self.size.into();
+        }
+        if self.icon_only {
+            v["iconOnly"] = true.into();
+        }
+        if !self.eyebrow.is_empty() {
+            v["eyebrow"] = self.eyebrow.into();
+        }
+        if !self.description.is_empty() {
+            v["description"] = self.description.into();
+        }
+        if self.slide_over {
+            v["slideOver"] = true.into();
+        }
+        if !self.modal_width.is_empty() {
+            v["modalWidth"] = self.modal_width.into();
+        }
+        if !self.submit_label.is_empty() {
+            v["submitLabel"] = self.submit_label.into();
+        }
+        if !self.cancel_label.is_empty() {
+            v["cancelLabel"] = self.cancel_label.into();
+        }
+        v
     }
 
-    /// The picture on the button. Without one, the button shows its label only.
-    pub fn icon(mut self, name: &'static str) -> Self {
-        self.icon = name;
-        self
+    pub(crate) fn check(&self, kind: &str) -> Result<(), String> {
+        crate::resource::looks(
+            kind,
+            self.name,
+            self.color,
+            self.variant,
+            self.size,
+            self.icon_only,
+            self.icon,
+        )?;
+        if !self.modal_width.is_empty()
+            && !["sm", "md", "lg", "xl", "2xl", "full"].contains(&self.modal_width)
+        {
+            return Err(format!(
+                "larakit: {kind} {:?} has no modal width {:?}",
+                self.name, self.modal_width
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// The form attached to an [`Action::ask`] action.
+pub(crate) struct ActionForm<M> {
+    pub define: Define,
+    pub kinds: Vec<&'static str>,
+    pub icons: Vec<&'static str>,
+    pub run: Asked<M>,
+    pub check: FormCheck,
+}
+
+/// A named operation on one model.
+pub struct Action<M> {
+    pub meta: ActionMeta,
+    /// `menu` or `row` for an action of a row. Empty lets the table decide: a row with more
+    /// than one such action puts them in a menu.
+    pub place: &'static str,
+    authorize: Option<Check<M>>,
+    run: Run<M>,
+    pub(crate) auto: bool,
+    /// The form that the user fills in first, and the field types it uses.
+    pub(crate) form: Option<ActionForm<M>>,
+}
+
+type RunBulk<M> =
+    Arc<dyn Fn(&Request, Vec<M>) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
+
+/// A named operation on several models.
+pub struct Bulk<M> {
+    pub meta: ActionMeta,
+    authorize: Option<Check<M>>,
+    run: RunBulk<M>,
+    pub(crate) auto: bool,
+}
+
+impl<M> Deref for Action<M> {
+    type Target = ActionMeta;
+
+    fn deref(&self) -> &Self::Target {
+        &self.meta
+    }
+}
+
+impl<M> DerefMut for Action<M> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.meta
+    }
+}
+
+impl<M> Deref for Bulk<M> {
+    type Target = ActionMeta;
+
+    fn deref(&self) -> &Self::Target {
+        &self.meta
+    }
+}
+
+impl<M> DerefMut for Bulk<M> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.meta
+    }
+}
+
+macro_rules! action_builders {
+    ($($ty:ident),+ $(,)?) => {
+        $(
+            impl<M: 'static> $ty<M> {
+                /// Asks a question before running.
+                pub fn confirm(mut self, question: &'static str) -> Self {
+                    self.meta.confirm = question;
+                    self
+                }
+
+                /// The picture on the button. Without one, the button shows its label only.
+                pub fn icon(mut self, name: &'static str) -> Self {
+                    self.meta.icon = name;
+                    self
+                }
+
+                pub fn danger(mut self) -> Self {
+                    self.meta.danger = true;
+                    self
+                }
+
+                /// The color of the button: gray, primary, info, success, warning, danger, indigo, purple, rose, orange, teal or cyan.
+                pub fn color(mut self, tone: &'static str) -> Self {
+                    self.meta.color = tone;
+                    self
+                }
+
+                /// Sets the button style: solid, soft, outline, ghost or link.
+                pub fn variant(mut self, variant: &'static str) -> Self {
+                    self.meta.variant = variant;
+                    self
+                }
+
+                pub fn solid(self) -> Self {
+                    self.variant("solid")
+                }
+
+                pub fn soft(self) -> Self {
+                    self.variant("soft")
+                }
+
+                pub fn outline(self) -> Self {
+                    self.variant("outline")
+                }
+
+                pub fn ghost(self) -> Self {
+                    self.variant("ghost")
+                }
+
+                pub fn link(self) -> Self {
+                    self.variant("link")
+                }
+
+                /// Sets the button size: xs, sm, md or lg.
+                pub fn size(mut self, size: &'static str) -> Self {
+                    self.meta.size = size;
+                    self
+                }
+
+                /// Shows only the icon, with the label as its tooltip.
+                pub fn icon_only(mut self) -> Self {
+                    self.meta.icon_only = true;
+                    self
+                }
+
+                /// Sets the small eyebrow text above the action modal heading.
+                pub fn modal_eyebrow(mut self, eyebrow: &'static str) -> Self {
+                    self.meta.eyebrow = eyebrow;
+                    self
+                }
+
+                /// Sets supporting text below the action modal heading.
+                pub fn modal_description(mut self, description: &'static str) -> Self {
+                    self.meta.description = description;
+                    self
+                }
+
+                /// Opens the action modal as a slide-over drawer.
+                pub fn slide_over(mut self) -> Self {
+                    self.meta.slide_over = true;
+                    self
+                }
+
+                /// Sets the modal width: sm, md, lg, xl, 2xl or full.
+                pub fn modal_width(mut self, width: &'static str) -> Self {
+                    self.meta.modal_width = width;
+                    self
+                }
+
+                /// Sets the modal submit button label.
+                pub fn modal_submit_label(mut self, label: &'static str) -> Self {
+                    self.meta.submit_label = label;
+                    self
+                }
+
+                /// Sets the modal cancel button label.
+                pub fn modal_cancel_label(mut self, label: &'static str) -> Self {
+                    self.meta.cancel_label = label;
+                    self
+                }
+
+                /// Decides whether the action may run on a model. The default allows it.
+                pub fn authorize(
+                    mut self,
+                    check: impl Fn(&Request, &M) -> bool + Send + Sync + 'static,
+                ) -> Self {
+                    self.authorize = Some(Arc::new(check));
+                    self
+                }
+
+                pub fn allowed(&self, request: &Request, model: &M) -> bool {
+                    self.authorize
+                        .as_ref()
+                        .is_none_or(|check| check(request, model))
+                }
+            }
+        )+
+    };
+}
+
+action_builders!(Action, Bulk);
+
+impl<M: 'static> Action<M> {
+    pub fn new<F, Fut>(name: &'static str, label: &'static str, run: F) -> Self
+    where
+        F: Fn(M) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
+        Self::new_with_request(name, label, move |_, model| run(model))
     }
 
-    pub fn danger(mut self) -> Self {
-        self.danger = true;
-        self
-    }
-
-    /// The color of the button's icon and text: gray, primary, info, success, warning or danger.
-    pub fn color(mut self, tone: &'static str) -> Self {
-        self.color = tone;
-        self
-    }
-
-    /// Shows only the icon, with the label as its tooltip.
-    pub fn icon_only(mut self) -> Self {
-        self.icon_only = true;
-        self
+    /// Request-aware variant of [`Action::new`], passing `&Request` so handlers can inspect
+    /// the current user or tenant.
+    pub fn new_with_request<F, Fut>(name: &'static str, label: &'static str, run: F) -> Self
+    where
+        F: Fn(&Request, M) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
+        Self {
+            meta: ActionMeta::new(name, label),
+            place: "",
+            authorize: None,
+            run: Arc::new(move |request, m| Box::pin(run(request, m))),
+            auto: false,
+            form: None,
+        }
     }
 
     /// Puts the action of a row in its ⋮ menu.
@@ -95,38 +353,16 @@ impl<M: 'static> Action<M> {
         self
     }
 
-    /// Decides whether the action may run on a model. The default allows it.
-    pub fn authorize(
-        mut self,
-        check: impl Fn(&Request, &M) -> bool + Send + Sync + 'static,
-    ) -> Self {
-        self.authorize = Some(Arc::new(check));
-        self
+    pub(crate) fn define(&self, request: &Request) -> Value {
+        let mut v = self.meta.define();
+        if !self.place.is_empty() {
+            v["place"] = self.place.into();
+        }
+        if let Some(form) = &self.form {
+            v["form"] = (form.define)(request);
+        }
+        v
     }
-
-    pub fn allowed(&self, request: &Request, model: &M) -> bool {
-        self.authorize
-            .as_ref()
-            .is_none_or(|check| check(request, model))
-    }
-}
-
-type RunBulk<M> = Arc<dyn Fn(Vec<M>) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
-
-/// A named operation on several models.
-pub struct Bulk<M> {
-    pub name: &'static str,
-    pub label: &'static str,
-    pub confirm: &'static str,
-    pub danger: bool,
-    pub icon: &'static str,
-    /// The color of the button's icon and text: gray, primary, info, success, warning or danger.
-    pub color: &'static str,
-    /// Shows only the icon, with the label as its tooltip.
-    pub icon_only: bool,
-    authorize: Option<Check<M>>,
-    run: RunBulk<M>,
-    pub(crate) auto: bool,
 }
 
 impl<M: 'static> Bulk<M> {
@@ -136,67 +372,56 @@ impl<M: 'static> Bulk<M> {
         F: Fn(Vec<M>) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<String>> + Send + 'static,
     {
+        Self::new_with_request(name, label, move |_, items| run(items))
+    }
+
+    /// Request-aware variant of [`Bulk::new`], passing `&Request` to `run`.
+    pub fn new_with_request<F, Fut>(name: &'static str, label: &'static str, run: F) -> Self
+    where
+        F: Fn(&Request, Vec<M>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
         Self {
-            name,
-            label,
-            confirm: "",
-            danger: false,
-            icon: "",
-            color: "",
-            icon_only: false,
+            meta: ActionMeta::new(name, label),
             authorize: None,
-            run: Arc::new(move |items| Box::pin(run(items))),
+            run: Arc::new(move |request, items| Box::pin(run(request, items))),
             auto: false,
         }
     }
 
-    /// Asks a question before running.
-    pub fn confirm(mut self, question: &'static str) -> Self {
-        self.confirm = question;
-        self
-    }
-
-    /// The picture on the button. Without one, the button shows its label only.
-    pub fn icon(mut self, name: &'static str) -> Self {
-        self.icon = name;
-        self
-    }
-
-    pub fn danger(mut self) -> Self {
-        self.danger = true;
-        self
-    }
-
-    /// The color of the button's icon and text: gray, primary, info, success, warning or danger.
-    pub fn color(mut self, tone: &'static str) -> Self {
-        self.color = tone;
-        self
-    }
-
-    /// Shows only the icon, with the label as its tooltip.
-    pub fn icon_only(mut self) -> Self {
-        self.icon_only = true;
-        self
-    }
-
-    /// Decides for each model whether the action may run on it. The others are skipped.
-    pub fn authorize(
-        mut self,
-        check: impl Fn(&Request, &M) -> bool + Send + Sync + 'static,
-    ) -> Self {
-        self.authorize = Some(Arc::new(check));
-        self
-    }
-
-    pub fn allowed(&self, request: &Request, model: &M) -> bool {
-        self.authorize
-            .as_ref()
-            .is_none_or(|check| check(request, model))
+    pub(crate) fn define(&self) -> Value {
+        self.meta.define()
     }
 
     /// Does the work. The caller has checked that it is allowed for every item.
     pub async fn run(&self, items: Vec<M>) -> laravel::Result<String> {
-        (self.run)(items).await
+        let empty = Request::from_http(laravel::axum::http::Request::new(
+            laravel::axum::body::Body::empty(),
+        ));
+        (self.run)(&empty, items).await
+    }
+
+    pub(crate) async fn run_with_request(
+        &self,
+        request: &Request,
+        items: Vec<M>,
+    ) -> laravel::Result<String> {
+        (self.run)(request, items).await
+    }
+}
+
+/// Checks authorization and runs a single resolved action: 403 when refused.
+pub(crate) async fn run_action<M: 'static>(
+    action: &Action<M>,
+    request: Request,
+    model: M,
+) -> laravel::Result<String> {
+    if !action.allowed(&request, &model) {
+        return Err(laravel::abort(403));
+    }
+    match &action.form {
+        Some(form) => (form.run)(model, request).await,
+        None => (action.run)(&request, model).await,
     }
 }
 
@@ -210,11 +435,50 @@ pub async fn execute<M: 'static>(
     let Some(action) = actions.iter().find(|a| a.name == name) else {
         return Err(laravel::abort(404));
     };
-    if !action.allowed(&request, &model) {
+    run_action(action, request, model).await
+}
+
+/// Validates a unit-scoped panel action (metadata, icons, and any attached `ask` form).
+pub(crate) fn check_panel_action(
+    kind: &str,
+    action: &Action<()>,
+    icons: &crate::bar::Icons,
+    installed: &crate::plugin::Installed,
+) -> Result<(), String> {
+    if action.name.is_empty() {
+        return Err(format!("larakit: {kind} needs a name"));
+    }
+    action.meta.check(kind)?;
+    crate::bar::check_icon(icons, action.icon)?;
+    if let Some(form) = &action.form {
+        (form.check)()?;
+        for field_kind in &form.kinds {
+            installed.check("field", field_kind)?;
+        }
+        for icon in &form.icons {
+            crate::bar::check_icon(icons, icon)?;
+        }
+    }
+    Ok(())
+}
+
+/// Executes a resolved panel action after verifying permission and visibility gates.
+pub(crate) async fn run_panel_action(
+    action: Option<&Action<()>>,
+    extra_allowed: bool,
+    gate: &crate::permission::Gate,
+    permission: &str,
+    request: Request,
+) -> laravel::Result<Value> {
+    if !crate::permission::allows(gate, &request, permission) {
         return Err(laravel::abort(403));
     }
-    match &action.form {
-        Some((_, _, asked)) => asked(model, request).await,
-        None => (action.run)(model).await,
+    let Some(action) = action else {
+        return Err(laravel::abort(404));
+    };
+    if !extra_allowed {
+        return Err(laravel::abort(403));
     }
+    let message = run_action(action, request, ()).await?;
+    Ok(json!({ "message": message }))
 }

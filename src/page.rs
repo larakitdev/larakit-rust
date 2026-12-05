@@ -13,9 +13,9 @@ use crate::dashboard::Widget;
 use crate::form::{self, Item, Place};
 use crate::permission::{Gate, Permission, allows};
 use crate::plugin::{Installed, segment};
-use crate::resource::{Field, define_action, looks};
+use crate::resource::Field;
 
-type Load = Arc<dyn Fn() -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
+type Load = Arc<dyn Fn(&Request) -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
 type Save = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
 
 /// A form on a page of the panel: its fields, layout groups, the values it starts with, and what saves it.
@@ -109,11 +109,23 @@ impl Page {
 
     /// Runs each time a plugin's page is opened, and the plugin's component shows its answer, a
     /// JSON object. Only a plugin's page loads data: a page of the panel shows its widgets.
-    pub fn load<F>(mut self, load: impl Fn() -> F + Send + Sync + 'static) -> Self
+    pub fn load<F>(self, load: impl Fn() -> F + Send + Sync + 'static) -> Self
     where
         F: Future<Output = laravel::Result<Value>> + Send + 'static,
     {
-        self.load = Some(Arc::new(move || Box::pin(load())));
+        self.load_with_request(move |_| load())
+    }
+
+    /// Request-aware variant of [`Page::load`], passing `&Request` so callbacks can read user or
+    /// tenant context.
+    pub fn load_with_request<F>(
+        mut self,
+        load: impl Fn(&Request) -> F + Send + Sync + 'static,
+    ) -> Self
+    where
+        F: Future<Output = laravel::Result<Value>> + Send + 'static,
+    {
+        self.load = Some(Arc::new(move |request| Box::pin(load(request))));
         self
     }
 
@@ -121,7 +133,7 @@ impl Page {
     /// such as [`section`](crate::section), [`tabs`](crate::tabs), [`fieldset`](crate::fieldset)
     /// and [`grid`](crate::grid).
     pub fn form<In, V, L, LF, S, SF, I>(
-        mut self,
+        self,
         items: impl IntoIterator<Item = I>,
         load: L,
         save: S,
@@ -135,6 +147,25 @@ impl Page {
         S: Fn(In) -> SF + Send + Sync + 'static,
         SF: Future<Output = laravel::Result<String>> + Send + 'static,
     {
+        self.form_with_request(items, move |_| load(), move |_, input| save(input))
+    }
+
+    /// Request-aware variant of [`Page::form`], passing `&Request` to both `load` and `save`.
+    pub fn form_with_request<In, V, L, LF, S, SF, I>(
+        mut self,
+        items: impl IntoIterator<Item = I>,
+        load: L,
+        save: S,
+    ) -> Self
+    where
+        I: Into<Item<()>>,
+        In: DeserializeOwned + ValidatesRequest + Send + 'static,
+        V: Serialize,
+        L: Fn(&Request) -> LF + Send + Sync + 'static,
+        LF: Future<Output = laravel::Result<V>> + Send + 'static,
+        S: Fn(&Request, In) -> SF + Send + Sync + 'static,
+        SF: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
         let save = Arc::new(save);
         let items: Vec<Item<()>> = items.into_iter().map(Into::into).collect();
         let mut fields = Vec::new();
@@ -143,15 +174,16 @@ impl Page {
             fields: Arc::new(fields),
             places: Arc::new(places),
             columns: 1,
-            load: Arc::new(move || {
-                let values = load();
+            load: Arc::new(move |request: &Request| {
+                let values = load(request);
                 Box::pin(async move { Ok(serde_json::to_value(values.await?)?) })
             }),
             save: Arc::new(move |request: Request| {
                 let save = save.clone();
                 Box::pin(async move {
+                    let (request, copy) = crate::permission::twice(request);
                     let input = request.validate::<In>().await?;
-                    save(input).await
+                    save(&copy, input).await
                 })
             }),
         });
@@ -178,7 +210,7 @@ impl Page {
         if !self.allowed(request) {
             return Err(laravel::abort(403));
         }
-        let all = (form.load)().await?;
+        let all = (form.load)(request).await?;
         let Value::Object(all) = all else {
             return Err(laravel::Error::msg(format!(
                 "larakit: the form of the page {} loads a value that is not an object",
@@ -214,7 +246,7 @@ impl Page {
             return Err(laravel::abort(403));
         }
         match &self.load {
-            Some(load) => load().await,
+            Some(load) => load(request).await,
             None => Err(laravel::abort(404)),
         }
     }
@@ -246,9 +278,12 @@ impl Page {
                     self.name, a.name
                 ));
             }
-            looks("action", a.name, a.color, a.icon_only, a.icon)?;
-            for kind in a.form.iter().flat_map(|f| f.1.iter()) {
-                installed.check("field", kind)?;
+            a.meta.check("action")?;
+            if let Some(form) = &a.form {
+                (form.check)()?;
+                for kind in &form.kinds {
+                    installed.check("field", kind)?;
+                }
             }
         }
         if let Some(form) = &self.form {
@@ -279,7 +314,20 @@ impl Page {
                         self.name
                     ));
                 }
+                f.choosing.check(f.key, f.kind)?;
                 installed.check("field", f.kind)?;
+                if let Some(children) = &f.repeater {
+                    for child in children.iter() {
+                        let odd = child.choosing.remote.is_some() || child.choosing.creating.is_some();
+                        if odd || child.kind == "hidden" {
+                            return Err(format!(
+                                "larakit: page {}: a field of a page's form can't be remote, create options, be hidden or upload files",
+                                self.name
+                            ));
+                        }
+                        installed.check("field", child.kind)?;
+                    }
+                }
             }
         }
         Ok(())
@@ -291,12 +339,27 @@ impl Page {
         let actions = self
             .actions
             .iter()
-            .flat_map(|a| a.form.iter().flat_map(|f| f.1.iter()));
+            .flat_map(|a| a.form.iter().flat_map(|f| f.kinds.iter()));
         widgets.chain(actions.map(|k| ("field", *k))).collect()
     }
 
     pub(crate) fn icons(&self) -> impl Iterator<Item = &'static str> + '_ {
-        std::iter::once(self.icon).chain(self.actions.iter().map(|a| a.icon))
+        let action_icons = self
+            .actions
+            .iter()
+            .flat_map(|a| a.form.iter().flat_map(|f| f.icons.iter().copied()));
+        let form_icons = self.form.iter().flat_map(|form| {
+            form.fields
+                .iter()
+                .flat_map(crate::resource::Field::icons)
+                .chain(Place::icons(&form.places))
+        });
+        let widget_icons = self.widgets.iter().flat_map(Widget::icons);
+        std::iter::once(self.icon)
+            .chain(self.actions.iter().map(|a| a.icon))
+            .chain(action_icons)
+            .chain(form_icons)
+            .chain(widget_icons)
     }
 
     pub(crate) fn bind(&mut self, gate: Gate) {
@@ -345,13 +408,13 @@ impl Page {
                     &format!("{}.action.{}", self.permission, a.name),
                 ) && a.allowed(request, &())
             })
-            .map(|a| define_action(a, request))
+            .map(|a| a.define(request))
             .collect();
         let widgets: Vec<_> = self
             .widgets
             .iter()
             .filter(|w| w.allowed(request))
-            .map(Widget::define)
+            .map(|w| w.define(request))
             .collect();
         let mut v = json!({ "name": self.name, "label": self.label, "icon": self.icon, "group": self.group,
             "description": self.description, "actions": actions, "widgets": widgets });
