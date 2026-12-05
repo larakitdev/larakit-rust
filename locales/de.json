@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Nur was die Person darf",
   "roles.nothingHeld": "Darf im Panel noch nichts.",
   "roles.canDo": "Darf",
-  "roles.cantDo": "Darf nicht"
+  "roles.cantDo": "Darf nicht",
+  "roles.preview": "Panel aus Sicht dieser Rolle ansehen",
+  "roles.previewing": "Sie sehen das Panel als {role}. Dies ist eine Vorschau; nichts wird gespeichert.",
+  "roles.endPreview": "Vorschau beenden",
+  "roles.previewOnly": "Dies ist eine Vorschau; nichts wird gespeichert."
 }

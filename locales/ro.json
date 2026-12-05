@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Doar ce poate face",
   "roles.nothingHeld": "Încă nu poate face nimic în panou.",
   "roles.canDo": "Poate face",
-  "roles.cantDo": "Nu poate face"
+  "roles.cantDo": "Nu poate face",
+  "roles.preview": "Vedeți panoul cu acest rol",
+  "roles.previewing": "Vedeți panoul ca {role}. Aceasta este o previzualizare; nu se salvează nimic.",
+  "roles.endPreview": "Încheiați previzualizarea",
+  "roles.previewOnly": "Aceasta este o previzualizare; nu se salvează nimic."
 }

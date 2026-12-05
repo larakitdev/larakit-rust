@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Bara det personen kan göra",
   "roles.nothingHeld": "Kan inte göra något i panelen än.",
   "roles.canDo": "Kan",
-  "roles.cantDo": "Kan inte"
+  "roles.cantDo": "Kan inte",
+  "roles.preview": "Se panelen som den här rollen",
+  "roles.previewing": "Du ser panelen som {role}. Det här är en förhandsvisning; inget sparas.",
+  "roles.endPreview": "Avsluta förhandsvisning",
+  "roles.previewOnly": "Det här är en förhandsvisning; inget sparas."
 }

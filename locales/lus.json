@@ -253,5 +253,9 @@
   "roles.onlyHeld": "An tih theih chiah",
   "roles.nothingHeld": "Panel-ah engmah an la ti thei lo.",
   "roles.canDo": "An ti thei",
-  "roles.cantDo": "An ti thei lo"
+  "roles.cantDo": "An ti thei lo",
+  "roles.preview": "He role hian panel en rawh",
+  "roles.previewing": "Panel hi {role} angin i en mek a ni. Hei hi preview mai a ni a; engmah save a ni lo ang.",
+  "roles.endPreview": "Preview tawp rawh",
+  "roles.previewOnly": "Hei hi preview mai a ni a; engmah save a ni lo ang."
 }

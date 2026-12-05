@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Anachoweza kufanya tu",
   "roles.nothingHeld": "Bado hawezi kufanya chochote kwenye paneli.",
   "roles.canDo": "Anaweza",
-  "roles.cantDo": "Hawezi"
+  "roles.cantDo": "Hawezi",
+  "roles.preview": "Tazama paneli kama jukumu hili",
+  "roles.previewing": "Unatazama paneli kama {role}. Hili ni onyesho la awali; hakuna kitakachohifadhiwa.",
+  "roles.endPreview": "Maliza onyesho la awali",
+  "roles.previewOnly": "Hili ni onyesho la awali; hakuna kitakachohifadhiwa."
 }

@@ -253,5 +253,9 @@
   "roles.onlyHeld": "صرف وہ جو کر سکتا ہے",
   "roles.nothingHeld": "ابھی پینل میں کچھ نہیں کر سکتا۔",
   "roles.canDo": "کر سکتا ہے",
-  "roles.cantDo": "نہیں کر سکتا"
+  "roles.cantDo": "نہیں کر سکتا",
+  "roles.preview": "اس رول کے طور پر پینل دیکھیں",
+  "roles.previewing": "آپ پینل کو {role} کے طور پر دیکھ رہے ہیں۔ یہ پیش نظارہ ہے؛ کچھ بھی محفوظ نہیں ہوتا۔",
+  "roles.endPreview": "پیش نظارہ ختم کریں",
+  "roles.previewOnly": "یہ پیش نظارہ ہے؛ کچھ بھی محفوظ نہیں ہوتا۔"
 }

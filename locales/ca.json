@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Només el que pot fer",
   "roles.nothingHeld": "Encara no pot fer res al tauler.",
   "roles.canDo": "Pot fer-ho",
-  "roles.cantDo": "No pot fer-ho"
+  "roles.cantDo": "No pot fer-ho",
+  "roles.preview": "Mostra el tauler amb aquest rol",
+  "roles.previewing": "Esteu veient el tauler com a {role}. Això és una previsualització; no es desa res.",
+  "roles.endPreview": "Acaba la previsualització",
+  "roles.previewOnly": "Això és una previsualització; no es desa res."
 }

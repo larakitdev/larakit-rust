@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Hanya yang dapat dilakukan",
   "roles.nothingHeld": "Belum dapat melakukan apa pun di panel.",
   "roles.canDo": "Dapat",
-  "roles.cantDo": "Tidak dapat"
+  "roles.cantDo": "Tidak dapat",
+  "roles.preview": "Lihat panel sebagai peran ini",
+  "roles.previewing": "Anda melihat panel sebagai {role}. Ini pratinjau; tidak ada yang disimpan.",
+  "roles.endPreview": "Akhiri pratinjau",
+  "roles.previewOnly": "Ini pratinjau; tidak ada yang disimpan."
 }

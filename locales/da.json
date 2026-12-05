@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Kun det, personen kan",
   "roles.nothingHeld": "Kan endnu ikke gøre noget i panelet.",
   "roles.canDo": "Kan",
-  "roles.cantDo": "Kan ikke"
+  "roles.cantDo": "Kan ikke",
+  "roles.preview": "Se panelet som denne rolle",
+  "roles.previewing": "Du ser panelet som {role}. Dette er en forhåndsvisning; intet gemmes.",
+  "roles.endPreview": "Afslut forhåndsvisning",
+  "roles.previewOnly": "Dette er en forhåndsvisning; intet gemmes."
 }

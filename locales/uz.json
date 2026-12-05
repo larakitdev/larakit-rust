@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Faqat qila oladiganlari",
   "roles.nothingHeld": "Hozircha panelda hech narsa qila olmaydi.",
   "roles.canDo": "Qila oladi",
-  "roles.cantDo": "Qila olmaydi"
+  "roles.cantDo": "Qila olmaydi",
+  "roles.preview": "Panelni shu rol ko'zi bilan ko'rish",
+  "roles.previewing": "Siz panelni {role} sifatida ko'ryapsiz. Bu oldindan ko'rish; hech narsa saqlanmaydi.",
+  "roles.endPreview": "Oldindan ko'rishni tugatish",
+  "roles.previewOnly": "Bu oldindan ko'rish; hech narsa saqlanmaydi."
 }

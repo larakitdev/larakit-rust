@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Միայն այն, ինչ կարող է",
   "roles.nothingHeld": "Դեռ ոչինչ չի կարող անել վահանակում։",
   "roles.canDo": "Կարող է",
-  "roles.cantDo": "Չի կարող"
+  "roles.cantDo": "Չի կարող",
+  "roles.preview": "Դիտել վահանակը այս դերով",
+  "roles.previewing": "Դուք դիտում եք վահանակը որպես {role}։ Սա նախադիտում է, ոչինչ չի պահպանվում։",
+  "roles.endPreview": "Ավարտել նախադիտումը",
+  "roles.previewOnly": "Սա նախադիտում է, ոչինչ չի պահպանվում։"
 }

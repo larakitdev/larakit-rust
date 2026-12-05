@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Ang kaya lang niyang gawin",
   "roles.nothingHeld": "Wala pa siyang magagawa sa panel.",
   "roles.canDo": "Kaya",
-  "roles.cantDo": "Hindi kaya"
+  "roles.cantDo": "Hindi kaya",
+  "roles.preview": "Tingnan ang panel bilang role na ito",
+  "roles.previewing": "Tinitingnan mo ang panel bilang {role}. Preview lang ito; walang mase-save.",
+  "roles.endPreview": "Tapusin ang preview",
+  "roles.previewOnly": "Preview lang ito; walang mase-save."
 }

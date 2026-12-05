@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Only what they can do",
   "roles.nothingHeld": "They can't do anything in the panel yet.",
   "roles.canDo": "Can do",
-  "roles.cantDo": "Can't do"
+  "roles.cantDo": "Can't do",
+  "roles.preview": "See the panel as this role",
+  "roles.previewing": "You are looking at the panel as {role}. This is a preview; nothing is saved.",
+  "roles.endPreview": "End preview",
+  "roles.previewOnly": "This is a preview; nothing is saved."
 }

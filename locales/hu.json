@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Csak amit megtehet",
   "roles.nothingHeld": "Még semmit sem tehet a panelen.",
   "roles.canDo": "Megteheti",
-  "roles.cantDo": "Nem teheti meg"
+  "roles.cantDo": "Nem teheti meg",
+  "roles.preview": "A panel megtekintése ezzel a szerepkörrel",
+  "roles.previewing": "A panelt {role} szerepkörrel nézi. Ez csak előnézet; semmi sem kerül mentésre.",
+  "roles.endPreview": "Előnézet befejezése",
+  "roles.previewOnly": "Ez csak előnézet; semmi sem kerül mentésre."
 }

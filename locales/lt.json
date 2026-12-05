@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Tik tai, ką gali",
   "roles.nothingHeld": "Skydelyje kol kas nieko negali daryti.",
   "roles.canDo": "Gali",
-  "roles.cantDo": "Negali"
+  "roles.cantDo": "Negali",
+  "roles.preview": "Žiūrėti skydelį šios rolės akimis",
+  "roles.previewing": "Skydelį matote kaip {role}. Tai peržiūra; niekas neišsaugoma.",
+  "roles.endPreview": "Baigti peržiūrą",
+  "roles.previewOnly": "Tai peržiūra; niekas neišsaugoma."
 }

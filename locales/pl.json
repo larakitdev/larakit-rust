@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Tylko to, co może",
   "roles.nothingHeld": "Nie może jeszcze nic robić w panelu.",
   "roles.canDo": "Może",
-  "roles.cantDo": "Nie może"
+  "roles.cantDo": "Nie może",
+  "roles.preview": "Zobacz panel oczami tej roli",
+  "roles.previewing": "Oglądasz panel jako {role}. To podgląd; nic nie zostanie zapisane.",
+  "roles.endPreview": "Zakończ podgląd",
+  "roles.previewOnly": "To podgląd; nic nie zostanie zapisane."
 }

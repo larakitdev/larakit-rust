@@ -253,5 +253,9 @@
   "roles.onlyHeld": "მხოლოდ ის, რაც შეუძლია",
   "roles.nothingHeld": "პანელში ჯერ ვერაფერს აკეთებს.",
   "roles.canDo": "შეუძლია",
-  "roles.cantDo": "არ შეუძლია"
+  "roles.cantDo": "არ შეუძლია",
+  "roles.preview": "პანელის ნახვა ამ როლით",
+  "roles.previewing": "პანელს ხედავთ როგორც {role}. ეს წინასწარი ნახვაა; არაფერი ინახება.",
+  "roles.endPreview": "წინასწარი ნახვის დასრულება",
+  "roles.previewOnly": "ეს წინასწარი ნახვაა; არაფერი ინახება."
 }

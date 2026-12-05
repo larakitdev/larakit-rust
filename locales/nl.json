@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Alleen wat diegene kan",
   "roles.nothingHeld": "Kan nog niets in het paneel.",
   "roles.canDo": "Kan",
-  "roles.cantDo": "Kan niet"
+  "roles.cantDo": "Kan niet",
+  "roles.preview": "Het paneel bekijken als deze rol",
+  "roles.previewing": "U bekijkt het paneel als {role}. Dit is een voorbeeldweergave; er wordt niets opgeslagen.",
+  "roles.endPreview": "Voorbeeld beëindigen",
+  "roles.previewOnly": "Dit is een voorbeeldweergave; er wordt niets opgeslagen."
 }

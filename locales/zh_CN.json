@@ -253,5 +253,9 @@
   "roles.onlyHeld": "仅显示可执行的操作",
   "roles.nothingHeld": "目前还无法在面板中执行任何操作。",
   "roles.canDo": "可以",
-  "roles.cantDo": "不可以"
+  "roles.cantDo": "不可以",
+  "roles.preview": "以此角色查看面板",
+  "roles.previewing": "您正以{role}的身份查看面板。这是预览，不会保存任何内容。",
+  "roles.endPreview": "结束预览",
+  "roles.previewOnly": "这是预览，不会保存任何内容。"
 }

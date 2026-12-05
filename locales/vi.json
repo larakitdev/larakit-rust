@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Chỉ những gì họ làm được",
   "roles.nothingHeld": "Chưa làm được gì trong bảng điều khiển.",
   "roles.canDo": "Làm được",
-  "roles.cantDo": "Không làm được"
+  "roles.cantDo": "Không làm được",
+  "roles.preview": "Xem bảng điều khiển với vai trò này",
+  "roles.previewing": "Bạn đang xem bảng điều khiển với vai trò {role}. Đây là bản xem trước; không có gì được lưu.",
+  "roles.endPreview": "Kết thúc xem trước",
+  "roles.previewOnly": "Đây là bản xem trước; không có gì được lưu."
 }

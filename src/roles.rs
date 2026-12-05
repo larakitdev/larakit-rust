@@ -85,8 +85,17 @@ impl Roles {
     /// Reads what the visitor was given, once for the request. If it can't be read, nothing is.
     pub(crate) async fn grant(&self, request: Request, screen: Option<Arc<Screen>>) -> Request {
         let (request, copy) = twice(request);
+        let as_role = copy
+            .header(crate::rolescreen::PREVIEW)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned);
         let mut granted = self.granted(copy).await.unwrap_or_default();
         granted.screen = screen;
+        if let (Some(name), Some(screen)) = (as_role, granted.screen.clone())
+            && let Some(preview) = screen.preview(&granted, &name).await
+        {
+            granted = preview;
+        }
         let mut request = request.into_http();
         request.extensions_mut().insert(granted);
         Request::from_http(request)
@@ -145,6 +154,8 @@ pub(crate) struct Granted {
     pub(crate) id: Option<String>,
     /// The panel's Roles screen, for the roles field.
     pub(crate) screen: Option<Arc<Screen>>,
+    /// The role the visitor looks at the panel as, by name and label. Nothing is saved then.
+    pub(crate) preview: Option<Arc<(String, String)>>,
 }
 
 /// A named set of permissions.

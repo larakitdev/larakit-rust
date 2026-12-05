@@ -253,5 +253,9 @@
   "roles.onlyHeld": "できることのみ",
   "roles.nothingHeld": "パネルではまだ何もできません。",
   "roles.canDo": "可",
-  "roles.cantDo": "不可"
+  "roles.cantDo": "不可",
+  "roles.preview": "このロールでパネルを表示",
+  "roles.previewing": "{role} としてパネルを表示しています。これはプレビューのため、何も保存されません。",
+  "roles.endPreview": "プレビューを終了",
+  "roles.previewOnly": "これはプレビューのため、何も保存されません。"
 }

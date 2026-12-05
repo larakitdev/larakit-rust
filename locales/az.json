@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Yalnız edə bildikləri",
   "roles.nothingHeld": "Hələ paneldə heç nə edə bilmir.",
   "roles.canDo": "Edə bilər",
-  "roles.cantDo": "Edə bilməz"
+  "roles.cantDo": "Edə bilməz",
+  "roles.preview": "Paneli bu rolun gözü ilə gör",
+  "roles.previewing": "Panelə {role} rolu ilə baxırsınız. Bu, önizləmədir; heç nə yadda saxlanılmır.",
+  "roles.endPreview": "Önizləməni bitir",
+  "roles.previewOnly": "Bu, önizləmədir; heç nə yadda saxlanılmır."
 }

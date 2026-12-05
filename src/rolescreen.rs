@@ -65,6 +65,10 @@ pub(crate) struct Screen {
     pub(crate) super_ids: Vec<&'static str>,
 }
 
+/// Names the role a visitor looks at the panel as. It counts only for someone who may use the
+/// Roles screen and has every permission of that role; anything else is ignored.
+pub(crate) const PREVIEW: &str = "x-larakit-as";
+
 /// Whether the visitor has a permission, so that they may give it.
 fn mine(request: &Request, permission: &str) -> bool {
     request
@@ -98,6 +102,39 @@ fn invalid(field: &str, message: &str) -> laravel::Error {
 }
 
 impl Screen {
+    /// What the visitor may do while looking at the panel as a role, or `None` when they may
+    /// not. They get exactly that role's permissions, never more than their own.
+    pub(crate) async fn preview(&self, own: &Granted, name: &str) -> Option<Granted> {
+        let holds = |p: &str| own.all || own.names.contains(p);
+        if !holds(ROLES) {
+            return None;
+        }
+        let row = db::query!("SELECT id, label FROM larakit_roles WHERE name = {name}")
+            .select_one()
+            .await
+            .ok()??;
+        let (id, label) = (
+            row.try_get::<i64>("id").ok()?,
+            row.try_get::<String>("label").ok()?,
+        );
+        let names = permissions_of(id).await.ok()?;
+        if !names.iter().all(|n| !self.known(n) || holds(n)) {
+            return None;
+        }
+        let label = if label.is_empty() {
+            name.to_owned()
+        } else {
+            label
+        };
+        Some(Granted {
+            all: false,
+            names: Arc::new(names.into_iter().collect()),
+            id: own.id.clone(),
+            screen: own.screen.clone(),
+            preview: Some(Arc::new((name.to_owned(), label))),
+        })
+    }
+
     fn known(&self, name: &str) -> bool {
         self.permissions.iter().any(|p| p.name == name)
     }

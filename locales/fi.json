@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Vain mitä hän voi tehdä",
   "roles.nothingHeld": "Ei voi vielä tehdä paneelissa mitään.",
   "roles.canDo": "Voi",
-  "roles.cantDo": "Ei voi"
+  "roles.cantDo": "Ei voi",
+  "roles.preview": "Näytä paneeli tämän roolin silmin",
+  "roles.previewing": "Katselet paneelia roolilla {role}. Tämä on esikatselu; mitään ei tallenneta.",
+  "roles.endPreview": "Lopeta esikatselu",
+  "roles.previewOnly": "Tämä on esikatselu; mitään ei tallenneta."
 }

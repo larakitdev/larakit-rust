@@ -253,5 +253,9 @@
   "roles.onlyHeld": "ما يمكنه فعله فقط",
   "roles.nothingHeld": "لا يمكنه فعل أي شيء في اللوحة بعد.",
   "roles.canDo": "يمكنه",
-  "roles.cantDo": "لا يمكنه"
+  "roles.cantDo": "لا يمكنه",
+  "roles.preview": "اعرض اللوحة بهذا الدور",
+  "roles.previewing": "أنت تشاهد اللوحة بدور {role}. هذه معاينة؛ لن يُحفظ أي شيء.",
+  "roles.endPreview": "إنهاء المعاينة",
+  "roles.previewOnly": "هذه معاينة؛ لن يُحفظ أي شيء."
 }

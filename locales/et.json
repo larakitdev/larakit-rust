@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Ainult see, mida ta saab",
   "roles.nothingHeld": "Ei saa paneelis veel midagi teha.",
   "roles.canDo": "Saab",
-  "roles.cantDo": "Ei saa"
+  "roles.cantDo": "Ei saa",
+  "roles.preview": "Vaata paneeli selle rolli silmade läbi",
+  "roles.previewing": "Vaatate paneeli rollis {role}. See on eelvaade; midagi ei salvestata.",
+  "roles.endPreview": "Lõpeta eelvaade",
+  "roles.previewOnly": "See on eelvaade; midagi ei salvestata."
 }

@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Само това, което може",
   "roles.nothingHeld": "Все още не може да прави нищо в панела.",
   "roles.canDo": "Може",
-  "roles.cantDo": "Не може"
+  "roles.cantDo": "Не може",
+  "roles.preview": "Вижте панела с тази роля",
+  "roles.previewing": "Гледате панела като {role}. Това е преглед; нищо не се запазва.",
+  "roles.endPreview": "Край на прегледа",
+  "roles.previewOnly": "Това е преглед; нищо не се запазва."
 }

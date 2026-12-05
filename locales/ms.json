@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Hanya yang boleh dilakukan",
   "roles.nothingHeld": "Belum boleh melakukan apa-apa dalam panel.",
   "roles.canDo": "Boleh",
-  "roles.cantDo": "Tidak boleh"
+  "roles.cantDo": "Tidak boleh",
+  "roles.preview": "Lihat panel sebagai peranan ini",
+  "roles.previewing": "Anda sedang melihat panel sebagai {role}. Ini pratonton; tiada apa-apa yang disimpan.",
+  "roles.endPreview": "Tamatkan pratonton",
+  "roles.previewOnly": "Ini pratonton; tiada apa-apa yang disimpan."
 }

@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Jen to, co může",
   "roles.nothingHeld": "V panelu zatím nemůže nic dělat.",
   "roles.canDo": "Může",
-  "roles.cantDo": "Nemůže"
+  "roles.cantDo": "Nemůže",
+  "roles.preview": "Zobrazit panel očima této role",
+  "roles.previewing": "Prohlížíte si panel jako {role}. Jde o náhled; nic se neuloží.",
+  "roles.endPreview": "Ukončit náhled",
+  "roles.previewOnly": "Toto je náhled; nic se neuloží."
 }

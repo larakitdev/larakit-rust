@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Samo ono što može",
   "roles.nothingHeld": "Još ne može ništa raditi na panelu.",
   "roles.canDo": "Može",
-  "roles.cantDo": "Ne može"
+  "roles.cantDo": "Ne može",
+  "roles.preview": "Pogledajte panel s ovom ulogom",
+  "roles.previewing": "Gledate panel kao {role}. Ovo je pretpregled; ništa se ne sprema.",
+  "roles.endPreview": "Završi pretpregled",
+  "roles.previewOnly": "Ovo je pretpregled; ništa se ne sprema."
 }

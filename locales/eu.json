@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Egin dezakeena soilik",
   "roles.nothingHeld": "Oraindik ezin du ezer egin panelean.",
   "roles.canDo": "Egin dezake",
-  "roles.cantDo": "Ezin du egin"
+  "roles.cantDo": "Ezin du egin",
+  "roles.preview": "Ikusi panela rol honen ikuspegitik",
+  "roles.previewing": "Panela {role} rolarekin ikusten ari zara. Aurrebista bat da; ez da ezer gordetzen.",
+  "roles.endPreview": "Amaitu aurrebista",
+  "roles.previewOnly": "Aurrebista bat da; ez da ezer gordetzen."
 }

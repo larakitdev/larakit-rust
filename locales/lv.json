@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Tikai to, ko var",
   "roles.nothingHeld": "Panelī vēl neko nevar darīt.",
   "roles.canDo": "Var",
-  "roles.cantDo": "Nevar"
+  "roles.cantDo": "Nevar",
+  "roles.preview": "Skatīt paneli šīs lomas skatījumā",
+  "roles.previewing": "Jūs skatāt paneli kā {role}. Tas ir priekšskatījums; nekas netiek saglabāts.",
+  "roles.endPreview": "Beigt priekšskatījumu",
+  "roles.previewOnly": "Tas ir priekšskatījums; nekas netiek saglabāts."
 }

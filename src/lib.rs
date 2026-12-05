@@ -135,6 +135,16 @@ impl Middleware for Guard {
             Some(roles) => roles.grant(request, self.screen.clone()).await,
             None => request,
         };
+        let previewing = request
+            .extension::<roles::Granted>()
+            .is_some_and(|g| g.preview.is_some());
+        if previewing && api && !matches!(request.method().as_str(), "GET" | "HEAD") {
+            return Ok(
+                Json(json!({ "message": words::say(&request, "roles.previewOnly") }))
+                    .into_response()
+                    .with_status(403),
+            );
+        }
         let mut response = next.run(request).await;
         let headers = response.headers_mut();
         let mut set = |name: &'static str, value: &str| {
@@ -779,6 +789,7 @@ impl ServiceProvider for Panel {
                         "plugins": plugins,
                         "protocol": 1, "name": name, "theme": theme, "layout": layout, "dates": days,
                         "roles": (has_roles && rolescreen::open(&request)).then(|| json!({ "icon": "shield" })),
+                        "preview": request.extension::<roles::Granted>().and_then(|g| g.preview.as_ref()).map(|p| json!({ "role": p.0, "label": p.1 })),
                         "dashboard": widgets.iter().filter(|w| w.allowed(&request)).map(Widget::define).collect::<Vec<_>>(),
                     });
                     let find = user.clone();

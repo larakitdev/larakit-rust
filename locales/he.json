@@ -253,5 +253,9 @@
   "roles.onlyHeld": "רק מה שהוא יכול",
   "roles.nothingHeld": "עדיין אינו יכול לעשות דבר בפאנל.",
   "roles.canDo": "יכול",
-  "roles.cantDo": "לא יכול"
+  "roles.cantDo": "לא יכול",
+  "roles.preview": "צפייה בפאנל בתפקיד זה",
+  "roles.previewing": "אתה צופה בפאנל בתור {role}. זוהי תצוגה מקדימה; שום דבר לא נשמר.",
+  "roles.endPreview": "סיום התצוגה המקדימה",
+  "roles.previewOnly": "זוהי תצוגה מקדימה; שום דבר לא נשמר."
 }

@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Seulement ce qu'elle peut faire",
   "roles.nothingHeld": "Ne peut encore rien faire dans le panneau.",
   "roles.canDo": "Autorisé",
-  "roles.cantDo": "Non autorisé"
+  "roles.cantDo": "Non autorisé",
+  "roles.preview": "Voir le panneau avec ce rôle",
+  "roles.previewing": "Vous voyez le panneau en tant que {role}. Ceci est un aperçu ; rien n'est enregistré.",
+  "roles.endPreview": "Quitter l'aperçu",
+  "roles.previewOnly": "Ceci est un aperçu ; rien n'est enregistré."
 }

@@ -253,5 +253,9 @@
   "roles.onlyHeld": "Vetëm ato që mund të bëjë",
   "roles.nothingHeld": "Ende nuk mund të bëjë asgjë në panel.",
   "roles.canDo": "Mund ta bëjë",
-  "roles.cantDo": "Nuk mund ta bëjë"
+  "roles.cantDo": "Nuk mund ta bëjë",
+  "roles.preview": "Shiheni panelin me këtë rol",
+  "roles.previewing": "Po e shihni panelin si {role}. Kjo është një parapamje; asgjë nuk ruhet.",
+  "roles.endPreview": "Mbyll parapamjen",
+  "roles.previewOnly": "Kjo është një parapamje; asgjë nuk ruhet."
 }
