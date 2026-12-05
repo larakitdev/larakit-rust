@@ -43,6 +43,7 @@ pub use record::record;
 use reorder::Reorder;
 pub use reorder::{ColumnName, GroupBy};
 pub use search::contains;
+pub(crate) use search::fold_turkish;
 pub use summaries::Summary;
 pub(crate) use summaries::{compute_memory_summaries, compute_summaries};
 pub use tabs::Tab;

@@ -1606,6 +1606,15 @@ async fn global_search_finds_records(app: Application) {
     assert_eq!(body["groups"][0]["screen"], "posts");
     assert_eq!(body["groups"][0]["label"], "Posts");
     assert_eq!(body["groups"][0]["results"][0]["title"], "Post 07");
+    let created = app
+        .post("/admin/api/posts")
+        .json(serde_json::json!({ "title": "üç", "status": "draft", "note": "" }))
+        .await;
+    assert_eq!(created.status().as_u16(), 201);
+    for query in ["uc", "UC", "%C3%9C%C3%87"] {
+        let body: Value = app.get(format!("/admin/api/search?q={query}")).await.json();
+        assert_eq!(body["groups"][0]["results"][0]["title"], "üç", "{query}");
+    }
     let one: Value = app.get("/admin/api/search?q=p").await.json();
     assert_eq!(one["groups"], serde_json::json!([]));
     let long = format!("/admin/api/search?q={}", "a".repeat(101));

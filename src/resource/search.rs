@@ -6,24 +6,33 @@ use serde_json::{Value, json};
 use super::{Column, FOUND, Resource};
 use crate::column::cells;
 
-const FOLD: [(&str, &str); 9] = [
+const FOLD: [(&str, &str); 14] = [
     ("I", "i"),
     ("İ", "i"),
     ("ı", "i"),
-    ("Ç", "ç"),
-    ("Ğ", "ğ"),
-    ("Ö", "ö"),
-    ("Ş", "ş"),
-    ("Ü", "ü"),
+    ("Ç", "c"),
+    ("ç", "c"),
+    ("Ğ", "g"),
+    ("ğ", "g"),
+    ("Ö", "o"),
+    ("ö", "o"),
+    ("Ş", "s"),
+    ("ş", "s"),
+    ("Ü", "u"),
+    ("ü", "u"),
     // The combining dot that some systems leave behind when they lower İ.
     ("\u{307}", ""),
 ];
 
-/// The condition that a text column contains `text`, ignoring case.
+pub(crate) fn fold_turkish(text: &str) -> String {
+    FOLD.iter()
+        .fold(text.to_owned(), |text, (from, to)| text.replace(*from, to))
+}
+
+/// The condition that a text column contains `text`, ignoring case and Turkish accents.
 ///
-/// SQLite, and PostgreSQL in some locales, ignore case only for English letters, so the Turkish
-/// ones are replaced by hand. The four kinds of i become one, because which of them belong
-/// together depends on the language.
+/// SQLite, and PostgreSQL in some locales, ignore case only for English letters. Map Turkish
+/// letters to their ASCII equivalents so matching works with or without accents.
 pub fn contains<M: Model>(column: ModelColumn<M, String>, text: &str) -> Condition {
     let connection = match M::META.connection {
         Some(name) => db::connection(name),
@@ -46,10 +55,7 @@ pub fn contains<M: Model>(column: ModelColumn<M, String>, text: &str) -> Conditi
         .collect::<Vec<_>>()
         .join(".");
     let column = sql.clone();
-    let mut text = text.to_owned();
-    for (from, to) in FOLD {
-        text = text.replace(from, to);
-    }
+    let text = fold_turkish(text).to_ascii_lowercase();
     // Only letters that occur in the text matter, so the others cost nothing.
     let mut letters = Vec::new();
     for (from, to) in FOLD {
