@@ -145,7 +145,7 @@ impl Screen {
             .permissions
             .iter()
             .map(|p| {
-                json!({ "name": p.name, "label": p.label, "group": p.group,
+                json!({ "name": p.name, "label": crate::words::word(request, &p.label), "group": crate::words::word(request, &p.group),
                     "view": seeing(&p.name), "yours": mine(request, &p.name) })
             })
             .collect();
@@ -156,7 +156,7 @@ impl Screen {
         let Ok(input) = request.json::<RoleInput>() else {
             return Err(laravel::abort(422));
         };
-        let label = check(&input)?;
+        let label = check(request, &input)?;
         let name = input.name.unwrap_or_default();
         let good = !name.is_empty()
             && name.len() <= 50
@@ -166,7 +166,7 @@ impl Screen {
         if !good {
             return Err(invalid(
                 "name",
-                "Use lowercase letters, digits and dashes, 50 at most.",
+                &crate::words::say(request, "roles.keyRule"),
             ));
         }
         if role_id(&name).await?.is_some() {
@@ -179,9 +179,11 @@ impl Screen {
             permissions,
         })
         .await?;
-        Ok(Json(json!({ "message": "Role created." }))
-            .into_response()
-            .with_status(201))
+        Ok(
+            Json(json!({ "message": crate::words::say(request, "roles.created") }))
+                .into_response()
+                .with_status(201),
+        )
     }
 
     /// Finds the role of the address and checks that the visitor may change it.
@@ -201,7 +203,7 @@ impl Screen {
         let Ok(input) = request.json::<RoleInput>() else {
             return Err(laravel::abort(422));
         };
-        let label = check(&input)?;
+        let label = check(request, &input)?;
         let permissions = self.merged(request, &before, &input.permissions);
         save_role(&Role {
             name: name.into(),
@@ -209,13 +211,13 @@ impl Screen {
             permissions,
         })
         .await?;
-        Ok(Json(json!({ "message": "Role saved." })).into_response())
+        Ok(Json(json!({ "message": crate::words::say(request, "roles.saved") })).into_response())
     }
 
     async fn delete(&self, request: &Request, name: &str) -> laravel::Result<Response> {
         self.role(request, name).await?;
         delete_role(name).await?;
-        Ok(Json(json!({ "message": "Role deleted." })).into_response())
+        Ok(Json(json!({ "message": crate::words::say(request, "roles.deleted") })).into_response())
     }
 
     /// Selects people, with their id as text whatever its type, and `?` for each value.
@@ -239,7 +241,10 @@ impl Screen {
         let asked: Asked = request.query().await?;
         let text = asked.q.unwrap_or_default().trim().to_owned();
         if text.chars().count() > 100 {
-            return Err(invalid("q", "Search for 100 letters at most."));
+            return Err(invalid(
+                "q",
+                &crate::words::say(request, "server.searchTooLong"),
+            ));
         }
         let connection = db::default_connection()?;
         let driver = connection.driver();
@@ -340,12 +345,15 @@ impl Screen {
     async fn member(&self, request: &Request, role: &str, user: &str) -> laravel::Result<()> {
         self.role(request, role).await?;
         if user.is_empty() {
-            return Err(invalid("user", "Choose someone."));
+            return Err(invalid(
+                "user",
+                &crate::words::say(request, "roles.chooseSomeone"),
+            ));
         }
         if me(request).as_deref() == Some(user) {
             return Err(laravel::abort_with(
                 laravel::http::StatusCode::FORBIDDEN,
-                "You can't change your own roles.",
+                crate::words::say(request, "roles.ownRoles"),
             ));
         }
         Ok(())
@@ -358,16 +366,19 @@ impl Screen {
         let user = input.user.unwrap_or_default();
         self.member(request, role, &user).await?;
         if self.by_id(std::slice::from_ref(&user)).await?.is_empty() {
-            return Err(invalid("user", "There is no such person."));
+            return Err(invalid(
+                "user",
+                &crate::words::say(request, "roles.noPerson"),
+            ));
         }
         give_role(&user, role).await?;
-        Ok(Json(json!({ "message": "Role given." })).into_response())
+        Ok(Json(json!({ "message": crate::words::say(request, "roles.given") })).into_response())
     }
 
     async fn take(&self, request: &Request, role: &str, user: &str) -> laravel::Result<Response> {
         self.member(request, role, user).await?;
         take_role(user, role).await?;
-        Ok(Json(json!({ "message": "Role taken." })).into_response())
+        Ok(Json(json!({ "message": crate::words::say(request, "roles.taken") })).into_response())
     }
 }
 
@@ -390,13 +401,19 @@ struct Asked {
 }
 
 /// Checks what is common to creating and changing a role, and gives the label.
-fn check(input: &RoleInput) -> laravel::Result<String> {
+fn check(request: &Request, input: &RoleInput) -> laravel::Result<String> {
     let label = input.label.as_deref().unwrap_or_default().trim().to_owned();
     if label.is_empty() {
-        return Err(invalid("label", "A role needs a name."));
+        return Err(invalid(
+            "label",
+            &crate::words::say(request, "roles.needsName"),
+        ));
     }
     if label.chars().count() > 100 {
-        return Err(invalid("label", "Use 100 letters at most."));
+        return Err(invalid(
+            "label",
+            &crate::words::say(request, "roles.nameTooLong"),
+        ));
     }
     if input.permissions.len() > 5000 {
         return Err(laravel::abort(422));

@@ -504,7 +504,7 @@ impl Widget {
         let chosen: Chosen = request.query().await?;
         let range = match (chosen.from.as_deref(), chosen.to.as_deref()) {
             (None | Some(""), None | Some("")) => DateRange::last_days(days),
-            (first, last) => DateRange::parse(first.unwrap_or(""), last.unwrap_or(""))?,
+            (first, last) => DateRange::parse(request, first.unwrap_or(""), last.unwrap_or(""))?,
         };
         CHOSEN.scope(range, async { (self.load)().await }).await
     }

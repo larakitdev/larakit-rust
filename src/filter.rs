@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use laravel::db::{self, Builder, Condition, IntoExpr};
+use laravel::http::Request;
 use laravel::model::{Column as ModelColumn, ComparableTo, Model};
 use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan, tz::TimeZone};
@@ -193,18 +194,22 @@ impl Filter {
     }
 
     /// The condition that a request asks for. Empty is no filter.
-    pub(crate) fn read(&self, mut asked: Vec<String>) -> Result<Option<Condition>, InvalidInput> {
+    pub(crate) fn read(
+        &self,
+        request: &Request,
+        mut asked: Vec<String>,
+    ) -> Result<Option<Condition>, InvalidInput> {
         let wrong =
             |text: &str| Err(InvalidInput::new().with(format!("filter.{}", self.field.key), text));
         if self.field.kind == "dates" {
             if asked.len() != 2 {
-                return wrong("This needs two dates.");
+                return wrong(&crate::words::say(request, "server.twoDates"));
             }
             for v in asked.iter().filter(|v| !v.is_empty()) {
                 let plain = v.len() == 10 && v.is_ascii();
                 match v.parse::<Date>() {
                     Ok(d) if plain && (1..=9000).contains(&d.year()) => {}
-                    _ => return wrong("This is not a date."),
+                    _ => return wrong(&crate::words::say(request, "server.notDate")),
                 }
             }
             if asked.iter().all(String::is_empty) {
@@ -217,16 +222,16 @@ impl Filter {
             return Ok(None);
         }
         if asked.len() > ASKED || (asked.len() > 1 && !self.field.choosing.multiple) {
-            return wrong("These are too many values.");
+            return wrong(&crate::words::say(request, "server.tooManyValues"));
         }
         if self.field.kind == "toggle" && asked[0] != "on" {
-            return wrong("This is either on or empty.");
+            return wrong(&crate::words::say(request, "server.onOrEmpty"));
         }
         if self.field.kind == "select"
             && self.remote().is_none()
             && !asked.iter().all(|v| self.field.choosing.offers(v))
         {
-            return wrong("This is not one of the options.");
+            return wrong(&crate::words::say(request, "server.notOption"));
         }
         Ok(Some((self.apply)(&asked)))
     }

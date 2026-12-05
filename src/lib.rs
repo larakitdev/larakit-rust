@@ -20,6 +20,7 @@ mod roles;
 mod rolescreen;
 mod rolesfield;
 mod theme;
+mod words;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -101,6 +102,7 @@ struct Guard {
     page: Arc<str>,
     api: Arc<str>,
     csp: Arc<str>,
+    locale: locale::LocaleConfig,
 }
 
 /// The policy of the panel's page: only its own scripts, and nothing may frame it.
@@ -108,7 +110,11 @@ pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' '
 
 impl Middleware for Guard {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let request = permission::log_in(request).await;
+        let mut request = permission::log_in(request).await;
+        let (_, _, _, messages) = self.locale.resolve(Some(&request));
+        request
+            .extensions_mut()
+            .insert(words::Words(Some(Arc::new(messages))));
         let (api, page) = (
             request.path().starts_with(&*self.api),
             request.path() == &*self.page,
@@ -117,7 +123,7 @@ impl Middleware for Guard {
             return match &self.login {
                 // The UI keeps an open form and says where to sign in again.
                 Some(login) if api => Ok(Json(
-                    json!({ "message": "Please sign in again.", "login": &**login }),
+                    json!({ "message": words::say(&request, "page.signedOut"), "login": &**login }),
                 )
                 .into_response()
                 .with_status(401)),
@@ -531,7 +537,7 @@ async fn search(
     }
     if text.chars().count() > 100 {
         return Err(laravel::validation::InvalidInput::new()
-            .with("q", "Search for 100 letters at most.")
+            .with("q", crate::words::say(request, "server.searchTooLong"))
             .into());
     }
     for screen in screens {
@@ -586,6 +592,7 @@ impl ServiceProvider for Panel {
             page: self.path.as_str().into(),
             api: format!("{}/api/", self.path).into(),
             csp: self.csp.as_str().into(),
+            locale: self.locale.clone(),
         };
         let gate = match &self.roles {
             Some(_) => Roles::gate(),

@@ -275,3 +275,8 @@ impl LocaleConfig {
         (code, lang, dir, out)
     }
 }
+
+/// The English text with this key.
+pub(crate) fn english(key: &str) -> Option<String> {
+    built_in().get("en").and_then(|m| m.get(key).cloned())
+}

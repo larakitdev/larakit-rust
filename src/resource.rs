@@ -94,7 +94,7 @@ pub(crate) fn looks(
 }
 
 pub(crate) fn define_action<M: 'static>(a: &Action<M>, request: &Request) -> Value {
-    let mut v = json!({ "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon });
+    let mut v = json!({ "name": a.name, "label": crate::words::word(request, a.label), "confirm": crate::words::word(request, a.confirm), "danger": a.danger, "icon": a.icon });
     if !a.color.is_empty() {
         v["color"] = a.color.into();
     }
@@ -969,7 +969,7 @@ impl<M: Model> Resource<M> {
             return Ok(None);
         };
         let body = request.json::<Value>().unwrap_or(Value::Null);
-        Ok(crate::rolesfield::sent(&body, field.key)?.map(|sent| (field.key, sent)))
+        Ok(crate::rolesfield::sent(request, &body, field.key)?.map(|sent| (field.key, sent)))
     }
 
     async fn find(&self, request: &Request, key: &str, lock: bool) -> laravel::Result<M> {
@@ -991,10 +991,10 @@ impl<M: Model> Resource<M> {
             };
             let Some(filter) = self.filters.iter().find(|f| f.field.key == name) else {
                 return Err(InvalidInput::new()
-                    .with(key, "There is no such filter.")
+                    .with(key, crate::words::say(request, "server.noFilter"))
                     .into());
             };
-            if let Some(condition) = filter.read(all(request, &key))? {
+            if let Some(condition) = filter.read(request, all(request, &key))? {
                 q = q.filter(condition);
             }
         }
@@ -1020,10 +1020,10 @@ impl<M: Model> Resource<M> {
             chosen.all.unwrap_or_default(),
         );
         if !every && ids.is_empty() {
-            return wrong("Choose a record.");
+            return wrong(&crate::words::say(&request, "server.chooseRecord"));
         }
         if ids.len() > BULK_NAMED {
-            return wrong("Choose at most 500 records, or all of them.");
+            return wrong(&crate::words::say(&request, "server.chooseAtMost"));
         }
         let q = if every {
             self.narrow(&request, (self.query)(&request))?
@@ -1044,7 +1044,7 @@ impl<M: Model> Resource<M> {
                     return Err(laravel::abort(404));
                 }
                 if items.len() > BULK_LIMIT {
-                    return wrong("These are more than 5000 records. Filter them first.");
+                    return wrong(&crate::words::say(&request, "server.tooManyRecords"));
                 }
                 // Records the visitor may not see are left out as if they were not there.
                 let items: Vec<M> = items
@@ -1064,7 +1064,7 @@ impl<M: Model> Resource<M> {
                 }
                 let done = items.len();
                 let message = action.run(items).await?;
-                Ok(json!({ "message": message, "done": done, "skipped": found - done }))
+                Ok(json!({ "message": crate::words::word(&request, &message), "done": done, "skipped": found - done }))
             })
             .await
     }
@@ -1086,7 +1086,8 @@ impl<M: Model> Resource<M> {
                 .into_iter()
                 .find(|n| n.to_string() == text)
                 .ok_or_else(|| {
-                    InvalidInput::new().with("perPage", "This is not one of the sizes.")
+                    InvalidInput::new()
+                        .with("perPage", crate::words::say(request, "server.notSize"))
                 })?,
             _ => self.size(),
         };
@@ -1105,7 +1106,7 @@ impl<M: Model> Resource<M> {
                 Some(order) => q = q.order_by(order(desc)),
                 None => {
                     return Err(InvalidInput::new()
-                        .with("sort", "This column can't be sorted.")
+                        .with("sort", crate::words::say(request, "server.notSortable"))
                         .into());
                 }
             }
@@ -1261,7 +1262,7 @@ impl<M: Model> Resource<M> {
                 let (now, values) = self.state(&visitor, &m, &roles);
                 // The kept values are written back, so they must still be the same.
                 if now != had || held(&m, &roles) != before {
-                    let body = json!({ "message": "Someone else changed this record.", "version": now, "values": values });
+                    let body = json!({ "message": crate::words::say(&visitor, "server.changed"), "version": now, "values": values });
                     return Ok(Json(body).into_response().with_status(409));
                 }
                 let had = upload::stored(&kept, &m);
@@ -1306,7 +1307,7 @@ async fn answer(remote: &Remote, request: &Request) -> laravel::Result<Value> {
     let values = all(request, "value");
     if values.len() > ASKED {
         return Err(InvalidInput::new()
-            .with("value", "These are too many values.")
+            .with("value", crate::words::say(request, "server.tooManyValues"))
             .into());
     }
     let asked = !values.is_empty();
@@ -1632,7 +1633,7 @@ impl<M: Model> Screen for Resource<M> {
                 .filter(|a| self.allows(request, &format!("action.{}", a.name)) && a.allowed(request, &()))
                 .map(|a| define_action(a, request)).collect::<Vec<_>>(),
             "bulk": self.bulk.iter().map(|a| {
-                let mut v = json!({ "name": a.name, "label": a.label, "confirm": a.confirm, "danger": a.danger, "icon": a.icon });
+                let mut v = json!({ "name": a.name, "label": crate::words::word(request, a.label), "confirm": crate::words::word(request, a.confirm), "danger": a.danger, "icon": a.icon });
                 if !a.color.is_empty() {
                     v["color"] = a.color.into();
                 }
@@ -1641,7 +1642,17 @@ impl<M: Model> Screen for Resource<M> {
                 }
                 v
             }).collect::<Vec<_>>(),
-            "filters": self.filters.iter().map(|f| f.field.define(request)).collect::<Vec<_>>(),
+            "filters": self.filters.iter().map(|f| {
+                let mut v = f.field.define(request);
+                if let Some(options) = v.get_mut("options").and_then(Value::as_array_mut) {
+                    for o in options {
+                        if let Some(label) = o.get("label").and_then(Value::as_str) {
+                            o["label"] = crate::words::word(request, label).into();
+                        }
+                    }
+                }
+                v
+            }).collect::<Vec<_>>(),
             "sort": self.sort,
             "perPage": self.size(),
             "perPages": self.sizes(),
@@ -1759,9 +1770,10 @@ impl<M: Model> Screen for Resource<M> {
                     if exists && !s.allows(&request, &format!("action.{action}")) {
                         return Err(laravel::abort(403));
                     }
+                    let words = crate::words::of(&request);
                     execute(&s.headers, &action, request, ())
                         .await
-                        .map(|message| Json(json!({ "message": message })))
+                        .map(|message| Json(json!({ "message": words.word(&message) })))
                 }
             },
         );
@@ -1851,9 +1863,10 @@ impl<M: Model> Screen for Resource<M> {
                     if exists && !s.allows(&request, &format!("action.{action}")) {
                         return Err(laravel::abort(403));
                     }
+                    let words = crate::words::of(&request);
                     execute(&s.actions, &action, request, model)
                         .await
-                        .map(|message| Json(json!({ "message": message })))
+                        .map(|message| Json(json!({ "message": words.word(&message) })))
                 }
             },
         );

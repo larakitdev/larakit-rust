@@ -1,3 +1,4 @@
+use laravel::http::Request;
 use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan, tz::TimeZone};
 use laravel::validation::InvalidInput;
@@ -66,21 +67,23 @@ impl DateRange {
     }
 
     /// Reads the range from a request.
-    pub(crate) fn parse(first: &str, last: &str) -> laravel::Result<Self> {
-        let day = |text: &str, name: &'static str| {
-            let digits = text.len() == 10 && text.is_ascii();
-            match text.parse::<Date>() {
-                Ok(d) if digits && (1970..=9000).contains(&d.year()) => Ok(d),
-                _ => Err(InvalidInput::new().with(name, "This is not a date.")),
-            }
-        };
+    pub(crate) fn parse(request: &Request, first: &str, last: &str) -> laravel::Result<Self> {
+        let day =
+            |text: &str, name: &'static str| {
+                let digits = text.len() == 10 && text.is_ascii();
+                match text.parse::<Date>() {
+                    Ok(d) if digits && (1970..=9000).contains(&d.year()) => Ok(d),
+                    _ => Err(InvalidInput::new()
+                        .with(name, crate::words::say(request, "server.notDate"))),
+                }
+            };
         let range = Self {
             first: day(first, "from")?,
             last: day(last, "to")?,
         };
         let wrong = |problem| Err(InvalidInput::new().with("to", problem).into());
         if range.last < range.first {
-            return wrong("The last day is before the first.");
+            return wrong(&crate::words::say(request, "server.lastBeforeFirst"));
         }
         if range
             .first
@@ -88,7 +91,7 @@ impl DateRange {
             .nth(MAX_DAYS)
             .is_some_and(|d| d <= range.last)
         {
-            return wrong("This is more than 10 years.");
+            return wrong(&crate::words::say(request, "server.tenYears"));
         }
         Ok(range)
     }

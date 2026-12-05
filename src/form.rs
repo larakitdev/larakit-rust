@@ -494,7 +494,7 @@ pub(crate) fn guard(
         .and_then(|b| serde_json::from_slice::<Map<String, Value>>(b).ok());
     if sent.is_none_or(|m| m.is_empty()) {
         return Err(InvalidInput::new()
-            .with("form", "The form is empty.")
+            .with("form", crate::words::say(request, "server.formEmpty"))
             .into());
     }
     request.transform_input(move |input| {

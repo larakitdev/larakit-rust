@@ -251,17 +251,26 @@ impl<M: Model> Resource<M> {
                 .and_then(|m| m.get(f.key))
                 .unwrap_or(&Value::Null);
             if !matches!(value, Value::Null | Value::String(_) | Value::Array(_)) {
-                return Err(invalid(f.key, "This is not a file."));
+                return Err(invalid(
+                    f.key,
+                    &crate::words::say(request, "server.notFile"),
+                ));
             }
             let list = paths(value);
             let max = f.choosing.max_items;
             if !f.choosing.multiple && list.len() > 1 || max > 0 && list.len() > max {
-                return Err(invalid(f.key, "These are too many files."));
+                return Err(invalid(
+                    f.key,
+                    &crate::words::say(request, "server.tooManyFiles"),
+                ));
             }
             let had = had.map(|m| paths(&f.value(m))).unwrap_or_default();
             let mine = uploaded(request);
             if list.iter().any(|p| !had.contains(p) && !mine.contains(p)) {
-                return Err(invalid(f.key, "Upload the file again."));
+                return Err(invalid(
+                    f.key,
+                    &crate::words::say(request, "server.uploadAgain"),
+                ));
             }
         }
         Ok(())
@@ -286,7 +295,11 @@ impl<M: Model> Resource<M> {
         }
         let file = request.validate::<Upload>().await?.file;
         if file.size() > set.max_size * 1024 {
-            let text = format!("The file may be at most {} KB.", set.max_size);
+            let text = crate::words::say_with(
+                &request,
+                "server.fileTooBig",
+                &[("size", set.max_size.to_string())],
+            );
             return Err(invalid("file", &text));
         }
         let (kind, extension) = (
@@ -294,7 +307,10 @@ impl<M: Model> Resource<M> {
             file.extension().unwrap_or(""),
         );
         if !set.accept.is_empty() && !accepts(&set.accept, kind, extension) {
-            return Err(invalid("file", "This kind of file is not accepted."));
+            return Err(invalid(
+                "file",
+                &crate::words::say(&request, "server.fileKind"),
+            ));
         }
         let pending = file.store(self.dir_of(set));
         let stored = match set.disk {

@@ -8,9 +8,6 @@ use serde_json::{Value, json};
 use crate::resource::{Field, field};
 use crate::roles::{Granted, give_role, roles_of, take_role};
 
-/// Why a role can't be ticked or unticked.
-const LOCKED: &str = "It has permissions you don't have.";
-
 /// The roles of the database for this visitor, read before the panel is described.
 #[derive(Clone)]
 pub(crate) struct RoleChoices(pub(crate) Vec<Value>);
@@ -77,7 +74,7 @@ pub(crate) async fn choices(request: &Request) -> RoleChoices {
                 let mut v = json!({ "value": r.name, "label": r.label });
                 if !yours {
                     v["disabled"] = json!(true);
-                    v["description"] = json!(LOCKED);
+                    v["description"] = json!(crate::words::say(request, "roles.lockedRole"));
                 }
                 v
             })
@@ -91,12 +88,16 @@ pub(crate) async fn value(user: &str) -> laravel::Result<Value> {
 }
 
 /// What the form sent for the field: `None` leaves the roles as they are.
-pub(crate) fn sent(body: &Value, key: &str) -> laravel::Result<Option<Vec<String>>> {
+pub(crate) fn sent(
+    request: &Request,
+    body: &Value,
+    key: &str,
+) -> laravel::Result<Option<Vec<String>>> {
     match body.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => serde_json::from_value(v.clone())
             .map(Some)
-            .map_err(|_| invalid(key, "Choose roles from the list.")),
+            .map_err(|_| invalid(key, &crate::words::say(request, "roles.chooseFromList"))),
     }
 }
 
@@ -126,7 +127,7 @@ pub(crate) async fn save(
     }
     let me = request.extension::<Granted>().and_then(|g| g.id.clone());
     if me.as_deref() == Some(user) {
-        return Err(invalid(key, "You can't change your own roles."));
+        return Err(invalid(key, &crate::words::say(request, "roles.ownRoles")));
     }
     for name in give {
         give_role(user, name).await?;

@@ -1768,6 +1768,27 @@ async fn locales_are_checked_and_served(app: Application) {
 
     let tr_req: Value = app.get("/admin/api/panel?lang=tr&req=1").await.json();
     assert_eq!(tr_req["messages"]["form.save"], "İstek Özel");
+
+    // The server's own messages are in the visitor's language too.
+    let long = format!("/admin/api/search?lang=tr&q={}", "a".repeat(101));
+    let too_long = app.get(&long).header("accept", "application/json").await;
+    assert_eq!(too_long.status().as_u16(), 422);
+    let body: Value = too_long.json();
+    assert_eq!(body["errors"]["q"][0], "En fazla 100 harfle arayın.");
+}
+
+#[test]
+fn every_locale_has_every_text() {
+    let read = |code: &str| -> std::collections::HashMap<String, String> {
+        let path = format!("{}/locales/{code}.json", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+    };
+    let en = read("en");
+    for code in larakit::LOCALES {
+        let m = read(code);
+        let missing: Vec<_> = en.keys().filter(|k| !m.contains_key(*k)).collect();
+        assert!(missing.is_empty(), "{code} has no {missing:?}");
+    }
 }
 
 /// Every address of the role screen needs the `roles` permission.
