@@ -240,5 +240,9 @@
   "roles.given": "Rol toegekend.",
   "roles.taken": "Rol ingetrokken.",
   "roles.lockedRole": "Deze rol heeft rechten die u niet hebt.",
-  "roles.chooseFromList": "Kies rollen uit de lijst."
+  "roles.chooseFromList": "Kies rollen uit de lijst.",
+  "roles.saveSure": "De rol ‘{label}’ opslaan?",
+  "roles.added": "Toegevoegd",
+  "roles.removed": "Verwijderd",
+  "roles.affects": "Mensen met deze rol: {count}"
 }

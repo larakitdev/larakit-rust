@@ -240,5 +240,9 @@
   "roles.given": "ভূমিকা দেওয়া হয়েছে।",
   "roles.taken": "ভূমিকা সরিয়ে নেওয়া হয়েছে।",
   "roles.lockedRole": "এতে এমন অনুমতি আছে যা আপনার নেই।",
-  "roles.chooseFromList": "তালিকা থেকে ভূমিকা নির্বাচন করুন।"
+  "roles.chooseFromList": "তালিকা থেকে ভূমিকা নির্বাচন করুন।",
+  "roles.saveSure": "\"{label}\" ভূমিকা সংরক্ষণ করবেন?",
+  "roles.added": "যোগ হবে",
+  "roles.removed": "সরানো হবে",
+  "roles.affects": "এই ভূমিকা আছে এমন মানুষ: {count}"
 }

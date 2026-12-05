@@ -240,5 +240,9 @@
   "roles.given": "Szerepkör megadva.",
   "roles.taken": "Szerepkör visszavonva.",
   "roles.lockedRole": "Olyan jogosultságai vannak, amelyekkel Ön nem rendelkezik.",
-  "roles.chooseFromList": "Válasszon szerepköröket a listából."
+  "roles.chooseFromList": "Válasszon szerepköröket a listából.",
+  "roles.saveSure": "Menti a(z) „{label}” szerepkört?",
+  "roles.added": "Hozzáadva",
+  "roles.removed": "Eltávolítva",
+  "roles.affects": "Ezzel a szerepkörrel rendelkezők: {count}"
 }

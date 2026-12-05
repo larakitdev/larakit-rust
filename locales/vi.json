@@ -240,5 +240,9 @@
   "roles.given": "Đã gán vai trò.",
   "roles.taken": "Đã thu hồi vai trò.",
   "roles.lockedRole": "Vai trò này có những quyền mà bạn không có.",
-  "roles.chooseFromList": "Hãy chọn vai trò từ danh sách."
+  "roles.chooseFromList": "Hãy chọn vai trò từ danh sách.",
+  "roles.saveSure": "Lưu vai trò \"{label}\"?",
+  "roles.added": "Sẽ thêm",
+  "roles.removed": "Sẽ gỡ",
+  "roles.affects": "Số người có vai trò này: {count}"
 }

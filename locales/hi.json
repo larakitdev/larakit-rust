@@ -240,5 +240,9 @@
   "roles.given": "भूमिका दी गई।",
   "roles.taken": "भूमिका वापस ली गई।",
   "roles.lockedRole": "इसमें ऐसी अनुमतियाँ हैं जो आपके पास नहीं हैं।",
-  "roles.chooseFromList": "सूची से भूमिकाएँ चुनें।"
+  "roles.chooseFromList": "सूची से भूमिकाएँ चुनें।",
+  "roles.saveSure": "\"{label}\" भूमिका सेव करें?",
+  "roles.added": "जोड़ी जाएँगी",
+  "roles.removed": "हटाई जाएँगी",
+  "roles.affects": "इस भूमिका वाले लोग: {count}"
 }

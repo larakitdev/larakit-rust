@@ -240,5 +240,9 @@
   "roles.given": "역할을 부여했습니다.",
   "roles.taken": "역할을 해제했습니다.",
   "roles.lockedRole": "보유하지 않은 권한이 포함되어 있습니다.",
-  "roles.chooseFromList": "목록에서 역할을 선택하세요."
+  "roles.chooseFromList": "목록에서 역할을 선택하세요.",
+  "roles.saveSure": "\"{label}\" 역할을 저장할까요?",
+  "roles.added": "추가됨",
+  "roles.removed": "제거됨",
+  "roles.affects": "이 역할을 가진 사람: {count}"
 }

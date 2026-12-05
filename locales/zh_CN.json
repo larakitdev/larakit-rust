@@ -240,5 +240,9 @@
   "roles.given": "已分配角色。",
   "roles.taken": "已移除角色。",
   "roles.lockedRole": "它包含您没有的权限。",
-  "roles.chooseFromList": "请从列表中选择角色。"
+  "roles.chooseFromList": "请从列表中选择角色。",
+  "roles.saveSure": "保存角色“{label}”吗？",
+  "roles.added": "将添加",
+  "roles.removed": "将移除",
+  "roles.affects": "拥有此角色的人：{count}"
 }

@@ -240,5 +240,9 @@
   "roles.given": "Rolė suteikta.",
   "roles.taken": "Rolė atimta.",
   "roles.lockedRole": "Ji turi leidimų, kurių jūs neturite.",
-  "roles.chooseFromList": "Pasirinkite roles iš sąrašo."
+  "roles.chooseFromList": "Pasirinkite roles iš sąrašo.",
+  "roles.saveSure": "Išsaugoti rolę „{label}“?",
+  "roles.added": "Pridedama",
+  "roles.removed": "Pašalinama",
+  "roles.affects": "Žmonės su šia role: {count}"
 }

@@ -240,5 +240,9 @@
   "roles.given": "Jukumu limetolewa.",
   "roles.taken": "Jukumu limeondolewa.",
   "roles.lockedRole": "Lina ruhusa ambazo huna.",
-  "roles.chooseFromList": "Chagua majukumu kutoka kwenye orodha."
+  "roles.chooseFromList": "Chagua majukumu kutoka kwenye orodha.",
+  "roles.saveSure": "Hifadhi jukumu \"{label}\"?",
+  "roles.added": "Zitaongezwa",
+  "roles.removed": "Zitaondolewa",
+  "roles.affects": "Watu wenye jukumu hili: {count}"
 }

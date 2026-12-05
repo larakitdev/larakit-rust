@@ -240,5 +240,9 @@
   "roles.given": "Rol acordat.",
   "roles.taken": "Rol retras.",
   "roles.lockedRole": "Are permisiuni pe care nu le aveți.",
-  "roles.chooseFromList": "Alegeți roluri din listă."
+  "roles.chooseFromList": "Alegeți roluri din listă.",
+  "roles.saveSure": "Salvați rolul „{label}”?",
+  "roles.added": "Se adaugă",
+  "roles.removed": "Se elimină",
+  "roles.affects": "Persoane cu acest rol: {count}"
 }

@@ -240,5 +240,9 @@
   "roles.given": "Rol verildi.",
   "roles.taken": "Rol alındı.",
   "roles.lockedRole": "Sizde olmayan izinler içeriyor.",
-  "roles.chooseFromList": "Listeden rol seçin."
+  "roles.chooseFromList": "Listeden rol seçin.",
+  "roles.saveSure": "\"{label}\" rolü kaydedilsin mi?",
+  "roles.added": "Eklenecek",
+  "roles.removed": "Kaldırılacak",
+  "roles.affects": "Bu role sahip kişiler: {count}"
 }

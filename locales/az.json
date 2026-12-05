@@ -240,5 +240,9 @@
   "roles.given": "Rol verildi.",
   "roles.taken": "Rol geri alındı.",
   "roles.lockedRole": "Sizdə olmayan icazələri var.",
-  "roles.chooseFromList": "Siyahıdan rol seçin."
+  "roles.chooseFromList": "Siyahıdan rol seçin.",
+  "roles.saveSure": "\"{label}\" rolu yadda saxlanılsın?",
+  "roles.added": "Əlavə olunacaq",
+  "roles.removed": "Silinəcək",
+  "roles.affects": "Bu rola sahib olanlar: {count}"
 }

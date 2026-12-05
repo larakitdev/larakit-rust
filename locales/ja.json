@@ -240,5 +240,9 @@
   "roles.given": "ロールを付与しました。",
   "roles.taken": "ロールを外しました。",
   "roles.lockedRole": "あなたが持っていない権限が含まれています。",
-  "roles.chooseFromList": "一覧からロールを選択してください。"
+  "roles.chooseFromList": "一覧からロールを選択してください。",
+  "roles.saveSure": "ロール「{label}」を保存しますか？",
+  "roles.added": "追加",
+  "roles.removed": "削除",
+  "roles.affects": "このロールを持つユーザー: {count}"
 }

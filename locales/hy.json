@@ -240,5 +240,9 @@
   "roles.given": "Դերը տրվեց։",
   "roles.taken": "Դերը հանվեց։",
   "roles.lockedRole": "Այն ունի թույլտվություններ, որոնք դուք չունեք։",
-  "roles.chooseFromList": "Ընտրեք դերեր ցանկից։"
+  "roles.chooseFromList": "Ընտրեք դերեր ցանկից։",
+  "roles.saveSure": "Պահե՞լ «{label}» դերը",
+  "roles.added": "Կավելացվի",
+  "roles.removed": "Կհեռացվի",
+  "roles.affects": "Այս դերն ունեցող մարդիկ՝ {count}"
 }

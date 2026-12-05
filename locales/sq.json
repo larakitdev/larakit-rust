@@ -240,5 +240,9 @@
   "roles.given": "Roli u dha.",
   "roles.taken": "Roli u hoq.",
   "roles.lockedRole": "Ka leje që ju nuk i keni.",
-  "roles.chooseFromList": "Zgjidhni role nga lista."
+  "roles.chooseFromList": "Zgjidhni role nga lista.",
+  "roles.saveSure": "Të ruhet roli „{label}”?",
+  "roles.added": "Do të shtohen",
+  "roles.removed": "Do të hiqen",
+  "roles.affects": "Persona me këtë rol: {count}"
 }

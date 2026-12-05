@@ -240,5 +240,9 @@
   "roles.given": "رول دے دیا گیا۔",
   "roles.taken": "رول واپس لے لیا گیا۔",
   "roles.lockedRole": "اس میں ایسی اجازتیں ہیں جو آپ کے پاس نہیں ہیں۔",
-  "roles.chooseFromList": "فہرست سے رولز منتخب کریں۔"
+  "roles.chooseFromList": "فہرست سے رولز منتخب کریں۔",
+  "roles.saveSure": "رول \"{label}\" محفوظ کریں؟",
+  "roles.added": "شامل ہوں گی",
+  "roles.removed": "ہٹائی جائیں گی",
+  "roles.affects": "اس رول والے لوگ: {count}"
 }

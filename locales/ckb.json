@@ -240,5 +240,9 @@
   "roles.given": "ڕۆڵ درا.",
   "roles.taken": "ڕۆڵ وەرگیرایەوە.",
   "roles.lockedRole": "مۆڵەتی تێدایە کە تۆ نیتە.",
-  "roles.chooseFromList": "ڕۆڵەکان لە لیستەکە هەڵبژێرە."
+  "roles.chooseFromList": "ڕۆڵەکان لە لیستەکە هەڵبژێرە.",
+  "roles.saveSure": "ڕۆڵی \"{label}\" پاشەکەوت بکرێت؟",
+  "roles.added": "زیاد دەکرێت",
+  "roles.removed": "لادەبرێت",
+  "roles.affects": "ئەو کەسانەی ئەم ڕۆڵەیان هەیە: {count}"
 }

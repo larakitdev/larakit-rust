@@ -240,5 +240,9 @@
   "roles.given": "Улога је додељена.",
   "roles.taken": "Улога је одузета.",
   "roles.lockedRole": "Има дозволе које ви немате.",
-  "roles.chooseFromList": "Изаберите улоге са листе."
+  "roles.chooseFromList": "Изаберите улоге са листе.",
+  "roles.saveSure": "Сачувати улогу „{label}“?",
+  "roles.added": "Додаје се",
+  "roles.removed": "Уклања се",
+  "roles.affects": "Особе са овом улогом: {count}"
 }

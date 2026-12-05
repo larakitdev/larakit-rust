@@ -240,5 +240,9 @@
   "roles.given": "Ο ρόλος δόθηκε.",
   "roles.taken": "Ο ρόλος αφαιρέθηκε.",
   "roles.lockedRole": "Έχει δικαιώματα που δεν έχετε.",
-  "roles.chooseFromList": "Επιλέξτε ρόλους από τη λίστα."
+  "roles.chooseFromList": "Επιλέξτε ρόλους από τη λίστα.",
+  "roles.saveSure": "Αποθήκευση του ρόλου «{label}»;",
+  "roles.added": "Προστίθενται",
+  "roles.removed": "Αφαιρούνται",
+  "roles.affects": "Άτομα με αυτόν τον ρόλο: {count}"
 }

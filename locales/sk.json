@@ -240,5 +240,9 @@
   "roles.given": "Rola bola priradená.",
   "roles.taken": "Rola bola odobratá.",
   "roles.lockedRole": "Má oprávnenia, ktoré nemáte.",
-  "roles.chooseFromList": "Vyberte roly zo zoznamu."
+  "roles.chooseFromList": "Vyberte roly zo zoznamu.",
+  "roles.saveSure": "Uložiť rolu „{label}“?",
+  "roles.added": "Pridané",
+  "roles.removed": "Odobraté",
+  "roles.affects": "Ľudia s touto rolou: {count}"
 }

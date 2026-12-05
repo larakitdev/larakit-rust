@@ -240,5 +240,9 @@
   "roles.given": "Ruolo assegnato.",
   "roles.taken": "Ruolo rimosso.",
   "roles.lockedRole": "Ha permessi che tu non hai.",
-  "roles.chooseFromList": "Scegli i ruoli dall'elenco."
+  "roles.chooseFromList": "Scegli i ruoli dall'elenco.",
+  "roles.saveSure": "Salvare il ruolo \"{label}\"?",
+  "roles.added": "Aggiunti",
+  "roles.removed": "Rimossi",
+  "roles.affects": "Persone con questo ruolo: {count}"
 }

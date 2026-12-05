@@ -240,5 +240,9 @@
   "roles.given": "Ролята е дадена.",
   "roles.taken": "Ролята е отнета.",
   "roles.lockedRole": "Тя има права, които вие нямате.",
-  "roles.chooseFromList": "Изберете роли от списъка."
+  "roles.chooseFromList": "Изберете роли от списъка.",
+  "roles.saveSure": "Да се запази ли ролята „{label}“?",
+  "roles.added": "Добавени",
+  "roles.removed": "Премахнати",
+  "roles.affects": "Хора с тази роля: {count}"
 }

@@ -240,5 +240,9 @@
   "roles.given": "Role given.",
   "roles.taken": "Role taken.",
   "roles.lockedRole": "It has permissions you don't have.",
-  "roles.chooseFromList": "Choose roles from the list."
+  "roles.chooseFromList": "Choose roles from the list.",
+  "roles.saveSure": "Save the role \"{label}\"?",
+  "roles.added": "Added",
+  "roles.removed": "Removed",
+  "roles.affects": "People with this role: {count}"
 }

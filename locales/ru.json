@@ -240,5 +240,9 @@
   "roles.given": "Роль назначена.",
   "roles.taken": "Роль снята.",
   "roles.lockedRole": "У неё есть права, которых нет у вас.",
-  "roles.chooseFromList": "Выберите роли из списка."
+  "roles.chooseFromList": "Выберите роли из списка.",
+  "roles.saveSure": "Сохранить роль «{label}»?",
+  "roles.added": "Добавляются",
+  "roles.removed": "Удаляются",
+  "roles.affects": "Людей с этой ролью: {count}"
 }

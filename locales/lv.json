@@ -240,5 +240,9 @@
   "roles.given": "Loma piešķirta.",
   "roles.taken": "Loma atņemta.",
   "roles.lockedRole": "Tai ir atļaujas, kuru jums nav.",
-  "roles.chooseFromList": "Izvēlieties lomas no saraksta."
+  "roles.chooseFromList": "Izvēlieties lomas no saraksta.",
+  "roles.saveSure": "Vai saglabāt lomu “{label}”?",
+  "roles.added": "Tiks pievienotas",
+  "roles.removed": "Tiks noņemtas",
+  "roles.affects": "Personas ar šo lomu: {count}"
 }

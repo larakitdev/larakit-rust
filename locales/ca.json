@@ -240,5 +240,9 @@
   "roles.given": "S'ha donat el rol.",
   "roles.taken": "S'ha retirat el rol.",
   "roles.lockedRole": "Té permisos que vós no teniu.",
-  "roles.chooseFromList": "Trieu rols de la llista."
+  "roles.chooseFromList": "Trieu rols de la llista.",
+  "roles.saveSure": "Voleu desar el rol «{label}»?",
+  "roles.added": "S'afegeix",
+  "roles.removed": "Es treu",
+  "roles.affects": "Persones amb aquest rol: {count}"
 }

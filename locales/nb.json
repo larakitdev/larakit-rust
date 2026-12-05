@@ -240,5 +240,9 @@
   "roles.given": "Rolle gitt.",
   "roles.taken": "Rolle fjernet.",
   "roles.lockedRole": "Den har tillatelser du ikke har.",
-  "roles.chooseFromList": "Velg roller fra listen."
+  "roles.chooseFromList": "Velg roller fra listen.",
+  "roles.saveSure": "Lagre rollen «{label}»?",
+  "roles.added": "Legges til",
+  "roles.removed": "Fjernes",
+  "roles.affects": "Personer med denne rollen: {count}"
 }

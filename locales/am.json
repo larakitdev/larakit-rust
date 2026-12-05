@@ -240,5 +240,9 @@
   "roles.given": "ሚናው ተሰጥቷል።",
   "roles.taken": "ሚናው ተወስዷል።",
   "roles.lockedRole": "እርስዎ የሌለዎት ፈቃዶች አሉት።",
-  "roles.chooseFromList": "ከዝርዝሩ ሚናዎችን ይምረጡ።"
+  "roles.chooseFromList": "ከዝርዝሩ ሚናዎችን ይምረጡ።",
+  "roles.saveSure": "የ\"{label}\" ሚና ይቀመጥ?",
+  "roles.added": "የሚጨመሩ",
+  "roles.removed": "የሚወገዱ",
+  "roles.affects": "ይህ ሚና ያላቸው ሰዎች፦ {count}"
 }

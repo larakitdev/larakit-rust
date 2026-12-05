@@ -240,5 +240,9 @@
   "roles.given": "نقش داده شد.",
   "roles.taken": "نقش پس گرفته شد.",
   "roles.lockedRole": "مجوزهایی دارد که شما ندارید.",
-  "roles.chooseFromList": "نقش‌ها را از فهرست انتخاب کنید."
+  "roles.chooseFromList": "نقش‌ها را از فهرست انتخاب کنید.",
+  "roles.saveSure": "نقش «{label}» ذخیره شود؟",
+  "roles.added": "افزوده می‌شود",
+  "roles.removed": "حذف می‌شود",
+  "roles.affects": "افراد دارای این نقش: {count}"
 }

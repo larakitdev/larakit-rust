@@ -240,5 +240,9 @@
   "roles.given": "Role pek a ni e.",
   "roles.taken": "Role lak bo a ni e.",
   "roles.lockedRole": "I neih loh phalna a nei.",
-  "roles.chooseFromList": "List aṭangin role thlang rawh."
+  "roles.chooseFromList": "List aṭangin role thlang rawh.",
+  "roles.saveSure": "Role \"{label}\" hi save dawn em?",
+  "roles.added": "Belh tur",
+  "roles.removed": "Paih tur",
+  "roles.affects": "He role nei mite: {count}"
 }

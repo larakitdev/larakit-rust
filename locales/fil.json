@@ -240,5 +240,9 @@
   "roles.given": "Naibigay ang role.",
   "roles.taken": "Binawi ang role.",
   "roles.lockedRole": "May mga pahintulot ito na wala sa iyo.",
-  "roles.chooseFromList": "Pumili ng mga role mula sa listahan."
+  "roles.chooseFromList": "Pumili ng mga role mula sa listahan.",
+  "roles.saveSure": "I-save ang role na \"{label}\"?",
+  "roles.added": "Idadagdag",
+  "roles.removed": "Aalisin",
+  "roles.affects": "Mga taong may ganitong role: {count}"
 }

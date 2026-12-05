@@ -240,5 +240,9 @@
   "roles.given": "როლი მიენიჭა.",
   "roles.taken": "როლი ჩამოერთვა.",
   "roles.lockedRole": "მას აქვს ნებართვები, რომლებიც თქვენ არ გაქვთ.",
-  "roles.chooseFromList": "აირჩიეთ როლები სიიდან."
+  "roles.chooseFromList": "აირჩიეთ როლები სიიდან.",
+  "roles.saveSure": "შევინახო როლი „{label}“?",
+  "roles.added": "დაემატება",
+  "roles.removed": "მოიხსნება",
+  "roles.affects": "ამ როლის მქონე ადამიანები: {count}"
 }

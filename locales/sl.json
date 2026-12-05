@@ -240,5 +240,9 @@
   "roles.given": "Vloga je dodeljena.",
   "roles.taken": "Vloga je odvzeta.",
   "roles.lockedRole": "Ima dovoljenja, ki jih nimate.",
-  "roles.chooseFromList": "Izberite vloge s seznama."
+  "roles.chooseFromList": "Izberite vloge s seznama.",
+  "roles.saveSure": "Shranim vlogo »{label}«?",
+  "roles.added": "Dodano",
+  "roles.removed": "Odstranjeno",
+  "roles.affects": "Osebe s to vlogo: {count}"
 }

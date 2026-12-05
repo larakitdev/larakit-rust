@@ -240,5 +240,9 @@
   "roles.given": "تم منح الدور.",
   "roles.taken": "تم سحب الدور.",
   "roles.lockedRole": "يتضمن صلاحيات لا تملكها.",
-  "roles.chooseFromList": "اختر الأدوار من القائمة."
+  "roles.chooseFromList": "اختر الأدوار من القائمة.",
+  "roles.saveSure": "هل تريد حفظ الدور \"{label}\"؟",
+  "roles.added": "ستُضاف",
+  "roles.removed": "ستُزال",
+  "roles.affects": "الأشخاص الذين لديهم هذا الدور: {count}"
 }

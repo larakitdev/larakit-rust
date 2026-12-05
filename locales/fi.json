@@ -240,5 +240,9 @@
   "roles.given": "Rooli annettu.",
   "roles.taken": "Rooli poistettu henkilöltä.",
   "roles.lockedRole": "Siinä on oikeuksia, joita sinulla ei ole.",
-  "roles.chooseFromList": "Valitse roolit luettelosta."
+  "roles.chooseFromList": "Valitse roolit luettelosta.",
+  "roles.saveSure": "Tallennetaanko rooli ”{label}”?",
+  "roles.added": "Lisätään",
+  "roles.removed": "Poistetaan",
+  "roles.affects": "Henkilöt, joilla on tämä rooli: {count}"
 }

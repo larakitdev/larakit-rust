@@ -240,5 +240,9 @@
   "roles.given": "Rollen har getts.",
   "roles.taken": "Rollen har tagits bort.",
   "roles.lockedRole": "Den har behörigheter som du inte har.",
-  "roles.chooseFromList": "Välj roller i listan."
+  "roles.chooseFromList": "Välj roller i listan.",
+  "roles.saveSure": "Spara rollen ”{label}”?",
+  "roles.added": "Läggs till",
+  "roles.removed": "Tas bort",
+  "roles.affects": "Personer med den här rollen: {count}"
 }

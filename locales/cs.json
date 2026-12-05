@@ -240,5 +240,9 @@
   "roles.given": "Role přidělena.",
   "roles.taken": "Role odebrána.",
   "roles.lockedRole": "Má oprávnění, která nemáte.",
-  "roles.chooseFromList": "Vyberte role ze seznamu."
+  "roles.chooseFromList": "Vyberte role ze seznamu.",
+  "roles.saveSure": "Uložit roli „{label}“?",
+  "roles.added": "Přidáno",
+  "roles.removed": "Odebráno",
+  "roles.affects": "Lidé s touto rolí: {count}"
 }

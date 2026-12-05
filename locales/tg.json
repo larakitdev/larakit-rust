@@ -240,5 +240,9 @@
   "roles.given": "Нақш дода шуд.",
   "roles.taken": "Нақш гирифта шуд.",
   "roles.lockedRole": "Он иҷозатҳое дорад, ки шумо надоред.",
-  "roles.chooseFromList": "Нақшҳоро аз рӯйхат интихоб кунед."
+  "roles.chooseFromList": "Нақшҳоро аз рӯйхат интихоб кунед.",
+  "roles.saveSure": "Нақши «{label}» нигоҳ дошта шавад?",
+  "roles.added": "Илова мешавад",
+  "roles.removed": "Хориҷ мешавад",
+  "roles.affects": "Одамоне, ки ин нақш доранд: {count}"
 }

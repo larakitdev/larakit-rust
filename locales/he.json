@@ -240,5 +240,9 @@
   "roles.given": "התפקיד הוקצה.",
   "roles.taken": "התפקיד הוסר.",
   "roles.lockedRole": "יש בו הרשאות שאין לך.",
-  "roles.chooseFromList": "בחר תפקידים מהרשימה."
+  "roles.chooseFromList": "בחר תפקידים מהרשימה.",
+  "roles.saveSure": "לשמור את התפקיד \"{label}\"?",
+  "roles.added": "יתווספו",
+  "roles.removed": "יוסרו",
+  "roles.affects": "אנשים עם תפקיד זה: {count}"
 }

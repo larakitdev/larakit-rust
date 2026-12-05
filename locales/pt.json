@@ -240,5 +240,9 @@
   "roles.given": "Função atribuída.",
   "roles.taken": "Função retirada.",
   "roles.lockedRole": "Inclui permissões que não tem.",
-  "roles.chooseFromList": "Escolha funções da lista."
+  "roles.chooseFromList": "Escolha funções da lista.",
+  "roles.saveSure": "Guardar a função «{label}»?",
+  "roles.added": "Adicionadas",
+  "roles.removed": "Removidas",
+  "roles.affects": "Pessoas com esta função: {count}"
 }

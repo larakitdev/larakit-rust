@@ -240,5 +240,9 @@
   "roles.given": "Rol berildi.",
   "roles.taken": "Rol olib qo'yildi.",
   "roles.lockedRole": "Unda sizda yo'q ruxsatlar bor.",
-  "roles.chooseFromList": "Rollarni ro'yxatdan tanlang."
+  "roles.chooseFromList": "Rollarni ro'yxatdan tanlang.",
+  "roles.saveSure": "\"{label}\" roli saqlansinmi?",
+  "roles.added": "Qo‘shiladi",
+  "roles.removed": "Olib tashlanadi",
+  "roles.affects": "Bu rolga ega odamlar: {count}"
 }

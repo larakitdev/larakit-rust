@@ -240,5 +240,9 @@
   "roles.given": "Roll antud.",
   "roles.taken": "Roll ära võetud.",
   "roles.lockedRole": "Sellel on õigusi, mida teil pole.",
-  "roles.chooseFromList": "Valige rollid loendist."
+  "roles.chooseFromList": "Valige rollid loendist.",
+  "roles.saveSure": "Kas salvestada roll „{label}“?",
+  "roles.added": "Lisatakse",
+  "roles.removed": "Eemaldatakse",
+  "roles.affects": "Selle rolliga inimesed: {count}"
 }

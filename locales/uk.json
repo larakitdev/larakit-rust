@@ -240,5 +240,9 @@
   "roles.given": "Роль надано.",
   "roles.taken": "Роль забрано.",
   "roles.lockedRole": "Вона має дозволи, яких немає у вас.",
-  "roles.chooseFromList": "Оберіть ролі зі списку."
+  "roles.chooseFromList": "Оберіть ролі зі списку.",
+  "roles.saveSure": "Зберегти роль «{label}»?",
+  "roles.added": "Додаються",
+  "roles.removed": "Вилучаються",
+  "roles.affects": "Людей із цією роллю: {count}"
 }

@@ -240,5 +240,9 @@
   "roles.given": "Peran diberikan.",
   "roles.taken": "Peran dicabut.",
   "roles.lockedRole": "Peran ini memiliki izin yang tidak Anda miliki.",
-  "roles.chooseFromList": "Pilih peran dari daftar."
+  "roles.chooseFromList": "Pilih peran dari daftar.",
+  "roles.saveSure": "Simpan peran \"{label}\"?",
+  "roles.added": "Ditambahkan",
+  "roles.removed": "Dihapus",
+  "roles.affects": "Orang dengan peran ini: {count}"
 }

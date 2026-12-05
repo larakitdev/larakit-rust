@@ -240,5 +240,9 @@
   "roles.given": "បានផ្តល់តួនាទី។",
   "roles.taken": "បានដកតួនាទីវិញ។",
   "roles.lockedRole": "វាមានសិទ្ធិដែលអ្នកមិនមាន។",
-  "roles.chooseFromList": "ជ្រើសរើសតួនាទីពីបញ្ជី។"
+  "roles.chooseFromList": "ជ្រើសរើសតួនាទីពីបញ្ជី។",
+  "roles.saveSure": "រក្សាទុកតួនាទី \"{label}\" ឬ?",
+  "roles.added": "នឹងបន្ថែម",
+  "roles.removed": "នឹងដកចេញ",
+  "roles.affects": "មនុស្សដែលមានតួនាទីនេះ៖ {count}"
 }

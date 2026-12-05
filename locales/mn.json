@@ -240,5 +240,9 @@
   "roles.given": "Үүрэг олголоо.",
   "roles.taken": "Үүргийг хаслаа.",
   "roles.lockedRole": "Үүнд танд байхгүй эрхүүд байна.",
-  "roles.chooseFromList": "Жагсаалтаас үүрэг сонгоно уу."
+  "roles.chooseFromList": "Жагсаалтаас үүрэг сонгоно уу.",
+  "roles.saveSure": "\"{label}\" үүргийг хадгалах уу?",
+  "roles.added": "Нэмэгдэнэ",
+  "roles.removed": "Хасагдана",
+  "roles.affects": "Энэ үүрэгтэй хүмүүс: {count}"
 }

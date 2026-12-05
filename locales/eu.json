@@ -240,5 +240,9 @@
   "roles.given": "Rola emanda.",
   "roles.taken": "Rola kenduta.",
   "roles.lockedRole": "Zuk ez dituzun baimenak ditu.",
-  "roles.chooseFromList": "Aukeratu rolak zerrendatik."
+  "roles.chooseFromList": "Aukeratu rolak zerrendatik.",
+  "roles.saveSure": "\"{label}\" rola gorde?",
+  "roles.added": "Gehituko dira",
+  "roles.removed": "Kenduko dira",
+  "roles.affects": "Rol hau duten pertsonak: {count}"
 }

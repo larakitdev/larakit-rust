@@ -240,5 +240,9 @@
   "roles.given": "มอบบทบาทแล้ว",
   "roles.taken": "ถอนบทบาทแล้ว",
   "roles.lockedRole": "บทบาทนี้มีสิทธิ์ที่คุณไม่มี",
-  "roles.chooseFromList": "เลือกบทบาทจากรายการ"
+  "roles.chooseFromList": "เลือกบทบาทจากรายการ",
+  "roles.saveSure": "บันทึกบทบาท \"{label}\" หรือไม่",
+  "roles.added": "จะเพิ่ม",
+  "roles.removed": "จะนำออก",
+  "roles.affects": "ผู้ที่มีบทบาทนี้: {count}"
 }
