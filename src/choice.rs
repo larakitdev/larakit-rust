@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::action::BoxFuture;
 use crate::resource::{Field, contains, field};
+use crate::rich::{clean_rich_input, rich_keys};
 
 pub(crate) const SHOWN: usize = 50;
 pub(crate) const ASKED: usize = 200;
@@ -368,8 +369,10 @@ impl<M> Field<M> {
         let save = Arc::new(save);
         let new = self.choosing.creating.get_or_insert_default();
         new.fields = Arc::new(fields.into_iter().collect());
-        new.save = Some(Arc::new(move |request| {
+        let rich = rich_keys(&new.fields);
+        new.save = Some(Arc::new(move |mut request| {
             let save = save.clone();
+            clean_rich_input(&mut request, &rich);
             Box::pin(async move { save(request.validate::<In>().await?).await })
         }));
         self

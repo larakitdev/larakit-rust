@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::action::Action;
 use crate::resource::Field;
+use crate::rich::{clean_rich_input, rich_keys};
 
 impl<M: Send + 'static> Action<M> {
     /// An action with a form. The user fills in `fields` first; `run` gets what they typed,
@@ -37,6 +38,7 @@ impl<M: Send + 'static> Action<M> {
             );
         }
         let kinds = fields.iter().map(|f| f.kind).collect();
+        let rich = rich_keys(&fields);
         let run = Arc::new(run);
         let mut action = Self::new(name, label, |_: M| async { Err(laravel::abort(422)) });
         let shown = fields.clone();
@@ -45,8 +47,9 @@ impl<M: Send + 'static> Action<M> {
                 Value::Array(shown.iter().map(|f| f.define(request)).collect())
             }),
             kinds,
-            Arc::new(move |m: M, request: Request| {
+            Arc::new(move |m: M, mut request: Request| {
                 let run = run.clone();
+                clean_rich_input(&mut request, &rich);
                 Box::pin(async move {
                     let input = request.validate::<In>().await?;
                     run(m, input).await

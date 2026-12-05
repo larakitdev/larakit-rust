@@ -15,6 +15,7 @@ mod page;
 mod permission;
 mod plugin;
 mod resource;
+mod rich;
 mod roles;
 mod theme;
 

@@ -8,7 +8,7 @@ use larakit::{
     Choice, DateRange, EDIT, Layout, Link, Notification, Notifications, Page, Panel, Point,
     Resource, Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series, contains, custom,
     custom_field, date_filter, date_picker, date_time_picker, dates, file_upload, image, items,
-    line_chart, line_series, list, nothing, radio, section, select, select_filter,
+    line_chart, line_series, list, nothing, radio, rich_editor, section, select, select_filter,
     select_filter_from, select_from, select_many, stats, tab, tabs, text, text_input, textarea,
     toggle, toggle_buttons, toggle_filter, yes_no_filter,
 };
@@ -641,10 +641,12 @@ pub struct SettingsInput {
     #[validate(required, max_length(50))]
     pub name: String,
     pub open: bool,
+    #[serde(default)]
+    pub about: String,
 }
 
 /// The settings are kept in memory: the test application has no table for them.
-static KEPT: Mutex<Option<(String, bool)>> = Mutex::new(None);
+static KEPT: Mutex<Option<(String, bool, String)>> = Mutex::new(None);
 
 /// A page of the panel with a form.
 fn settings() -> Page {
@@ -652,14 +654,15 @@ fn settings() -> Page {
         [
             text_input("name", "Blog name", nothing).required(),
             toggle("open", "Open", |_: &()| false),
+            rich_editor("about", "About", nothing),
         ],
         || async {
             let kept = KEPT.lock().unwrap().clone();
-            let (name, open) = kept.unwrap_or(("Blog".into(), true));
-            Ok(serde_json::json!({ "name": name, "open": open }))
+            let (name, open, about) = kept.unwrap_or(("Blog".into(), true, String::new()));
+            Ok(serde_json::json!({ "name": name, "open": open, "about": about }))
         },
         |input: SettingsInput| async move {
-            *KEPT.lock().unwrap() = Some((input.name, input.open));
+            *KEPT.lock().unwrap() = Some((input.name, input.open, input.about));
             Ok("Saved.".to_string())
         },
     )

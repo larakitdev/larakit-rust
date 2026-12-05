@@ -17,6 +17,7 @@ use crate::column::{Look, TONES, cells};
 use crate::filter::Filter;
 use crate::form::{CREATE, EDIT, Form, Item, Place, guard, layout};
 use crate::permission::{Gate, Permission, allows, twice};
+use crate::rich::{clean_rich_input, rich_keys};
 
 mod record;
 mod upload;
@@ -802,16 +803,20 @@ impl<M: Model> Resource<M> {
         let items = items.into_iter().map(Into::into).collect();
         self.places = layout(items, &mut self.fields);
         let (create, update) = (Arc::new(create), Arc::new(update));
-        self.create = Some(Arc::new(move |request| {
+        let rich = rich_keys(&self.fields);
+        let keys = rich.clone();
+        self.create = Some(Arc::new(move |mut request| {
             let create = create.clone();
+            clean_rich_input(&mut request, &keys);
             Box::pin(async move {
                 let input = request.validate::<In>().await?;
                 let make: Make<M> = Box::new(move || Box::pin(create(input)));
                 Ok(make)
             })
         }));
-        self.update = Some(Arc::new(move |request| {
+        self.update = Some(Arc::new(move |mut request| {
             let update = update.clone();
+            clean_rich_input(&mut request, &rich);
             Box::pin(async move {
                 let input = request.validate::<In>().await?;
                 let write: Write<M> = Box::new(move |model| Box::pin(update(model, input)));

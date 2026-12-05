@@ -14,6 +14,7 @@ use crate::form::{self, Item, Place};
 use crate::permission::{Gate, Permission, allows};
 use crate::plugin::{Installed, segment};
 use crate::resource::{Field, define_action, looks};
+use crate::rich::{clean_rich_input, rich_keys};
 
 type Load = Arc<dyn Fn() -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
 type Save = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<String>> + Send + Sync>;
@@ -139,6 +140,7 @@ impl Page {
         let items: Vec<Item<()>> = items.into_iter().map(Into::into).collect();
         let mut fields = Vec::new();
         let places = form::layout(items, &mut fields);
+        let rich = rich_keys(&fields);
         self.form = Some(PageForm {
             fields: Arc::new(fields),
             places: Arc::new(places),
@@ -147,8 +149,9 @@ impl Page {
                 let values = load();
                 Box::pin(async move { Ok(serde_json::to_value(values.await?)?) })
             }),
-            save: Arc::new(move |request: Request| {
+            save: Arc::new(move |mut request: Request| {
                 let save = save.clone();
+                clean_rich_input(&mut request, &rich);
                 Box::pin(async move {
                     let input = request.validate::<In>().await?;
                     save(input).await
