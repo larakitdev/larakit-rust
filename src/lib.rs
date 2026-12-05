@@ -5,6 +5,7 @@ mod auth;
 mod bar;
 mod choice;
 mod column;
+mod commands;
 mod dashboard;
 mod data;
 mod dates;
@@ -768,6 +769,16 @@ impl ServiceProvider for Panel {
         if let Err(problem) = self.check() {
             panic!("{problem}");
         }
+        app.instance(commands::Setup {
+            login: self.login_path(),
+            auth: self.auth.clone(),
+            gated: self.can.is_some(),
+            roles: self.roles.is_some(),
+            csp: self.csp.clone(),
+        });
+        app.commands()
+            .add::<commands::MakeUser>()
+            .add::<commands::Doctor>();
         if self.roles.is_some() || self.roles_screen.is_some() {
             // The tables of the roles come with them, so a panel without roles has none.
             app.migrations().add(role_migrations());
