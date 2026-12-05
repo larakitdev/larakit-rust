@@ -12,6 +12,7 @@ mod dates;
 mod filter;
 mod form;
 mod hash;
+mod inertia_pages;
 mod hooks;
 mod infolist;
 mod layout;
@@ -1017,7 +1018,7 @@ impl ServiceProvider for Panel {
                 let panel_locale = locale.clone();
                 let (panel_topbar_actions, panel_hooks, panel_gate) =
                     (topbar_actions.clone(), hooks.clone(), gate.clone());
-                route.get(&format!("{path}/api/panel"), move |request: Request| {
+                let define: inertia_pages::Definition = Arc::new(move |request: Request| {
                     let (locale, _, dir, messages) = panel_locale.resolve(Some(&request));
                     let logout_label = messages
                         .get("nav.logout")
@@ -1097,7 +1098,7 @@ impl ServiceProvider for Panel {
                     let all = all.clone();
                     // A roles field lists the roles, which are read from the database first.
                     let choose = has_roles && request.extension::<RolesScreen>().is_some_and(|s| s.can_update(&request));
-                    async move {
+                    Box::pin(async move {
                         let request = if choose {
                             let choices = rolesfield::choices(&request).await;
                             let mut request = request.into_http();
@@ -1111,14 +1112,20 @@ impl ServiceProvider for Panel {
                             Some(find) => json!(find(request).await?),
                             None => serde_json::Value::Null,
                         };
-                        Ok::<_, laravel::Error>(Json(body))
-                    }
+                        Ok::<_, laravel::Error>(body)
+                    })
+                });
+                let panel = define.clone();
+                route.get(&format!("{path}/api/panel"), move |request: Request| {
+                    let panel = panel.clone();
+                    async move { panel(request).await.map(Json) }
                 });
                 if let Some(pages) = auth_pages.as_ref().filter(|a| !a.no_profile) {
                     profile_routes(route, pages, &path);
                 }
                 for screen in screens {
-                    screen.routes(route, &path);
+                    screen.clone().routes(route, &path);
+                    screen.pages(route, &path, define.clone());
                 }
                 for page in own.iter() {
                     page.routes(route, &path);

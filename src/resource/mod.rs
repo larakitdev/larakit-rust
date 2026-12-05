@@ -949,6 +949,11 @@ impl<M: Model> Resource<M> {
         self.allows(request, "view") && (self.can_view)(request)
     }
 
+    /// Whether the visitor may make a record here: the screen has a form for it and they are allowed.
+    pub(crate) fn can_create(&self, request: &Request) -> bool {
+        self.create.is_some() && self.may_create(request)
+    }
+
     fn may_create(&self, request: &Request) -> bool {
         self.create.is_some() && self.allows(request, "create") && (self.can_create)(request)
     }
@@ -978,6 +983,11 @@ pub trait Screen: Send + Sync + 'static {
     /// What the screen lets people do.
     fn permissions(&self) -> Vec<Permission>;
     fn routes(self: Arc<Self>, route: &mut Router, prefix: &str);
+    /// Registers the screen's Inertia pages at their own addresses, such as `/admin/orders`.
+    #[doc(hidden)]
+    fn pages(self: Arc<Self>, route: &mut Router, prefix: &str, panel: crate::inertia_pages::Definition) {
+        let _ = (route, prefix, panel);
+    }
     /// Finds a few records for the panel's search. It is `None` when the screen is not searched.
     fn lookup<'a>(
         &'a self,
@@ -1463,5 +1473,9 @@ impl<M: Model> Screen for Resource<M> {
 
     fn routes(self: Arc<Self>, route: &mut Router, prefix: &str) {
         self.register_routes(route, prefix);
+    }
+
+    fn pages(self: Arc<Self>, route: &mut Router, prefix: &str, panel: crate::inertia_pages::Definition) {
+        self.page_routes(route, prefix, panel);
     }
 }
