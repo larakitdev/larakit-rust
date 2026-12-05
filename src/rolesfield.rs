@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 use crate::resource::{Field, field};
 use crate::roles::{Granted, give_role, roles_of, take_role};
 
+/// Why a role can't be ticked or unticked.
+const LOCKED: &str = "It has permissions you don't have.";
+
 /// The roles of the database for this visitor, read before the panel is described.
 #[derive(Clone)]
 pub(crate) struct RoleChoices(pub(crate) Vec<Value>);
@@ -74,6 +77,7 @@ pub(crate) async fn choices(request: &Request) -> RoleChoices {
                 let mut v = json!({ "value": r.name, "label": r.label });
                 if !yours {
                     v["disabled"] = json!(true);
+                    v["description"] = json!(LOCKED);
                 }
                 v
             })
