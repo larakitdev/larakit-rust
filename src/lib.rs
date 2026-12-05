@@ -12,8 +12,8 @@ mod dates;
 mod filter;
 mod form;
 mod hash;
-mod inertia_pages;
 mod hooks;
+mod inertia_pages;
 mod infolist;
 mod layout;
 mod locale;
@@ -776,6 +776,7 @@ impl ServiceProvider for Panel {
             gated: self.can.is_some(),
             roles: self.roles.is_some(),
             csp: self.csp.clone(),
+            components: self.screens.iter().flat_map(|s| s.components()).collect(),
         });
         app.commands()
             .add::<commands::MakeUser>()

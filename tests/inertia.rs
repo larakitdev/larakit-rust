@@ -48,7 +48,11 @@ async fn the_list_is_an_inertia_page(app: Application) {
         .equals("modal", Value::Null)
         .equals("table.data.0.cells.title", "Post 09");
     // A reload of the table leaves the panel and the screen out.
-    page.reload_only(&["table"]).await.missing("larakit").missing("screen").has("table");
+    page.reload_only(&["table"])
+        .await
+        .missing("larakit")
+        .missing("screen")
+        .has("table");
 
     // A filter that the screen doesn't have is a field error, as on the JSON endpoint.
     app.get("/admin/posts?filter.nope=1")
@@ -72,17 +76,28 @@ async fn the_form_is_a_modal_at_its_own_address(app: Application) {
         .await
         .assert_inertia()
         .equals("modal.mode", "create");
-    let res = app.get("/admin/posts/2/edit").header("x-inertia", "true").await;
+    let res = app
+        .get("/admin/posts/2/edit")
+        .header("x-inertia", "true")
+        .await;
     let page = res.assert_inertia();
-    page.equals("modal.mode", "edit").equals("modal.record.id", "2");
-    assert!(page.prop("modal.record.version").and_then(Value::as_str).is_some_and(|v| !v.is_empty()));
+    page.equals("modal.mode", "edit")
+        .equals("modal.record.id", "2");
+    assert!(
+        page.prop("modal.record.version")
+            .and_then(Value::as_str)
+            .is_some_and(|v| !v.is_empty())
+    );
     // A record the visitor may not see stays hidden.
     app.get("/admin/posts/999999/edit")
         .header("x-inertia", "true")
         .await
         .assert_not_found();
     // Topics may not be seen at all.
-    app.get("/admin/topics").header("x-inertia", "true").await.assert_forbidden();
+    app.get("/admin/topics")
+        .header("x-inertia", "true")
+        .await
+        .assert_forbidden();
 }
 
 /// Saving goes back to the list with a message; field errors go back to the form.
@@ -101,11 +116,21 @@ async fn the_form_saves_through_inertia(app: Application) {
         .json(json!({ "title": "From Inertia", "status": "draft" }))
         .header("accept", ACCEPT)
         .await;
-    made.assert_status(303).assert_redirect_to("/admin/posts?sort=-title");
-    app.assert_database_has("posts", json!({ "title": "From Inertia" })).await;
+    made.assert_status(303)
+        .assert_redirect_to("/admin/posts?sort=-title");
+    app.assert_database_has("posts", json!({ "title": "From Inertia" }))
+        .await;
 
-    let page = app.get("/admin/posts/2/edit").header("x-inertia", "true").await.assert_inertia();
-    let version = page.prop("modal.record.version").and_then(Value::as_str).unwrap().to_owned();
+    let page = app
+        .get("/admin/posts/2/edit")
+        .header("x-inertia", "true")
+        .await
+        .assert_inertia();
+    let version = page
+        .prop("modal.record.version")
+        .and_then(Value::as_str)
+        .unwrap()
+        .to_owned();
     app.put("/admin/posts/2")
         .header("x-inertia", "true")
         .header("x-larakit-version", &version)
@@ -114,7 +139,8 @@ async fn the_form_saves_through_inertia(app: Application) {
         .await
         .assert_status(303)
         .assert_redirect_to("/admin/posts");
-    app.assert_database_has("posts", json!({ "id": 2, "title": "Changed" })).await;
+    app.assert_database_has("posts", json!({ "id": 2, "title": "Changed" }))
+        .await;
     // The same version again is stale now: back to the form, with a message.
     app.put("/admin/posts/2")
         .header("x-inertia", "true")
@@ -125,7 +151,8 @@ async fn the_form_saves_through_inertia(app: Application) {
         .await
         .assert_status(303)
         .assert_redirect_to("/admin/posts/2/edit");
-    app.assert_database_missing("posts", json!({ "title": "Again" })).await;
+    app.assert_database_missing("posts", json!({ "title": "Again" }))
+        .await;
 }
 
 /// A row action runs and goes back to the list with its message.

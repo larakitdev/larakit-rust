@@ -16,6 +16,8 @@ pub(crate) struct Setup {
     pub(crate) gated: bool,
     pub(crate) roles: bool,
     pub(crate) csp: String,
+    /// The application's React components that the screens name with `.component(...)`.
+    pub(crate) components: Vec<String>,
 }
 
 /// Add someone who signs in to the panel with an email and a password.
@@ -138,6 +140,40 @@ enum Finding {
     Problem(String),
 }
 
+/// Where the application keeps the React components that `.component(...)` names.
+const COMPONENTS: &str = "resources/js/larakit/components";
+
+/// Whether every component that a screen names is a file of the application.
+fn components(names: &[String], dir: &std::path::Path) -> Vec<Finding> {
+    if names.is_empty() {
+        return Vec::new();
+    }
+    let missing: Vec<String> = names
+        .iter()
+        .filter(|name| {
+            !["tsx", "jsx", "ts", "js"]
+                .iter()
+                .any(|ext| dir.join(format!("{name}.{ext}")).is_file())
+        })
+        .map(|name| format!("{}/{name}.tsx", dir.display()))
+        .collect();
+    if missing.is_empty() {
+        let said = match names.len() {
+            1 => "The component that a screen names is in".to_owned(),
+            n => format!("The {n} components that the screens name are in"),
+        };
+        return vec![Finding::Ok(format!("{said} {}.", dir.display()))];
+    }
+    missing
+        .into_iter()
+        .map(|file| {
+            Finding::Problem(format!(
+                "{file} is missing, which a screen names with .component(...)."
+            ))
+        })
+        .collect()
+}
+
 fn plural(n: u64, one: &str, many: &str) -> String {
     if n == 1 {
         format!("1 {one}")
@@ -224,6 +260,11 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
             "The panel's page sends no Content-Security-Policy.".into(),
         ));
     }
+
+    out.extend(components(
+        &setup.components,
+        std::path::Path::new(COMPONENTS),
+    ));
 
     let conn = match db::default_connection() {
         Ok(conn) => conn,
@@ -316,4 +357,28 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
         )));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `larakit:doctor` finds a component that a screen names but the application doesn't have.
+    #[test]
+    fn doctor_finds_missing_components() {
+        let dir = std::env::temp_dir().join(format!("larakit-components-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let names = ["Team".to_owned(), "teams/More".to_owned()];
+        let found = components(&names, &dir);
+        assert_eq!(found.len(), 2);
+        assert!(matches!(&found[0], Finding::Problem(m) if m.contains("Team.tsx is missing")));
+
+        std::fs::create_dir_all(dir.join("teams")).unwrap();
+        std::fs::write(dir.join("Team.tsx"), "export default () => null").unwrap();
+        std::fs::write(dir.join("teams/More.jsx"), "export default () => null").unwrap();
+        let found = components(&names, &dir);
+        assert!(matches!(&found[..], [Finding::Ok(m)] if m.contains("2 components")));
+        assert!(components(&[], &dir).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
