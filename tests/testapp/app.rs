@@ -595,7 +595,12 @@ fn notifications() -> Notifications {
 }
 
 pub fn panel(access: impl Fn(&Request) -> bool + Send + Sync + 'static) -> Panel {
-    Panel::new("Larakit", "/admin", access)
+    panel_of(access, true)
+}
+
+/// The test panel; without `known`, it doesn't say who the visitor is.
+pub fn panel_of(access: impl Fn(&Request) -> bool + Send + Sync + 'static, known: bool) -> Panel {
+    let panel = Panel::new("Larakit", "/admin", access)
         .theme(theme())
         .layout(layout())
         .dashboard(dashboard())
@@ -610,14 +615,18 @@ pub fn panel(access: impl Fn(&Request) -> bool + Send + Sync + 'static) -> Panel
         })
         .translations("tr", [("form.save", "Kaydet!")])
         // The same files as go/internal/testapp/app/lang.
-        .lang_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/testapp/lang"))
-        .user(|_| async {
+        .lang_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/testapp/lang"));
+    let panel = match known {
+        true => panel.user(|_| async {
             Ok(Some(Visitor {
                 name: "Ada Lovelace".into(),
                 detail: "ada@example.com".into(),
                 ..Default::default()
             }))
-        })
+        }),
+        false => panel,
+    };
+    panel
         .user_menu([
             Link::new("Website", "https://larakit.com").icon("globe"),
             Link::new("Say thanks", "/admin/api/plugins/stars/thanks")
