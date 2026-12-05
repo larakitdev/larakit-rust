@@ -907,7 +907,7 @@ impl<M: Model> Resource<M> {
     }
 
     /// Reads the record of the address, as long as the visitor may see it.
-    async fn found(&self, request: &Request, key: &str) -> laravel::Result<M> {
+    pub(crate) async fn found(&self, request: &Request, key: &str) -> laravel::Result<M> {
         let m = self.find(request, key, false).await?;
         if !(self.can_view_record)(request, &m) {
             return Err(laravel::abort(404));
@@ -1001,6 +1001,11 @@ impl<M: Model> Resource<M> {
         let Some(text) = all(request, "search").into_iter().find(|t| !t.is_empty()) else {
             return Ok(q);
         };
+        if text.chars().count() > 100 {
+            return Err(InvalidInput::new()
+                .with("search", crate::words::say(request, "server.searchTooLong"))
+                .into());
+        }
         let found = self.columns.iter().filter_map(|c| c.search.as_ref());
         Ok(q.filter(db::any(found.map(|s| s(&text)))))
     }
@@ -1151,10 +1156,38 @@ impl<M: Model> Resource<M> {
         let Some(remote) = field.choosing.remote.as_ref() else {
             return Err(laravel::abort(404));
         };
-        if field.form.nowhere(request) {
+        // The options are for those who fill in the form. Someone who only looks gets the labels
+        // of what a record they may see already has, and nothing else.
+        let fills = self.may_create(request) && field.form.open(CREATE, request)
+            || self.update.is_some()
+                && self.allows(request, "update")
+                && field.form.open(EDIT, request);
+        if !fills && !self.holds(field, request).await {
             return Err(laravel::abort(403));
         }
         answer(remote, request).await
+    }
+
+    /// Whether every value asked for is one that the record of `record` has in this field, and
+    /// the visitor may see that record and the field.
+    async fn holds(&self, field: &Field<M>, request: &Request) -> bool {
+        let asked = all(request, "value");
+        let Some(record) = all(request, "record").into_iter().next() else {
+            return false;
+        };
+        if asked.is_empty() || !field.form.seen(EDIT, request) {
+            return false;
+        }
+        let Ok(m) = self.found(request, &record).await else {
+            return false;
+        };
+        let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+        let has: Vec<String> = match field.value(&m) {
+            Value::Array(list) => list.iter().map(text).collect(),
+            Value::Null => Vec::new(),
+            v => vec![text(&v)],
+        };
+        asked.iter().all(|v| has.contains(v))
     }
 
     /// Adds an option to a select.
@@ -1167,8 +1200,8 @@ impl<M: Model> Resource<M> {
         };
         let open = field.form.open(CREATE, &request) || field.form.open(EDIT, &request);
         // Adding an option writes a record, so it needs a form that this visitor may send.
-        let writes = self.create.is_some() && self.allows(&request, "create")
-            || self.update.is_some() && self.allows(&request, "update");
+        let writes =
+            self.may_create(&request) || self.update.is_some() && self.allows(&request, "update");
         let allowed = writes && open && new.allowed(&request);
         let Some(save) = new.save.as_ref().filter(|_| allowed) else {
             return Err(laravel::abort(403));
@@ -1189,7 +1222,13 @@ impl<M: Model> Resource<M> {
             .iter()
             .filter_map(|f| Some((f.key.into(), f.start.clone()?)))
             .collect();
-        guard(&mut request, fields.iter().map(|f| f.key).collect(), starts)?;
+        let all = self.fields.iter().map(|f| f.key).collect();
+        guard(
+            &mut request,
+            fields.iter().map(|f| f.key).collect(),
+            starts,
+            all,
+        )?;
         let sent = self.sent_roles(&request)?;
         let (request, visitor) = twice(request);
         let make = create(request).await?;
@@ -1239,7 +1278,8 @@ impl<M: Model> Resource<M> {
         };
         let before = held(&m, &self.roles_of(&m).await?);
         let keys = fields.iter().map(|f| f.key).collect();
-        guard(&mut request, keys, before.clone())?;
+        let all = self.fields.iter().map(|f| f.key).collect();
+        guard(&mut request, keys, before.clone(), all)?;
         let sent = self.sent_roles(&request)?;
         // The rules are asked again inside the lock, with a copy, as the update takes the request.
         let (request, visitor) = twice(request);
@@ -1817,7 +1857,7 @@ impl<M: Model> Screen for Resource<M> {
                 let s = s.clone();
                 async move {
                     s.seen(&request)?;
-                    s.file(&field, &request)
+                    s.file(&field, &request).await
                 }
             },
         );

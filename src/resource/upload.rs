@@ -160,6 +160,27 @@ impl<M> Field<M> {
     }
 }
 
+impl<M: Model> Resource<M> {
+    /// Whether a file is the visitor's to see: one they uploaded and may use in a form, or one
+    /// that a record they may see has in a field they see.
+    async fn may_fetch(&self, f: &Field<M>, path: &str, request: &Request) -> bool {
+        let open = f.form.open(CREATE, request) || f.form.open(EDIT, request);
+        if open && uploaded(request).iter().any(|p| p == path) {
+            return true;
+        }
+        let Some(record) = all(request, "record").into_iter().next() else {
+            return false;
+        };
+        if !f.form.seen(EDIT, request) {
+            return false;
+        }
+        match self.found(request, &record).await {
+            Ok(m) => paths(&f.value(&m)).iter().any(|p| p == path),
+            Err(_) => false,
+        }
+    }
+}
+
 /// Reads the value of a file field as a list.
 fn paths(v: &Value) -> Vec<String> {
     match v {
@@ -182,6 +203,21 @@ fn uploaded(request: &Request) -> Vec<String> {
 
 fn invalid(key: &str, text: &str) -> laravel::Error {
     InvalidInput::new().with(key, text).into()
+}
+
+/// The kinds of file that a browser runs, such as a page or an SVG with a script. They are
+/// taken only when the field names that kind exactly, never through "image/*".
+fn active(kind: &str) -> bool {
+    matches!(
+        kind.to_ascii_lowercase().as_str(),
+        "text/html"
+            | "image/svg+xml"
+            | "application/xhtml+xml"
+            | "text/xml"
+            | "application/xml"
+            | "text/javascript"
+            | "application/javascript"
+    )
 }
 
 fn accepts(kinds: &[&str], detected: &str, extension: &str) -> bool {
@@ -306,7 +342,10 @@ impl<M: Model> Resource<M> {
             file.content_type().unwrap_or(""),
             file.extension().unwrap_or(""),
         );
-        if !set.accept.is_empty() && !accepts(&set.accept, kind, extension) {
+        let exactly = set.accept.iter().any(|k| k.eq_ignore_ascii_case(kind));
+        if !set.accept.is_empty() && !accepts(&set.accept, kind, extension)
+            || active(kind) && !exactly
+        {
             return Err(invalid(
                 "file",
                 &crate::words::say(&request, "server.fileKind"),
@@ -327,24 +366,25 @@ impl<M: Model> Resource<M> {
         Ok(Json(body).into_response().with_status(201))
     }
 
-    /// Sends a stored file to those who see the screen. Only pictures are shown in the browser;
-    /// everything else is downloaded, so an uploaded page can't run on the panel's site.
-    pub(crate) fn file(&self, name: &str, request: &Request) -> laravel::Result<Response> {
-        let Some(set) = self
+    /// Sends a stored file of a record the visitor may see, or one they uploaded themselves.
+    /// Only pictures are shown in the browser; everything else is downloaded, so an uploaded
+    /// page can't run on the panel's site.
+    pub(crate) async fn file(&self, name: &str, request: &Request) -> laravel::Result<Response> {
+        let Some(f) = self
             .fields
             .iter()
-            .find(|f| f.key == name)
-            .and_then(|f| f.file.as_ref())
+            .find(|f| f.key == name && f.file.is_some())
         else {
             return Err(laravel::abort(404));
         };
+        let set = f.file.as_ref().expect("a file field");
         let path = all(request, "path").into_iter().next().unwrap_or_default();
         let inside = path
             .strip_prefix(self.dir_of(set))
             .and_then(|rest| rest.strip_prefix('/'))
             .is_some_and(|rest| !rest.is_empty());
         let clean = !path.contains("..") && !path.contains("//") && !path.contains('\\');
-        if !inside || !clean {
+        if !inside || !clean || !self.may_fetch(f, &path, request).await {
             return Err(laravel::abort(404));
         }
         let disk = match set.disk {

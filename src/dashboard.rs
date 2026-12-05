@@ -36,7 +36,11 @@ pub struct Widget {
     load: Load,
     screen: &'static str,
     links: Vec<Value>,
+    /// Whether the visitor may see a screen of the panel, for a list that opens one.
+    pub(crate) sees: Option<Sees>,
 }
+
+pub(crate) type Sees = Arc<dyn Fn(&Request, &str) -> bool + Send + Sync>;
 
 /// One number on the dashboard.
 pub struct Stat {
@@ -415,6 +419,7 @@ impl Widget {
             load: Arc::new(load),
             screen: "",
             links: Vec::new(),
+            sees: None,
         }
     }
 
@@ -485,7 +490,15 @@ impl Widget {
     }
 
     pub(crate) fn allowed(&self, request: &Request) -> bool {
-        allows(&self.gate, request, &format!("widget.{}", self.name)) && (self.allow)(request)
+        // A list that opens the records of a screen shows them only to those who may see it.
+        let screen = self.screen.is_empty()
+            || self
+                .sees
+                .as_ref()
+                .is_none_or(|sees| sees(request, self.screen));
+        screen
+            && allows(&self.gate, request, &format!("widget.{}", self.name))
+            && (self.allow)(request)
     }
 
     pub(crate) fn define(&self) -> Value {

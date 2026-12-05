@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::action::{Action, BoxFuture, execute};
 use crate::dashboard::Widget;
-use crate::form::{self, Item, Place};
+use crate::form::{self, EDIT, Item, Place};
 use crate::permission::{Gate, Permission, allows};
 use crate::plugin::{Installed, segment};
 use crate::resource::{Field, define_action, looks};
@@ -191,7 +191,7 @@ impl Page {
         let values: Map<String, Value> = form
             .fields
             .iter()
-            .filter(|f| !f.form.secret())
+            .filter(|f| !f.form.secret() && f.form.seen(EDIT, request))
             .map(|f| (f.key.into(), all.get(f.key).cloned().unwrap_or(Value::Null)))
             .collect();
         Ok(json!({ "values": values }))
@@ -204,6 +204,26 @@ impl Page {
         if !self.allowed(&request) || !self.can_save(&request) {
             return Err(laravel::abort(403));
         }
+        // What the visitor may not change stays as it was, and what is no field is dropped.
+        let closed: Vec<&Field<()>> = form
+            .fields
+            .iter()
+            .filter(|f| !f.form.open(EDIT, &request))
+            .collect();
+        let mut kept = Map::new();
+        if !closed.is_empty()
+            && let Value::Object(all) = (form.load)().await?
+        {
+            for f in closed.iter().filter(|f| !f.form.secret()) {
+                if let Some(v) = all.get(f.key) {
+                    kept.insert(f.key.into(), v.clone());
+                }
+            }
+        }
+        let mut request = request;
+        let keys = closed.iter().map(|f| f.key).collect();
+        let all = form.fields.iter().map(|f| f.key).collect();
+        form::guard(&mut request, keys, kept, all)?;
         let message = (form.save)(request).await?;
         Ok(json!({ "message": message }))
     }
@@ -359,7 +379,12 @@ impl Page {
         let mut v = json!({ "name": self.name, "label": self.label, "icon": self.icon, "group": self.group,
             "description": self.description, "actions": actions, "widgets": widgets });
         if let Some(form) = &self.form {
-            let fields: Vec<_> = form.fields.iter().map(|f| f.define(request)).collect();
+            let fields: Vec<_> = form
+                .fields
+                .iter()
+                .filter(|f| f.form.seen(EDIT, request))
+                .map(|f| f.define(request))
+                .collect();
             v["form"] = json!({
                 "fields": fields,
                 "items": Place::define(&form.places),

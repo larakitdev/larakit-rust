@@ -101,6 +101,12 @@ async fn role_conformance(app: Application) {
     run_cases(&app, "../protocol/conformance/roles.json").await;
 }
 
+/// What someone might do to get more than they were given.
+#[laravel::test(app = with_role_screen)]
+async fn attacks(app: Application) {
+    run_cases(&app, "../protocol/conformance/attacks.json").await;
+}
+
 async fn run_cases(app: &Application, file: &str) {
     let Some(cases) = protocol_file(file) else {
         return;
@@ -1430,6 +1436,7 @@ async fn uploads(app: Application) {
     disk.assert_exists(&path).await;
     let file = app
         .get(format!("/admin/api/posts/files/cover?path={path}"))
+        .with_session(serde_json::json!({ "larakit.uploads": mine.clone() }))
         .await;
     assert_eq!(file.status().as_u16(), 200);
     assert!(
@@ -1469,6 +1476,15 @@ async fn uploads(app: Application) {
     assert_eq!(changed.status().as_u16(), 200);
     disk.assert_missing(&path).await;
     disk.assert_exists(&next).await;
+    // Someone else gets a file only through a record they may see that has it.
+    for (record, want) in [("", 404), (id.as_str(), 200), ("1", 404)] {
+        let url = format!("/admin/api/posts/files/cover?path={next}&record={record}");
+        assert_eq!(
+            app.get(url).await.status().as_u16(),
+            want,
+            "record {record:?}"
+        );
+    }
     let gone = app
         .post(format!("/admin/api/posts/{id}/actions/delete"))
         .json(serde_json::json!({}))
@@ -1838,4 +1854,44 @@ async fn every_role_address_asks_permission(app: Application) {
         .await
         .json();
     assert!(panel["roles"].is_null());
+}
+
+static SHOP: std::sync::Mutex<Option<(String, bool, String)>> = std::sync::Mutex::new(None);
+
+/// A page form whose fields have rules for who sees and changes them.
+fn with_shop_form() -> Application {
+    let nothing = |_: &()| Value::Null;
+    let page = larakit::Page::new("shop", "Shop").form(
+        [
+            larakit::text_input("name", "Name", nothing),
+            larakit::toggle("open", "Open", |_: &()| false).allow_see(|_| false),
+            larakit::text_input("about", "About", nothing).allow_change(|_| false),
+        ],
+        || async { Ok(serde_json::json!({ "name": "shop", "open": true, "about": "kept" })) },
+        |input: app::SettingsInput| async move {
+            *SHOP.lock().unwrap() = Some((input.name, input.open, input.about));
+            Ok("Saved.".to_string())
+        },
+    );
+    app::configure_with(app::panel(|_| true).page(page))
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+/// What a visitor may not see isn't sent to them, and what they may not change, or what is no
+/// field, never reaches save.
+#[laravel::test(app = with_shop_form)]
+async fn page_form_keeps_field_rules(app: Application) {
+    let values: Value = app.get("/admin/api/shop/form").await.json();
+    assert_eq!(values["values"].get("open"), None);
+    assert_eq!(values["values"]["about"], "kept");
+    let save = app
+        .post("/admin/api/shop/form")
+        .json(serde_json::json!({ "name": "x", "open": false, "about": "evil", "extra": 1 }))
+        .await;
+    assert_eq!(save.status().as_u16(), 200);
+    let saved = SHOP.lock().unwrap().clone();
+    assert_eq!(saved, Some(("x".into(), true, "kept".into())));
 }

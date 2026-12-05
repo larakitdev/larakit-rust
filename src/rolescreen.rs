@@ -427,7 +427,7 @@ impl Screen {
                 &crate::words::say(request, "roles.chooseSomeone"),
             ));
         }
-        if me(request).as_deref() == Some(user) {
+        if me(request).is_some_and(|me| same_person(&me, user)) {
             return Err(laravel::abort_with(
                 laravel::http::StatusCode::FORBIDDEN,
                 crate::words::say(request, "roles.ownRoles"),
@@ -708,4 +708,10 @@ pub(crate) fn routes(route: &mut Router, path: &str, screen: Arc<Screen>) {
             }
         },
     );
+}
+
+/// Compares ids as a database may: a database that ignores case or trailing spaces would take
+/// "7 " for "7", so nobody gets past the rule about their own roles that way.
+pub(crate) fn same_person(a: &str, b: &str) -> bool {
+    !a.is_empty() && a.trim().eq_ignore_ascii_case(b.trim())
 }

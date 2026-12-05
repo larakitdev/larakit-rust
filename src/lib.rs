@@ -117,7 +117,8 @@ impl Middleware for Guard {
             .insert(words::Words(Some(Arc::new(messages))));
         let (api, page) = (
             request.path().starts_with(&*self.api),
-            request.path() == &*self.page,
+            // The router takes "/admin/" for "/admin", so the page keeps its policy there too.
+            request.path().trim_end_matches('/') == &*self.page,
         );
         if !(self.access)(&request) {
             return match &self.login {
@@ -470,7 +471,16 @@ impl Panel {
             widgets.push(widget.name);
             widget.check(&installed)?;
         }
-        let mut seen = vec!["panel", "dashboard", "plugins", "notifications"];
+        // "page" and "widget" start the permissions of pages and widgets, so a screen named so
+        // could share one.
+        let mut seen = vec![
+            "panel",
+            "dashboard",
+            "plugins",
+            "notifications",
+            "page",
+            "widget",
+        ];
         if self.roles.as_ref().is_some_and(|r| r.screen) {
             seen.push("roles");
         }
@@ -656,9 +666,14 @@ impl ServiceProvider for Panel {
             ),
         };
         let (layout, days) = (self.layout.clone(), self.dates);
+        let all = self.all_screens();
+        let sees: dashboard::Sees = Arc::new(move |request: &Request, name: &str| {
+            all.iter().any(|s| s.name() == name && s.visible(request))
+        });
         let mut widgets = self.all_widgets();
         for w in &mut widgets {
             w.gate = gate.clone();
+            w.sees = Some(sees.clone());
         }
         let widgets = Arc::new(widgets);
         let (name, path, screens) = (self.name.clone(), self.path.clone(), self.all_screens());
@@ -668,6 +683,9 @@ impl ServiceProvider for Panel {
         let mut own = self.pages.clone();
         for page in &mut own {
             page.bind(gate.clone());
+            for w in &mut page.widgets {
+                w.sees = Some(sees.clone());
+            }
         }
         let own = Arc::new(own);
         let locale = self.locale.clone();

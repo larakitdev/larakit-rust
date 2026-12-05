@@ -37,6 +37,12 @@ impl<M: Send + 'static> Action<M> {
                 f.key
             );
         }
+        if let Some(f) = fields.iter().find(|f| !f.form.plain()) {
+            panic!(
+                "larakit: action {name}: field {} of an action's form is for everyone who may run it, so it can't have allow_see, allow_change, hidden_on or disabled_on",
+                f.key
+            );
+        }
         let kinds = fields.iter().map(|f| f.kind).collect();
         let rich = rich_keys(&fields);
         let run = Arc::new(run);

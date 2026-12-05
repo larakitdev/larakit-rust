@@ -126,7 +126,7 @@ pub(crate) async fn save(
         return Ok(());
     }
     let me = request.extension::<Granted>().and_then(|g| g.id.clone());
-    if me.as_deref() == Some(user) {
+    if me.is_some_and(|me| crate::rolescreen::same_person(&me, user)) {
         return Err(invalid(key, &crate::words::say(request, "roles.ownRoles")));
     }
     for name in give {
