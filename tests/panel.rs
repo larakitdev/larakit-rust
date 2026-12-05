@@ -116,6 +116,12 @@ async fn attacks(app: Application) {
 }
 
 async fn run_cases(app: &Application, file: &str) {
+    run_cases_keeping(app, file, false).await;
+}
+
+/// Runs the cases, sending back the cookies of the answers when `keep` is set, as a browser does.
+async fn run_cases_keeping(app: &Application, file: &str, keep: bool) {
+    let mut jar = std::collections::HashMap::<String, String>::new();
     let Some(cases) = protocol_file(file) else {
         return;
     };
@@ -146,10 +152,28 @@ async fn run_cases(app: &Application, file: &str) {
             other => panic!("{other}"),
         };
         let mut request = request.header("accept", "application/json");
+        for (name, value) in &jar {
+            request = request.cookie(name, value);
+        }
         for (key, value) in case["headers"].as_object().into_iter().flatten() {
             request = request.header(key, fill(value.as_str().unwrap()));
         }
         let response = request.await;
+        if keep {
+            for set in response.headers().get_all("set-cookie") {
+                let name = set
+                    .to_str()
+                    .unwrap_or_default()
+                    .split('=')
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned();
+                match response.cookie(&name) {
+                    Some(value) if !value.is_empty() => jar.insert(name, value),
+                    _ => jar.remove(&name),
+                };
+            }
+        }
         let status = response.status().as_u16();
         if u64::from(status) != case["status"].as_u64().unwrap() {
             problems.push(format!("{name}: status {status}, want {}", case["status"]));
@@ -3059,4 +3083,216 @@ fn new_form_fields_and_groups_are_checked() {
         )
         .check();
     assert_eq!(good_page, Ok(()));
+}
+
+mod members {
+    use laravel::auth::{Authenticatable, RememberToken};
+    use laravel::hash::PasswordHash;
+    use laravel::model::model;
+    use laravel::time::Timestamp;
+
+    /// Someone who signs in to the test panel with an email and a password.
+    #[model]
+    #[derive(Authenticatable)]
+    pub struct Member {
+        pub id: i64,
+        pub name: String,
+        pub email: String,
+        #[serde(skip)]
+        pub password: PasswordHash,
+        #[serde(skip)]
+        pub remember_token: Option<RememberToken>,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+    }
+}
+
+laravel::db::migrations!(fn member_migrations = "tests/auth_migrations");
+
+/// The test panel with its own sign-in page, for members.
+fn signing_in(pages: larakit::AuthPages) -> Application {
+    app::configure_with(app::panel_of(|r| larakit::user_id(r).is_some(), false).auth(pages))
+        .with_migrations(member_migrations())
+        .with_auth(|auth, _| {
+            auth.session::<laravel::model::Users<members::Member>>();
+        })
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+fn with_auth() -> Application {
+    signing_in(larakit::auth::<members::Member>())
+}
+
+/// Ada and Bob, who both sign in with "password".
+async fn seed_members() {
+    let password = laravel::hash::make("password").await.unwrap();
+    for (name, email) in [("Ada", "ada@example.com"), ("Bob", "bob@example.com")] {
+        laravel::db::table("members")
+            .insert(
+                laravel::db::Values::new()
+                    .set("name", name)
+                    .set("email", email)
+                    .set("password", password.as_ref().to_owned())
+                    .set("created_at", laravel::time::Timestamp::now())
+                    .set("updated_at", laravel::time::Timestamp::now()),
+            )
+            .await
+            .unwrap();
+    }
+}
+
+#[laravel::test(app = with_auth)]
+async fn auth_conformance(app: Application) {
+    seed_members().await;
+    run_cases_keeping(&app, "../protocol/conformance/auth.json", true).await;
+}
+
+#[laravel::test(app = with_auth)]
+async fn guests_go_to_the_sign_in_page(app: Application) {
+    seed_members().await;
+    app.get("/admin").await.assert_redirect_to("/admin/login");
+    let page = app.get("/admin/login").await;
+    page.assert_status(200)
+        .assert_see_html(r#"data-auth="login""#)
+        .assert_see_html(r#"data-path="/admin""#)
+        .assert_header_contains("content-security-policy", "frame-ancestors 'none'");
+    let signed = app
+        .post("/admin/api/auth/login")
+        .json(serde_json::json!({ "email": "ada@example.com", "password": "password" }))
+        .await;
+    signed.assert_status(200);
+    app.get("/admin")
+        .with_cookies_from(&signed)
+        .await
+        .assert_status(200);
+    // Signed in, the sign-in page goes to the panel.
+    app.get("/admin/login")
+        .with_cookies_from(&signed)
+        .await
+        .assert_redirect_to("/admin");
+    let out = app.post("/admin/logout").with_cookies_from(&signed).await;
+    out.assert_redirect_to("/admin/login");
+    app.get("/admin")
+        .with_cookies_from(&out)
+        .await
+        .assert_redirect_to("/admin/login");
+}
+
+fn with_moved_auth() -> Application {
+    signing_in(larakit::auth::<members::Member>().path("/sign-in"))
+}
+
+#[laravel::test(app = with_moved_auth)]
+async fn the_sign_in_page_can_move(app: Application) {
+    app.get("/admin").await.assert_redirect_to("/sign-in");
+    app.get("/sign-in").await.assert_status(200);
+    app.get("/admin/api/panel")
+        .header("accept", "application/json")
+        .await
+        .assert_status(401)
+        .assert_json_path("login", "/sign-in");
+}
+
+#[laravel::test(app = with_auth)]
+async fn a_password_is_reset_by_email(app: Application) {
+    seed_members().await;
+    let mails = laravel::mail::fake();
+    app.post("/admin/api/auth/forgot")
+        .json(serde_json::json!({ "email": "ada@example.com" }))
+        .await
+        .assert_status(200);
+    let sent = mails.queued::<laravel::auth::ResetPasswordEmail>();
+    assert_eq!(sent.len(), 1);
+    let link = sent[0].mailable().url.clone();
+    let path = link
+        .split_once("/admin/")
+        .map(|(_, p)| format!("/admin/{p}"))
+        .unwrap();
+    assert!(
+        path.starts_with("/admin/reset-password/") && path.ends_with("?email=ada%40example.com"),
+        "{link}"
+    );
+    app.get(&path).await.assert_status(200);
+    let token = path
+        .trim_start_matches("/admin/reset-password/")
+        .split('?')
+        .next()
+        .unwrap()
+        .to_owned();
+    let reset = |password: &str| {
+        app.post("/admin/api/auth/reset")
+            .header("accept", "application/json")
+            .json(serde_json::json!({ "email": "ada@example.com", "token": token, "password": password, "password_confirmation": password }))
+    };
+    reset("new-password")
+        .await
+        .assert_status(200)
+        .assert_json_path("redirect", "/admin/login");
+    // The link works once.
+    reset("other-password").await.assert_status(422);
+    let sign_in = |password: &str| {
+        app.post("/admin/api/auth/login")
+            .header("accept", "application/json")
+            .json(serde_json::json!({ "email": "ada@example.com", "password": password }))
+    };
+    sign_in("password").await.assert_status(422);
+    sign_in("new-password").await.assert_status(200);
+    // An unknown email gets the same answer, and no email.
+    app.post("/admin/api/auth/forgot")
+        .json(serde_json::json!({ "email": "nobody@example.com" }))
+        .await
+        .assert_status(200);
+    assert_eq!(mails.queued::<laravel::auth::ResetPasswordEmail>().len(), 1);
+}
+
+fn with_plain_auth() -> Application {
+    signing_in(
+        larakit::auth::<members::Member>()
+            .no_password_reset()
+            .no_profile(),
+    )
+}
+
+#[laravel::test(app = with_plain_auth)]
+async fn without_password_reset(app: Application) {
+    seed_members().await;
+    app.get("/admin/api/auth")
+        .await
+        .assert_status(200)
+        .assert_json_path("reset", false);
+    app.post("/admin/api/auth/forgot")
+        .json(serde_json::json!({ "email": "ada@example.com" }))
+        .await
+        .assert_status(404);
+    let signed = app
+        .post("/admin/api/auth/login")
+        .json(serde_json::json!({ "email": "ada@example.com", "password": "password" }))
+        .await;
+    signed.assert_status(200);
+    app.get("/admin/api/profile")
+        .with_cookies_from(&signed)
+        .await
+        .assert_status(404);
+    let panel = app.get("/admin/api/panel").with_cookies_from(&signed).await;
+    assert!(panel.json().get("profile").is_none());
+}
+
+#[test]
+fn auth_takes_the_place_of_login() {
+    let panel = || Panel::new("x", "/admin", |_| true);
+    let problem = panel()
+        .login("/login")
+        .auth(larakit::auth::<members::Member>())
+        .check()
+        .unwrap_err();
+    assert!(problem.contains("login"), "{problem}");
+    assert!(
+        panel()
+            .auth(larakit::auth::<members::Member>().path("/admin"))
+            .check()
+            .is_err()
+    );
 }
