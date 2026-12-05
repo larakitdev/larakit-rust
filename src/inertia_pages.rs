@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use laravel::http::{IntoResponse, Redirect, Request, Response};
-use laravel::inertia;
+use laravel::inertia::{self, IntoProp};
 use laravel::model::Model;
 use laravel::routing::{Params, Router};
 use serde_json::{Map, Value, json};
@@ -147,32 +147,36 @@ async fn list_page<M: Model>(
     modal: Value,
 ) -> laravel::Result<Response> {
     let table = s.index(&request).await?;
-    // The panel and the screen change only with a deploy or a permission, so a partial reload of the table
-    // leaves them out.
+    // The panel and the screen change only with a deploy, a permission or the language, so a partial reload of
+    // the table leaves them out, and a visit to another page sends them only to a browser that doesn't hold them.
     let wanted = asked(&request);
-    let screen = if wanted("screen") {
-        s.define(&request)
-    } else {
-        Value::Null
-    };
+    let screen = wanted("screen").then(|| s.define(&request));
     let query = list_query(&request);
-    let larakit = if wanted("larakit") {
-        panel(request).await?
-    } else {
-        Value::Null
+    let larakit = match wanted("larakit") {
+        true => Some(panel(request).await?),
+        false => None,
     };
-    let mut props = Map::new();
-    if wanted("larakit") {
-        props.insert("larakit".into(), larakit);
+    let mut props = inertia::Props::new();
+    if let Some(larakit) = larakit {
+        props.insert("larakit", once("larakit", larakit));
     }
-    if wanted("screen") {
-        props.insert("screen".into(), screen);
+    if let Some(screen) = screen {
+        props.insert("screen", once("screen", screen));
     }
-    props.insert("path".into(), json!(path));
-    props.insert("table".into(), table);
-    props.insert("query".into(), query);
-    props.insert("modal".into(), modal);
-    Ok(inertia::render(INDEX_PAGE, Value::Object(props)).into_response())
+    props.insert("path", path);
+    props.insert("table", table);
+    props.insert("query", query);
+    props.insert("modal", modal);
+    Ok(inertia::render(INDEX_PAGE, props).into_response())
+}
+
+/// A prop the browser keeps across visits. Its key is a fingerprint of what it says, so a browser that holds
+/// another visitor's menu, another language or an older deploy is sent it again, while one that holds this very
+/// value gets only the key.
+fn once(name: &str, value: Value) -> inertia::Prop {
+    let raw = serde_json::to_vec(&value).unwrap_or_default();
+    let key = format!("{name}:{}", &crate::hash::sha256_hex(&raw)[..16]);
+    value.into_prop().once_as(key)
 }
 
 /// Whether a prop is asked for: a partial reload names the props it wants.

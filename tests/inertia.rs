@@ -68,6 +68,55 @@ async fn the_list_is_an_inertia_page(app: Application) {
         .equals("query.filters.status", "draft");
 }
 
+/// The panel and the screen go to a browser once: a later visit that says it holds them gets only their keys, and
+/// the browser keeps its own. A key is a fingerprint of the value, so a browser that holds another one is sent it.
+#[laravel::test(app = create)]
+async fn the_panel_and_the_screen_are_sent_once(app: Application) {
+    let visit = |path: &'static str, held: String| {
+        let app = &app;
+        async move {
+            let mut request = app.get(path).header("x-inertia", "true");
+            if !held.is_empty() {
+                request = request.header("x-inertia-except-once-props", held);
+            }
+            let res = request.await;
+            res.assert_ok();
+            res.json()
+        }
+    };
+    let keys = once_keys(&visit("/admin/posts", String::new()).await);
+    assert!(
+        keys.len() == 2 && keys[0].starts_with("larakit:") && keys[1].starts_with("screen:"),
+        "the once props are {keys:?}, want a larakit and a screen key"
+    );
+    // The same visitor gets the same keys, so the browser's copy holds.
+    assert_eq!(
+        once_keys(&visit("/admin/posts/2/edit", String::new()).await),
+        keys
+    );
+    let page = visit("/admin/posts?page=2", keys.join(",")).await;
+    assert!(page["props"].get("larakit").is_none() && page["props"].get("screen").is_none());
+    assert_eq!(page["props"]["table"]["page"], json!(2));
+    assert_eq!(once_keys(&page), keys, "the browser keeps its copies");
+    // A browser that holds another panel, such as another visitor's, is sent this one.
+    let page = visit(
+        "/admin/posts",
+        format!("larakit:0000000000000000,{}", keys[1]),
+    )
+    .await;
+    assert_eq!(page["props"]["larakit"]["name"], json!("Larakit"));
+    assert!(page["props"].get("screen").is_none());
+}
+
+fn once_keys(page: &Value) -> Vec<String> {
+    let mut keys: Vec<String> = page["onceProps"]
+        .as_object()
+        .map(|once| once.keys().cloned().collect())
+        .unwrap_or_default();
+    keys.sort();
+    keys
+}
+
 /// The form opens as a modal at its own address, for a new record and for one that exists.
 #[laravel::test(app = create)]
 async fn the_form_is_a_modal_at_its_own_address(app: Application) {
@@ -248,4 +297,110 @@ async fn files_go_through_their_own_endpoint(app: Application) {
         .header("accept", ACCEPT)
         .await
         .assert_redirect_back_with_errors(&["cover"]);
+}
+
+/// The Inertia pages of conformance/pages.json, which go/pages_test.go writes: Go and Rust send the same page for
+/// the same data. What differs from one run to the next, such as the time a post was made, is masked first.
+#[laravel::test(app = create)]
+async fn pages_conformance(app: Application) {
+    let Ok(file) = std::fs::read_to_string("../protocol/conformance/pages.json") else {
+        eprintln!("skipped: the protocol files are in the Larakit repository");
+        return;
+    };
+    let cases: Value = serde_json::from_str(&file).unwrap();
+    let mut held = String::new();
+    let mut problems = Vec::new();
+    for case in cases.as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let mut request = app
+            .get(format!("/admin{}", case["path"].as_str().unwrap()))
+            .header("x-inertia", "true")
+            .header("accept", ACCEPT);
+        if let Some(headers) = case["headers"].as_object() {
+            for (key, value) in headers {
+                request = request.header(
+                    key.as_str(),
+                    value.as_str().unwrap().replace("$once", &held),
+                );
+            }
+        }
+        let res = request.await;
+        res.assert_ok();
+        let page = res.json();
+        if held.is_empty() {
+            held = once_keys(&page).join(",");
+        }
+        let got = mask_page(page, "");
+        if let Some(at) = first_difference(&case["page"], &got, "page") {
+            problems.push(format!("{name}: {at} differs; the whole page is\n{got}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n\n"));
+}
+
+/// Replaces what differs from one run to the next: times, a record's version, the hash of an asset and the
+/// fingerprint in a once prop's key.
+fn mask_page(value: Value, key: &str) -> Value {
+    let is_hex = |s: &str, len: usize| s.len() == len && s.bytes().all(|b| b.is_ascii_hexdigit());
+    match value {
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(k, item)| {
+                    let k = match k.split_once(':') {
+                        Some((name, print)) if key == "onceProps" && is_hex(print, 16) => {
+                            format!("{name}:*")
+                        }
+                        _ => k,
+                    };
+                    let item = mask_page(item, &k);
+                    (k, item)
+                })
+                .collect(),
+        ),
+        Value::Array(list) => {
+            Value::Array(list.into_iter().map(|item| mask_page(item, key)).collect())
+        }
+        Value::String(s) if (key == "created_at" || key == "updated_at") && !s.is_empty() => {
+            json!("*")
+        }
+        Value::String(s) if key == "version" && is_hex(&s, 64) => json!("*"),
+        Value::String(s) => {
+            let mut out = String::new();
+            let mut rest = s.as_str();
+            while let Some(at) = rest.find("?id=") {
+                out.push_str(&rest[..at + 4]);
+                rest = &rest[at + 4..];
+                let end = rest
+                    .find(|c: char| !c.is_ascii_hexdigit())
+                    .unwrap_or(rest.len());
+                out.push_str(if end > 0 { "*" } else { "" });
+                rest = &rest[end..];
+            }
+            out.push_str(rest);
+            Value::String(out)
+        }
+        other => other,
+    }
+}
+
+/// Where two JSON values first differ.
+fn first_difference(want: &Value, got: &Value, at: &str) -> Option<String> {
+    match (want, got) {
+        (Value::Object(w), Value::Object(g)) => {
+            let mut keys: Vec<&String> = w.keys().chain(g.keys()).collect();
+            keys.sort();
+            keys.dedup();
+            keys.into_iter().find_map(|k| match (w.get(k), g.get(k)) {
+                (Some(wv), Some(gv)) => first_difference(wv, gv, &format!("{at}.{k}")),
+                _ => Some(format!("{at}.{k}")),
+            })
+        }
+        (Value::Array(w), Value::Array(g)) if w.len() == g.len() => w
+            .iter()
+            .zip(g)
+            .enumerate()
+            .find_map(|(i, (wv, gv))| first_difference(wv, gv, &format!("{at}.{i}"))),
+        _ if want == got => None,
+        _ => Some(at.to_owned()),
+    }
 }
