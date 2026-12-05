@@ -21,24 +21,8 @@ const MAX_PAGE_SIZE: u64 = 500;
 const BULK_NAMED: usize = 500;
 const FOUND: usize = 5;
 
-const FOLD: [(&str, &str); 9] = [
-    ("I", "i"),
-    ("İ", "i"),
-    ("ı", "i"),
-    ("Ç", "ç"),
-    ("Ğ", "ğ"),
-    ("Ö", "ö"),
-    ("Ş", "ş"),
-    ("Ü", "ü"),
-    ("\u{307}", ""),
-];
-
 fn fold_lower(text: &str) -> String {
-    let mut out = text.to_owned();
-    for (from, to) in FOLD {
-        out = out.replace(from, to);
-    }
-    out.to_lowercase()
+    crate::resource::fold_turkish(text).to_lowercase()
 }
 
 fn dig_value<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
