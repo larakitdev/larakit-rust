@@ -46,6 +46,8 @@ pub struct ActionMeta {
     pub submit_label: &'static str,
     /// Custom label for the modal cancel button.
     pub cancel_label: &'static str,
+    /// The application's component for the button, its data and its key.
+    pub(crate) custom: crate::custom::Custom,
 }
 
 impl ActionMeta {
@@ -66,6 +68,7 @@ impl ActionMeta {
             modal_width: "",
             submit_label: "",
             cancel_label: "",
+            custom: crate::custom::Custom::default(),
         }
     }
 
@@ -107,10 +110,14 @@ impl ActionMeta {
         if !self.cancel_label.is_empty() {
             v["cancelLabel"] = self.cancel_label.into();
         }
+        if let Some(v) = v.as_object_mut() {
+            self.custom.define(v);
+        }
         v
     }
 
     pub(crate) fn check(&self, kind: &str) -> Result<(), String> {
+        self.custom.check(&format!("{kind} {}", self.name))?;
         crate::resource::looks(
             kind,
             self.name,
@@ -196,6 +203,8 @@ macro_rules! action_builders {
     ($($ty:ident),+ $(,)?) => {
         $(
             impl<M: 'static> $ty<M> {
+                crate::custom::custom_methods!(meta.custom);
+
                 /// Asks a question before running.
                 pub fn confirm(mut self, question: &'static str) -> Self {
                     self.meta.confirm = question;

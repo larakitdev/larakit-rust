@@ -159,7 +159,7 @@ pub struct Column<M> {
     pub(crate) key: &'static str,
     pub(crate) label: &'static str,
     pub(crate) kind: &'static str,
-    pub(crate) props: Option<Value>,
+    pub(crate) custom: crate::custom::Custom,
     pub(crate) read: Read<M>,
     pub(crate) look: Look<M>,
     pub(crate) sort: Option<Sort>,
@@ -180,7 +180,7 @@ pub fn text<M, V: Into<Value>>(
         key,
         label,
         kind: "text",
-        props: None,
+        custom: crate::custom::Custom::default(),
         read: Arc::new(move |m| read(m).into()),
         look: Look::default(),
         sort: None,
@@ -254,11 +254,7 @@ pub fn custom<M, V: Into<Value>>(
 }
 
 impl<M> Column<M> {
-    /// Sets what the component gets besides the value. `props` is a JSON object.
-    pub fn props(mut self, props: Value) -> Self {
-        self.props = Some(props);
-        self
-    }
+    crate::custom::custom_methods!(custom);
 }
 
 impl<M: Model> Column<M> {
@@ -310,7 +306,7 @@ pub struct Field<M> {
     pub(crate) kind: &'static str,
     pub(crate) choosing: Choosing,
     pub(crate) start: Option<Value>,
-    pub(crate) props: Option<Value>,
+    pub(crate) custom: crate::custom::Custom,
     pub(crate) form: Form,
     pub(crate) read: Read<M>,
     pub(crate) file: Option<FileSettings>,
@@ -331,7 +327,7 @@ pub(crate) fn field<M, V: Into<Value>>(
         kind,
         choosing: Choosing::default(),
         start: None,
-        props: None,
+        custom: crate::custom::Custom::default(),
         form: Form::default(),
         read: Arc::new(move |m| read(m).into()),
         file: None,
@@ -376,11 +372,7 @@ pub fn custom_field<M, V: Into<Value>>(
 }
 
 impl<M> Field<M> {
-    /// Sets what the component gets besides the value. `props` is a JSON object.
-    pub fn props(mut self, props: Value) -> Self {
-        self.props = Some(props);
-        self
-    }
+    crate::custom::custom_methods!(custom);
 
     pub(crate) fn icons(&self) -> Vec<&'static str> {
         let mut out: Vec<&'static str> = self
@@ -405,6 +397,7 @@ impl<M> Field<M> {
 
     pub(crate) fn check(&self) -> Result<(), String> {
         self.choosing.check(self.key, self.kind)?;
+        self.custom.check(&format!("field {}", self.key))?;
         self.form.check(self.key, self.kind, self.start.is_some())?;
         if self.kind == "repeater" || self.repeater.is_some() {
             if self.kind != "repeater" {
@@ -482,8 +475,8 @@ impl<M> Field<M> {
                 v["look"] = json!({ "fields": defined });
             }
         }
-        if let Some(props) = &self.props {
-            v["props"] = props.clone();
+        if let Some(v) = v.as_object_mut() {
+            self.custom.define(v);
         }
         v
     }
@@ -1265,7 +1258,20 @@ impl<M: Model> Screen for Resource<M> {
     }
 
     fn components(&self) -> Vec<String> {
-        Place::components(&self.places)
+        let parts = self
+            .columns
+            .iter()
+            .map(|c| c.custom.component)
+            .chain(self.fields.iter().map(|f| f.custom.component))
+            .chain(self.all_actions().map(|a| a.custom.component))
+            .chain(self.all_bulk().map(|a| a.custom.component))
+            .chain(self.headers.iter().map(|a| a.custom.component))
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned);
+        let mut out: Vec<String> = parts.chain(Place::components(&self.places)).collect();
+        out.sort();
+        out.dedup();
+        out
     }
 
     fn icons(&self) -> Vec<&'static str> {

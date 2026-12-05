@@ -6,6 +6,7 @@ mod bar;
 mod choice;
 mod column;
 mod commands;
+mod custom;
 mod dashboard;
 mod data;
 mod dates;
@@ -132,6 +133,8 @@ pub struct Panel {
     auth: Option<auth::AuthPages>,
     csp: String,
     locale: locale::LocaleConfig,
+    /// The application's components for parts of the layout, such as `brand` → `PanelBrand`.
+    parts: BTreeMap<&'static str, &'static str>,
 }
 
 #[derive(Clone)]
@@ -151,6 +154,17 @@ struct Guard {
 }
 
 /// The policy of the panel's page: only its own scripts, and nothing may frame it.
+/// The parts of the panel's layout that [`Panel::part`] can give to the application's own component.
+pub const LAYOUT_PARTS: [&str; 7] = [
+    "brand",
+    "nav",
+    "topbar",
+    "header",
+    "empty",
+    "pagination",
+    "toast",
+];
+
 pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 impl Guard {
@@ -283,6 +297,7 @@ impl Panel {
             logout: None,
             auth: None,
             csp: CSP.into(),
+            parts: BTreeMap::new(),
             locale: locale::LocaleConfig::default(),
         }
     }
@@ -345,6 +360,15 @@ impl Panel {
         f: impl Fn(&Request, &str) -> HashMap<String, String> + Send + Sync + 'static,
     ) -> Self {
         self.locale.translations_by = Some(Arc::new(f));
+        self
+    }
+
+    /// Draws a part of the panel's layout with the application's own React component:
+    /// `.part("brand", "PanelBrand")` is `resources/js/larakit/components/PanelBrand.tsx`. The parts are
+    /// [`LAYOUT_PARTS`]. The component gets what Larakit's own drawing gets, with that drawing as `Default`.
+    /// `larakit:doctor` checks that the file is there.
+    pub fn part(mut self, part: &'static str, component: &'static str) -> Self {
+        self.parts.insert(part, component);
         self
     }
 
@@ -586,6 +610,18 @@ impl Panel {
         {
             return Err(format!("larakit: invalid panel path {:?}", self.path));
         }
+        for (part, component) in &self.parts {
+            if !LAYOUT_PARTS.contains(part) {
+                return Err(format!(
+                    "larakit: there is no part {part:?} of the layout; there are {}",
+                    LAYOUT_PARTS.join(", ")
+                ));
+            }
+            custom::check(&format!("part {part}"), component, None, "")?;
+            if component.is_empty() {
+                return Err(format!("larakit: part {part}: name its component"));
+            }
+        }
         let installed = Installed::new(&self.plugins)?;
         self.theme.resolve(&installed.presets)?;
         self.layout.check()?;
@@ -776,7 +812,12 @@ impl ServiceProvider for Panel {
             gated: self.can.is_some(),
             roles: self.roles.is_some(),
             csp: self.csp.clone(),
-            components: self.screens.iter().flat_map(|s| s.components()).collect(),
+            components: self
+                .screens
+                .iter()
+                .flat_map(|s| s.components())
+                .chain(self.parts.values().map(|c| (*c).to_owned()))
+                .collect(),
         });
         app.commands()
             .add::<commands::MakeUser>()
@@ -859,6 +900,7 @@ impl ServiceProvider for Panel {
             self.login_path().unwrap_or_else(|| "/".into()),
         );
         let (logo, logo_dark, icons) = (self.logo, self.logo_dark, self.icons.clone());
+        let parts = json!(self.parts);
         let favicon = match self.favicon {
             "" => String::new(),
             path => format!(
@@ -1060,6 +1102,7 @@ impl ServiceProvider for Panel {
                         "pages": pages,
                         "plugins": plugins,
                         "protocol": 1, "name": name, "theme": theme, "layout": layout, "dates": days,
+                        "parts": parts,
                         "dashboard": widgets.iter().filter(|w| w.allowed(&request)).map(|w| w.define(&request)).collect::<Vec<_>>(),
                     });
                     let bar_actions: Vec<_> = panel_topbar_actions
