@@ -81,6 +81,7 @@ pub fn file_upload<M, V: Into<Value>>(
     read: impl Fn(&M) -> V + Send + Sync + 'static,
 ) -> Field<M> {
     Field {
+        roles: false,
         file: Some(FileSettings {
             accept: Vec::new(),
             max_size: 10240,

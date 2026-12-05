@@ -9,7 +9,7 @@ use laravel::validation::InvalidInput;
 
 use crate::action::BoxFuture;
 use crate::permission::{Gate, twice};
-use crate::rolescreen::People;
+use crate::rolescreen::{People, Screen};
 
 type FindUser = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Option<String>>> + Send + Sync>;
 type FindSuper = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<bool>> + Send + Sync>;
@@ -87,9 +87,10 @@ impl Roles {
     }
 
     /// Reads what the visitor was given, once for the request. If it can't be read, nothing is.
-    pub(crate) async fn grant(&self, request: Request) -> Request {
+    pub(crate) async fn grant(&self, request: Request, screen: Option<Arc<Screen>>) -> Request {
         let (request, copy) = twice(request);
-        let granted = self.granted(copy).await.unwrap_or_default();
+        let mut granted = self.granted(copy).await.unwrap_or_default();
+        granted.screen = screen;
         let mut request = request.into_http();
         request.extensions_mut().insert(granted);
         Request::from_http(request)
@@ -103,8 +104,8 @@ impl Roles {
         {
             return Ok(Granted {
                 all: true,
-                names: Arc::default(),
                 id,
+                ..Granted::default()
             });
         }
         let Some(id) = id else {
@@ -120,9 +121,9 @@ impl Roles {
             .map(|row| row.try_get::<String>("permission"))
             .collect::<laravel::Result<HashSet<_>>>()?;
         Ok(Granted {
-            all: false,
             names: Arc::new(names),
             id: Some(id),
+            ..Granted::default()
         })
     }
 
@@ -142,6 +143,8 @@ pub(crate) struct Granted {
     pub(crate) all: bool,
     pub(crate) names: Arc<HashSet<String>>,
     pub(crate) id: Option<String>,
+    /// The panel's Roles screen, for the roles field.
+    pub(crate) screen: Option<Arc<Screen>>,
 }
 
 /// A named set of permissions.

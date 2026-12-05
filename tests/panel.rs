@@ -77,11 +77,22 @@ fn with_role_screen() -> Application {
     .screen()
     // The users of the test app have no email.
     .people("users", "name", "name");
-    app::configure_with(app::panel(|_| true).roles(roles))
+    app::configure_with(app::panel(|_| true).screen(app::users()).roles(roles))
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database())
         .refresh_database()
         .create()
+}
+
+#[test]
+fn the_roles_field_needs_the_roles_screen() {
+    let roles = || larakit::Roles::new(|_: Request| async { Ok(None) });
+    let panel = || Panel::new("x", "/admin", |_| true).screen(app::users());
+    let problem = panel().check().unwrap_err();
+    assert!(problem.contains("needs roles with a screen"), "{problem}");
+    let problem = panel().roles(roles()).check().unwrap_err();
+    assert!(problem.contains("needs roles with a screen"), "{problem}");
+    panel().roles(roles().screen()).check().unwrap();
 }
 
 #[laravel::test(app = with_role_screen)]

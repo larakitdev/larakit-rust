@@ -534,6 +534,7 @@ pub fn radio<M, V: Into<Value>>(
     read: impl Fn(&M) -> V + Send + Sync + 'static,
 ) -> Field<M> {
     Field {
+        roles: false,
         kind: "radio",
         ..select(key, label, options, read)
     }
@@ -547,6 +548,7 @@ pub fn toggle_buttons<M, V: Into<Value>>(
     read: impl Fn(&M) -> V + Send + Sync + 'static,
 ) -> Field<M> {
     Field {
+        roles: false,
         kind: "buttons",
         ..select(key, label, options, read)
     }
@@ -561,6 +563,7 @@ pub fn checkbox_list<M, V: Into<Value>>(
     read: impl Fn(&M) -> V + Send + Sync + 'static,
 ) -> Field<M> {
     Field {
+        roles: false,
         kind: "checkboxes",
         ..select(key, label, options, read)
     }

@@ -103,7 +103,7 @@ impl Screen {
 
     /// Whether the visitor has every permission of a role, which they need to change it. A
     /// permission the panel no longer has opens nothing, so it doesn't count.
-    fn holds_all(&self, request: &Request, names: &[String]) -> bool {
+    pub(crate) fn holds_all(&self, request: &Request, names: &[String]) -> bool {
         names.iter().all(|n| !self.known(n) || mine(request, n))
     }
 
@@ -411,7 +411,7 @@ async fn role_id(name: &str) -> laravel::Result<Option<i64>> {
     row.map(|row| row.try_get::<i64>("id")).transpose()
 }
 
-async fn permissions_of(id: i64) -> laravel::Result<Vec<String>> {
+pub(crate) async fn permissions_of(id: i64) -> laravel::Result<Vec<String>> {
     let rows = db::query!(
         "SELECT permission FROM larakit_role_permissions WHERE role_id = {id} ORDER BY permission"
     )

@@ -356,6 +356,8 @@ pub struct Field<M> {
     pub(crate) form: Form,
     pub(crate) read: Read<M>,
     pub(crate) file: Option<FileSettings>,
+    /// A roles field, whose value is kept with the roles, not in the model.
+    pub(crate) roles: bool,
 }
 
 pub(crate) fn field<M, V: Into<Value>>(
@@ -365,6 +367,7 @@ pub(crate) fn field<M, V: Into<Value>>(
     read: impl Fn(&M) -> V + Send + Sync + 'static,
 ) -> Field<M> {
     Field {
+        roles: false,
         key,
         label,
         kind,
@@ -423,6 +426,10 @@ impl<M> Field<M> {
         let mut v = json!({ "key": self.key, "label": self.label, "type": self.kind });
         if !self.choosing.options.is_empty() {
             v["options"] = self.choosing.options.iter().map(Choice::define).collect();
+        }
+        if self.roles {
+            let choices = request.extension::<crate::rolesfield::RoleChoices>();
+            v["options"] = json!(choices.map(|c| c.0.clone()).unwrap_or_default());
         }
         let new = self
             .choosing
@@ -927,17 +934,42 @@ impl<M: Model> Resource<M> {
     }
 
     /// Reads the form values that this visitor sees, and a version that changes with them.
-    fn state(&self, request: &Request, m: &M) -> (String, Value) {
+    fn state(&self, request: &Request, m: &M, roles: &Value) -> (String, Value) {
         let values: Map<String, Value> = self
             .fields
             .iter()
             .filter(|f| f.form.seen(EDIT, request) && !f.form.secret())
-            .map(|f| (f.key.into(), f.value(m)))
+            .map(|f| {
+                (
+                    f.key.into(),
+                    if f.roles { roles.clone() } else { f.value(m) },
+                )
+            })
             .collect();
         let values = Value::Object(values);
         let mut hash = DefaultHasher::new();
         values.to_string().hash(&mut hash);
         (format!("{:016x}", hash.finish()), values)
+    }
+
+    /// The roles of a record, for a roles field. Without one, nothing is read.
+    async fn roles_of(&self, m: &M) -> laravel::Result<Value> {
+        if !self.fields.iter().any(|f| f.roles) {
+            return Ok(Value::Null);
+        }
+        crate::rolesfield::value(&M::META.key.get(m).to_string()).await
+    }
+
+    /// What the form sent for a roles field, if it has one and sent it.
+    fn sent_roles(
+        &self,
+        request: &Request,
+    ) -> laravel::Result<Option<(&'static str, Vec<String>)>> {
+        let Some(field) = self.fields.iter().find(|f| f.roles) else {
+            return Ok(None);
+        };
+        let body = request.json::<Value>().unwrap_or(Value::Null);
+        Ok(crate::rolesfield::sent(&body, field.key)?.map(|sent| (field.key, sent)))
     }
 
     async fn find(&self, request: &Request, key: &str, lock: bool) -> laravel::Result<M> {
@@ -1101,7 +1133,8 @@ impl<M: Model> Resource<M> {
 
     async fn show(&self, request: &Request, key: &str) -> laravel::Result<Value> {
         let m = self.found(request, key).await?;
-        let (version, values) = self.state(request, &m);
+        let roles = self.roles_of(&m).await?;
+        let (version, values) = self.state(request, &m, &roles);
         // The cells show it as the table does, such as on a view page.
         let cells = cells(&self.columns, &m);
         Ok(
@@ -1156,10 +1189,19 @@ impl<M: Model> Resource<M> {
             .filter_map(|f| Some((f.key.into(), f.start.clone()?)))
             .collect();
         guard(&mut request, fields.iter().map(|f| f.key).collect(), starts)?;
+        let sent = self.sent_roles(&request)?;
+        let (request, visitor) = twice(request);
         let make = create(request).await?;
         // The record and what it links to are written together or not at all.
         let m = connection::<M>()?
-            .transaction(async |_| make().await)
+            .transaction(async |_| {
+                let m = make().await?;
+                if let Some((key, sent)) = &sent {
+                    let user = M::META.key.get(&m).to_string();
+                    crate::rolesfield::save(&visitor, key, &user, sent).await?;
+                }
+                Ok(m)
+            })
             .await?;
         Ok(Json(json!({ "id": M::META.key.get(&m).to_string() }))
             .into_response()
@@ -1184,13 +1226,20 @@ impl<M: Model> Resource<M> {
         };
         self.check_files(&request, Some(&m))?;
         let fields = self.guarded(EDIT, &request);
-        let held = |m: &M| -> Map<String, Value> {
+        let held = |m: &M, roles: &Value| -> Map<String, Value> {
             let own = fields.iter().filter(|f| !f.form.secret());
-            own.map(|f| (f.key.into(), f.value(m))).collect()
+            own.map(|f| {
+                (
+                    f.key.into(),
+                    if f.roles { roles.clone() } else { f.value(m) },
+                )
+            })
+            .collect()
         };
-        let before = held(&m);
+        let before = held(&m, &self.roles_of(&m).await?);
         let keys = fields.iter().map(|f| f.key).collect();
         guard(&mut request, keys, before.clone())?;
+        let sent = self.sent_roles(&request)?;
         // The rules are asked again inside the lock, with a copy, as the update takes the request.
         let (request, visitor) = twice(request);
         // Validation reads the body, so it must not run while the row is locked.
@@ -1208,14 +1257,19 @@ impl<M: Model> Resource<M> {
                 if !self.may_update(&visitor, &m) {
                     return Err(laravel::abort(403));
                 }
-                let (now, values) = self.state(&visitor, &m);
+                let roles = self.roles_of(&m).await?;
+                let (now, values) = self.state(&visitor, &m, &roles);
                 // The kept values are written back, so they must still be the same.
-                if now != had || held(&m) != before {
+                if now != had || held(&m, &roles) != before {
                     let body = json!({ "message": "Someone else changed this record.", "version": now, "values": values });
                     return Ok(Json(body).into_response().with_status(409));
                 }
                 let had = upload::stored(&kept, &m);
                 let m = write(m).await?;
+                if let Some((key, sent)) = &sent {
+                    let user = M::META.key.get(&m).to_string();
+                    crate::rolesfield::save(&visitor, key, &user, sent).await?;
+                }
                 // Files the record let go of are deleted once the change is saved.
                 upload::let_go(had, upload::stored(&kept, &m)).await?;
                 Ok(Json(json!({ "id": M::META.key.get(&m).to_string() })).into_response())
@@ -1315,6 +1369,10 @@ pub trait Screen: Send + Sync + 'static {
     /// The names of the icons that the screen uses.
     fn icons(&self) -> Vec<&'static str>;
     fn define(&self, request: &Request) -> Value;
+    /// Whether the form has a roles field, which needs the Roles screen.
+    fn roles_field(&self) -> bool {
+        false
+    }
     /// Whether the visitor may see the screen at all.
     fn visible(&self, request: &Request) -> bool;
     /// Gives the screen the panel's permission check.
@@ -1451,6 +1509,10 @@ impl<M: Model> Screen for Resource<M> {
             }
         }
         Ok(())
+    }
+
+    fn roles_field(&self) -> bool {
+        self.fields.iter().any(|f| f.roles)
     }
 
     fn types(&self) -> Vec<(&'static str, &'static str)> {

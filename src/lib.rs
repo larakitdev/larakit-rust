@@ -18,6 +18,7 @@ mod resource;
 mod rich;
 mod roles;
 mod rolescreen;
+mod rolesfield;
 mod theme;
 
 use std::collections::HashMap;
@@ -56,6 +57,7 @@ pub use resource::{
     file_upload, image, record, rich_editor, text, text_input, textarea,
 };
 pub use roles::{Role, Roles, delete_role, give_role, roles_of, save_role, take_role};
+pub use rolesfield::roles_field;
 use serde_json::json;
 pub use theme::{PRESETS, TOKENS, Theme, Tokens};
 
@@ -93,6 +95,7 @@ pub struct Panel {
 struct Guard {
     access: Access,
     roles: Option<Roles>,
+    screen: Option<Arc<rolescreen::Screen>>,
     login: Option<Arc<str>>,
     /// The panel's own path, and its API's.
     page: Arc<str>,
@@ -123,7 +126,7 @@ impl Middleware for Guard {
             };
         }
         let request = match &self.roles {
-            Some(roles) => roles.grant(request).await,
+            Some(roles) => roles.grant(request, self.screen.clone()).await,
             None => request,
         };
         let mut response = next.run(request).await;
@@ -464,6 +467,12 @@ impl Panel {
             }
             seen.push(screen.name());
             screen.check()?;
+            if screen.roles_field() && !self.roles.as_ref().is_some_and(|r| r.screen) {
+                return Err(format!(
+                    "larakit: {}: the roles field needs roles with a screen",
+                    screen.name()
+                ));
+            }
             for icon in screen.icons() {
                 bar::check_icon(&self.icons, icon)?;
             }
@@ -562,9 +571,17 @@ impl ServiceProvider for Panel {
             // The tables of the roles come with them, so a panel without roles has none.
             app.migrations().add(role_migrations());
         }
+        // The role screen, when roles have one.
+        let role_screen = self.roles.as_ref().filter(|r| r.screen).map(|r| {
+            Arc::new(rolescreen::Screen {
+                permissions: self.permissions(),
+                people: r.people.clone(),
+            })
+        });
         let guard = Guard {
             access: self.access.clone(),
             roles: self.roles.clone(),
+            screen: role_screen.clone(),
             login: self.login.as_deref().map(Into::into),
             page: self.path.as_str().into(),
             api: format!("{}/api/", self.path).into(),
@@ -636,13 +653,6 @@ impl ServiceProvider for Panel {
         }
         let own = Arc::new(own);
         let locale = self.locale.clone();
-        // The role screen, when roles have one.
-        let role_screen = self.roles.as_ref().filter(|r| r.screen).map(|r| {
-            Arc::new(rolescreen::Screen {
-                permissions: self.permissions(),
-                people: r.people.clone(),
-            })
-        });
         app.routing().assets("larakit", laravel::embed!("assets"));
         app.middleware().append(packed::Packed);
         app.routing().web(move |route| {
@@ -762,10 +772,21 @@ impl ServiceProvider for Panel {
                         "protocol": 1, "name": name, "theme": theme, "layout": layout, "dates": days,
                         "roles": (has_roles && rolescreen::open(&request)).then(|| json!({ "icon": "shield" })),
                         "dashboard": widgets.iter().filter(|w| w.allowed(&request)).map(Widget::define).collect::<Vec<_>>(),
-                        "resources": all.iter().filter(|s| s.visible(&request)).map(|s| s.define(&request)).collect::<Vec<_>>(),
                     });
                     let find = user.clone();
+                    let all = all.clone();
+                    // A roles field lists the roles, which are read from the database first.
+                    let choose = has_roles && rolescreen::open(&request);
                     async move {
+                        let request = if choose {
+                            let choices = rolesfield::choices(&request).await;
+                            let mut request = request.into_http();
+                            request.extensions_mut().insert(choices);
+                            Request::from_http(request)
+                        } else {
+                            request
+                        };
+                        body["resources"] = all.iter().filter(|s| s.visible(&request)).map(|s| s.define(&request)).collect();
                         body["user"] = match find {
                             Some(find) => json!(find(request).await?),
                             None => serde_json::Value::Null,

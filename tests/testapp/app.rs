@@ -77,6 +77,13 @@ pub struct TopicInput {
 
 #[laravel::input]
 #[validate(anyone)]
+pub struct UserInput {
+    #[validate(required, max_length(40))]
+    pub name: String,
+}
+
+#[laravel::input]
+#[validate(anyone)]
 pub struct PostInput {
     #[validate(required, max_length(120))]
     pub title: String,
@@ -716,6 +723,24 @@ fn topics() -> Resource<Topic> {
     Resource::new("topics", "Topics", Topic::query)
         .columns([text("name", "Name", |t: &Topic| t.name.clone())])
         .allow_view(|_| false)
+}
+
+/// People with their roles. Tests add it when roles are on.
+#[allow(dead_code)] // the app binary leaves it out
+pub fn users() -> Resource<User> {
+    Resource::new("users", "Users", User::query)
+        .columns([text("name", "Name", |u: &User| u.name.clone())])
+        .form(
+            [
+                text_input("name", "Name", |u: &User| u.name.clone()),
+                larakit::roles_field("Roles"),
+            ],
+            |input: UserInput| async move { create!(User { name: input.name }).await },
+            |mut user: User, input: UserInput| async move {
+                update!(user { name: input.name }).await?;
+                Ok(user)
+            },
+        )
 }
 
 /// Try layouts without editing code: `LARAKIT_NAV=top LARAKIT_WIDTH=narrow LARAKIT_FORM=drawer`.
