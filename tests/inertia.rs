@@ -179,3 +179,73 @@ async fn a_row_action_runs_through_inertia(app: Application) {
         .await
         .assert_not_found();
 }
+
+/// An error inside a list keeps its place, `items.0.sku`, from the validator to the page's errors, which is
+/// where Inertia's form reads it: `@larakit/react` shows it under the field of that row.
+#[laravel::test(app = create)]
+async fn nested_errors_keep_their_place(app: Application) {
+    let res = app
+        .post("/admin/posts")
+        .header("x-inertia", "true")
+        .from("/admin/posts/create")
+        .json(json!({ "title": "Tags", "status": "draft", "tags": ["go", "cobol"] }))
+        .header("accept", ACCEPT)
+        .await;
+    res.assert_redirect_back_with_errors(&["tags.1"]);
+    let errors = res.session("errors").cloned().unwrap();
+    let page = app
+        .get("/admin/posts/create")
+        .header("x-inertia", "true")
+        .with_session(json!({ "errors": errors }))
+        .await
+        .assert_inertia();
+    let shown = page
+        .prop("errors")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        shown.contains_key("tags.1") && shown.len() == 1,
+        "the page's errors are {shown:?}, want only tags.1"
+    );
+}
+
+/// A file goes to its field's uploads endpoint first; the form then sends its path as JSON, with the rest.
+/// The form's own address takes no multipart body, so a file sent with it is refused, not lost silently.
+#[laravel::test(app = create)]
+async fn files_go_through_their_own_endpoint(app: Application) {
+    use laravel::http::client::Attachment;
+    let _disk = laravel::storage::fake("local").unwrap();
+    app.post("/admin/posts")
+        .header("x-inertia", "true")
+        .header("accept", ACCEPT)
+        .attach("cover", Attachment::fake_image("a.png", 2, 2))
+        .await
+        .assert_status(415);
+
+    let done = app
+        .post("/admin/api/posts/uploads/cover")
+        .header("accept", "application/json")
+        .attach("file", Attachment::fake_image("a.png", 2, 2))
+        .await;
+    done.assert_status(201);
+    let mine = done.session("larakit.uploads").cloned().unwrap();
+    let path = done.json()["value"].as_str().unwrap().to_owned();
+    app.post("/admin/posts")
+        .header("x-inertia", "true")
+        .with_session(json!({ "larakit.uploads": mine }))
+        .json(json!({ "title": "Cover", "status": "draft", "cover": path }))
+        .header("accept", ACCEPT)
+        .await
+        .assert_status(303);
+    app.assert_database_has("posts", json!({ "title": "Cover", "cover": path }))
+        .await;
+    // Somebody else's path is a field error on the form.
+    app.post("/admin/posts")
+        .header("x-inertia", "true")
+        .from("/admin/posts/create")
+        .json(json!({ "title": "Other", "status": "draft", "cover": "posts/theirs.png" }))
+        .header("accept", ACCEPT)
+        .await
+        .assert_redirect_back_with_errors(&["cover"]);
+}
