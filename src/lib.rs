@@ -5,42 +5,60 @@ mod bar;
 mod choice;
 mod column;
 mod dashboard;
+mod data;
 mod dates;
 mod filter;
 mod form;
+mod hash;
+mod hooks;
+mod infolist;
 mod layout;
 mod locale;
 mod packed;
 mod page;
 mod permission;
 mod plugin;
+mod relation_manager;
 mod resource;
 mod rich;
 mod roles;
-mod rolescreen;
+mod roles_screen;
 mod rolesfield;
+mod tenancy;
 mod theme;
 mod words;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use bar::FindVisitor;
 pub use bar::{ICONS, Link, Notification, Notifications, Visitor};
 pub use choice::{Choice, nothing, select, select_from, select_many, select_search};
 pub use dashboard::{
-    Point, Series, Stat, Widget, bar_chart, bar_series, column_chart, column_series, custom_widget,
-    doughnut_chart, line_chart, line_series, list, stats,
+    Point, Series, Stat, Widget, area_chart, area_chart_with_request, area_series,
+    area_series_with_request, bar_chart, bar_chart_with_request, bar_series,
+    bar_series_with_request, column_chart, column_chart_with_request, column_series,
+    column_series_with_request, custom_widget, custom_widget_with_request, doughnut_chart,
+    doughnut_chart_with_request, line_chart, line_chart_with_request, line_series,
+    line_series_with_request, list, list_with_request, pie_chart, pie_chart_with_request, stats,
+    stats_with_request, widget_filter,
 };
+pub use data::{DataResource, json_column};
 pub use dates::{DateRange, dates};
 pub use filter::{
-    Filter, custom_filter, date_filter, select_filter, select_filter_from, toggle_filter,
-    yes_no_filter,
+    Filter, custom_filter, date_filter, empty_filter, select_filter, select_filter_from,
+    toggle_filter, yes_no_filter,
 };
 pub use form::{
-    CREATE, EDIT, FILLED, Group, Item, OneOf, checkbox, checkbox_list, date_picker,
-    date_time_picker, fieldset, grid, hidden_field, radio, section, tab, tabs, time_picker, toggle,
-    toggle_buttons,
+    CREATE, EDIT, FILLED, Group, Item, OneOf, callout, checkbox, checkbox_list, code_editor,
+    date_picker, date_time_picker, fieldset, grid, hidden_field, key_value, markdown_editor,
+    one_time_code, radio, repeater, section, slider, step, tab, tabs, tags_input, time_picker,
+    toggle, toggle_buttons, wizard,
+};
+pub use hooks::{HOOKS, HookButton, HookItem};
+pub use infolist::{
+    Entry, InfolistItem, badge_entry, bool_entry, code_entry, color_entry, icon_entry, image_entry,
+    key_value_entry, markdown_entry, repeatable_entry, rich_entry, text_entry,
 };
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
@@ -53,14 +71,29 @@ pub use page::Page;
 pub use permission::{Permission, user_id};
 use plugin::{Installed, segment};
 pub use plugin::{Plugin, Preset};
+pub use relation_manager::{RelationManager, has_many, parent_record, relation_manager};
 pub use resource::{
-    Button, Column, Field, Resource, Screen, badge, boolean, color, contains, custom, custom_field,
-    file_upload, image, record, rich_editor, text, text_input, textarea,
+    Button, Column, ColumnName, Field, GroupBy, ImportColumn, Resource, Screen, Summary, Tab,
+    badge, boolean, color, contains, custom, custom_field, file_upload, image, record, rich_editor,
+    text, text_input, textarea,
 };
-pub use roles::{Role, Roles, delete_role, give_role, roles_of, save_role, take_role};
+pub use roles::{
+    Role, Roles, delete_role, delete_role_for_tenant, get_role_for_tenant, give_role,
+    give_role_for_tenant, list_roles, roles_of, roles_of_for_tenant, save_role,
+    save_role_for_tenant, take_role, take_role_for_tenant,
+};
+pub use roles_screen::RolesScreen;
 pub use rolesfield::roles_field;
 use serde_json::json;
+pub use tenancy::{IntoTenancy, Tenancy, Tenant, tenant, tenant_id};
 pub use theme::{PRESETS, TOKENS, Theme, Tokens};
+
+/// Reads a text as a typed key or value. One that can't be read returns `None`.
+pub(crate) fn parse_key<T: serde::de::DeserializeOwned>(text: &str) -> Option<T> {
+    serde_json::from_value(json!(text))
+        .or_else(|_| serde_json::from_str(text))
+        .ok()
+}
 
 type Access = Arc<dyn Fn(&Request) -> bool + Send + Sync>;
 
@@ -79,6 +112,8 @@ pub struct Panel {
     user: Option<FindVisitor>,
     user_menu: Vec<Link>,
     links: Vec<Link>,
+    topbar_actions: Vec<Arc<action::Action<()>>>,
+    hooks: BTreeMap<&'static str, Vec<HookItem>>,
     notifications: Option<Notifications>,
     logo: &'static str,
     logo_dark: &'static str,
@@ -86,6 +121,8 @@ pub struct Panel {
     icons: bar::Icons,
     can: permission::Gate,
     roles: Option<Roles>,
+    roles_screen: Option<RolesScreen>,
+    tenancy: Option<Tenancy>,
     login: Option<String>,
     logout: Option<bar::SignOut>,
     csp: String,
@@ -96,7 +133,8 @@ pub struct Panel {
 struct Guard {
     access: Access,
     roles: Option<Roles>,
-    screen: Option<Arc<rolescreen::Screen>>,
+    tenancy: Option<Tenancy>,
+    roles_screen: Option<RolesScreen>,
     login: Option<Arc<str>>,
     /// The panel's own path, and its API's.
     page: Arc<str>,
@@ -107,6 +145,27 @@ struct Guard {
 
 /// The policy of the panel's page: only its own scripts, and nothing may frame it.
 pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
+impl Guard {
+    fn apply_headers(&self, response: &mut Response, page: bool, api: bool) {
+        let headers = response.headers_mut();
+        let mut set = |name: &'static str, value: &str| {
+            if let Ok(value) = value.parse() {
+                headers.entry(name).or_insert(value);
+            }
+        };
+        set("x-content-type-options", "nosniff");
+        set("referrer-policy", "same-origin");
+        set("x-frame-options", "DENY");
+        if page && !self.csp.is_empty() {
+            set("content-security-policy", &self.csp);
+        }
+        if api {
+            // What an admin saw is not kept on a shared computer.
+            set("cache-control", "no-store");
+        }
+    }
+}
 
 impl Middleware for Guard {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
@@ -132,37 +191,27 @@ impl Middleware for Guard {
                 None => Err(laravel::abort(403)),
             };
         }
-        let request = match &self.roles {
-            Some(roles) => roles.grant(request, self.screen.clone()).await,
+        let (request, active_tenant) = match &self.tenancy {
+            Some(tenancy) => match tenancy.resolve(request).await {
+                Ok(resolved) => resolved,
+                Err(Ok(mut resp)) => {
+                    self.apply_headers(&mut resp, page, api);
+                    return Ok(resp);
+                }
+                Err(Err(err)) => return Err(err),
+            },
+            None => (request, None),
+        };
+        let mut request = match &self.roles {
+            Some(roles) => roles.grant(request).await,
             None => request,
         };
-        let previewing = request
-            .extension::<roles::Granted>()
-            .is_some_and(|g| g.preview.is_some());
-        if previewing && api && !matches!(request.method().as_str(), "GET" | "HEAD") {
-            return Ok(
-                Json(json!({ "message": words::say(&request, "roles.previewOnly") }))
-                    .into_response()
-                    .with_status(403),
-            );
+        // The roles field follows the rules of the roles screen.
+        if let Some(screen) = &self.roles_screen {
+            request.extensions_mut().insert(screen.clone());
         }
-        let mut response = next.run(request).await;
-        let headers = response.headers_mut();
-        let mut set = |name: &'static str, value: &str| {
-            if let Ok(value) = value.parse() {
-                headers.entry(name).or_insert(value);
-            }
-        };
-        set("x-content-type-options", "nosniff");
-        set("referrer-policy", "same-origin");
-        set("x-frame-options", "DENY");
-        if page && !self.csp.is_empty() {
-            set("content-security-policy", &self.csp);
-        }
-        if api {
-            // What an admin saw is not kept on a shared computer.
-            set("cache-control", "no-store");
-        }
+        let mut response = roles::scope_tenant(active_tenant, next.run(request)).await;
+        self.apply_headers(&mut response, page, api);
         Ok(response)
     }
 }
@@ -188,6 +237,8 @@ impl Panel {
             user: None,
             user_menu: Vec::new(),
             links: Vec::new(),
+            topbar_actions: Vec::new(),
+            hooks: BTreeMap::new(),
             notifications: None,
             logo: "",
             logo_dark: "",
@@ -195,6 +246,8 @@ impl Panel {
             icons: bar::Icons::new(),
             can: None,
             roles: None,
+            roles_screen: None,
+            tenancy: None,
             login: None,
             logout: None,
             csp: CSP.into(),
@@ -215,6 +268,12 @@ impl Panel {
         choose: impl Fn(&Request) -> String + Send + Sync + 'static,
     ) -> Self {
         self.locale.locale_by = Some(Arc::new(choose));
+        self
+    }
+
+    /// Sets embedded `<locale>.json` (or `vendor/larakit/<locale>.json`) override or custom language files.
+    pub fn lang_fs(mut self, fs: laravel::embed::Embedded) -> Self {
+        self.locale.lang_fs = Some(fs);
         self
     }
 
@@ -287,6 +346,24 @@ impl Panel {
         self
     }
 
+    /// Enables the built-in `#/roles` management screen for database-backed roles and
+    /// permissions (opt-in).
+    pub fn roles_screen(self) -> Self {
+        self.roles_screen_with(RolesScreen::new())
+    }
+
+    /// Enables the built-in `#/roles` management screen with a custom [`RolesScreen`] config.
+    pub fn roles_screen_with(mut self, screen: RolesScreen) -> Self {
+        self.roles_screen = Some(screen);
+        self
+    }
+
+    /// Enables multi-tenancy using a [`Tenancy`] config or an async tenant resolver closure.
+    pub fn tenancy(mut self, tenancy: impl IntoTenancy) -> Self {
+        self.tenancy = Some(tenancy.into_tenancy());
+        self
+    }
+
     /// Every permission of the panel, in the order of the menu. They come from the screens,
     /// pages and widgets, so they always match the code.
     pub fn permissions(&self) -> Vec<Permission> {
@@ -314,9 +391,26 @@ impl Panel {
         if self.notifications.is_some() {
             list.push(Permission::new("notifications", "Notifications", "Topbar"));
         }
-        if self.roles.as_ref().is_some_and(|r| r.screen) {
-            list.push(Permission::new(rolescreen::ROLES, "Manage roles", "Roles"));
+        for a in &self.topbar_actions {
+            list.push(Permission::new(
+                format!("topbar.action.{}", a.name),
+                a.label,
+                "Topbar",
+            ));
         }
+        for items in self.hooks.values() {
+            for item in items {
+                if let Some(a) = item.action_ref() {
+                    list.push(Permission::new(
+                        format!("hook.action.{}", a.name),
+                        a.label,
+                        "Hooks",
+                    ));
+                }
+            }
+        }
+        let mut seen = HashSet::with_capacity(list.len());
+        list.retain(|p| seen.insert(p.name.clone()));
         list
     }
 
@@ -350,6 +444,25 @@ impl Panel {
     /// Puts buttons in the topbar.
     pub fn links(mut self, links: impl IntoIterator<Item = Link>) -> Self {
         self.links = links.into_iter().collect();
+        self
+    }
+
+    /// Adds a server action button to the topbar (`topbar.action.{name}` permission).
+    pub fn topbar_action(mut self, action: action::Action<()>) -> Self {
+        self.topbar_actions.push(Arc::new(action));
+        self
+    }
+
+    /// Adds multiple server action buttons to the topbar.
+    pub fn topbar_actions(mut self, actions: impl IntoIterator<Item = action::Action<()>>) -> Self {
+        self.topbar_actions
+            .extend(actions.into_iter().map(Arc::new));
+        self
+    }
+
+    /// Registers a declarative item into a named UI render hook slot (see [`HOOKS`]).
+    pub fn render_hook(mut self, hook: &'static str, item: impl Into<HookItem>) -> Self {
+        self.hooks.entry(hook).or_default().push(item.into());
         self
     }
 
@@ -443,13 +556,20 @@ impl Panel {
         if self.roles.is_some() && self.can.is_some() {
             return Err("larakit: a panel takes roles or can, not both".into());
         }
-        if let Some(roles) = self.roles.as_ref().filter(|r| r.screen) {
-            roles.people.check()?;
-        }
         bar::check_icons(&self.icons)?;
         for link in self.links.iter().chain(&self.user_menu) {
             link.check(&self.icons)?;
         }
+        for (i, a) in self.topbar_actions.iter().enumerate() {
+            if a.name.is_empty() || self.topbar_actions[..i].iter().any(|b| b.name == a.name) {
+                return Err(format!(
+                    "larakit: topbar action {:?} needs a unique name",
+                    a.name
+                ));
+            }
+            action::check_panel_action("topbar action", a, &self.icons, &installed)?;
+        }
+        hooks::check_hooks(&self.hooks, &self.icons, &installed)?;
         for path in [self.logo, self.logo_dark, self.favicon] {
             if !path.is_empty() && !bar::good_path(path) {
                 return Err(format!(
@@ -470,6 +590,9 @@ impl Panel {
             }
             widgets.push(widget.name);
             widget.check(&installed)?;
+            for icon in widget.icons() {
+                bar::check_icon(&self.icons, icon)?;
+            }
         }
         // "page" and "widget" start the permissions of pages and widgets, so a screen named so
         // could share one.
@@ -481,9 +604,6 @@ impl Panel {
             "page",
             "widget",
         ];
-        if self.roles.as_ref().is_some_and(|r| r.screen) {
-            seen.push("roles");
-        }
         for screen in &self.all_screens() {
             if !segment(screen.name()) || seen.contains(&screen.name()) {
                 return Err(format!(
@@ -493,9 +613,9 @@ impl Panel {
             }
             seen.push(screen.name());
             screen.check()?;
-            if screen.roles_field() && !self.roles.as_ref().is_some_and(|r| r.screen) {
+            if screen.roles_field() && (self.roles.is_none() || self.roles_screen.is_none()) {
                 return Err(format!(
-                    "larakit: {}: the roles field needs roles with a screen",
+                    "larakit: {}: the roles field needs roles and the roles screen",
                     screen.name()
                 ));
             }
@@ -529,7 +649,16 @@ impl Panel {
 
     fn all_screens(&self) -> Vec<Arc<dyn Screen>> {
         let more = self.plugins.iter().flat_map(|p| &p.screens);
-        self.screens.iter().chain(more).cloned().collect()
+        let roles = self
+            .roles_screen
+            .as_ref()
+            .map(|r| Arc::new(r.clone()) as Arc<dyn Screen>);
+        self.screens
+            .iter()
+            .chain(more)
+            .cloned()
+            .chain(roles)
+            .collect()
     }
 }
 
@@ -593,22 +722,19 @@ impl ServiceProvider for Panel {
         if let Err(problem) = self.check() {
             panic!("{problem}");
         }
-        if self.roles.is_some() {
+        if self.roles.is_some() || self.roles_screen.is_some() {
             // The tables of the roles come with them, so a panel without roles has none.
             app.migrations().add(role_migrations());
         }
-        // The role screen, when roles have one.
-        let role_screen = self.roles.as_ref().filter(|r| r.screen).map(|r| {
-            Arc::new(rolescreen::Screen {
-                permissions: self.permissions(),
-                people: r.people.clone(),
-                super_ids: r.super_ids.clone(),
-            })
-        });
+        if let Some(rs) = &self.roles_screen {
+            rs.set_permissions(self.permissions());
+        }
+        let roles_screen = self.roles_screen.clone();
         let guard = Guard {
             access: self.access.clone(),
             roles: self.roles.clone(),
-            screen: role_screen.clone(),
+            tenancy: self.tenancy.clone(),
+            roles_screen: self.roles_screen.clone(),
             login: self.login.as_deref().map(Into::into),
             page: self.path.as_str().into(),
             api: format!("{}/api/", self.path).into(),
@@ -653,6 +779,8 @@ impl ServiceProvider for Panel {
             n.gate = gate.clone();
         }
         let (user_menu, links) = (self.user_menu.clone(), self.links.clone());
+        let topbar_actions = Arc::new(self.topbar_actions.clone());
+        let hooks = Arc::new(self.hooks.clone());
         let (logout, gone) = (
             self.logout.clone(),
             self.login.clone().unwrap_or_else(|| "/".into()),
@@ -764,11 +892,48 @@ impl ServiceProvider for Panel {
                     let screens = searched.clone();
                     async move { search(&screens, &request).await.map(Json) }
                 });
+                let bar_actions = topbar_actions.clone();
+                let bar_gate = gate.clone();
+                route.post(
+                    &format!("{path}/api/topbar/actions/{{action}}"),
+                    move |Params(name): Params<String>, request: Request| {
+                        let actions = bar_actions.clone();
+                        let gate = bar_gate.clone();
+                        async move {
+                            let found = actions.iter().find(|a| a.name == name).map(Arc::as_ref);
+                            action::run_panel_action(
+                                found,
+                                true,
+                                &gate,
+                                &format!("topbar.action.{name}"),
+                                request,
+                            )
+                            .await
+                            .map(Json)
+                        }
+                    },
+                );
+                let hook_map = hooks.clone();
+                let hook_gate = gate.clone();
+                route.post(
+                    &format!("{path}/api/hooks/actions/{{action}}"),
+                    move |Params(name): Params<String>, request: Request| {
+                        let hooks = hook_map.clone();
+                        let gate = hook_gate.clone();
+                        async move {
+                            hooks::execute_hook_action(&hooks, &gate, &name, request)
+                                .await
+                                .map(Json)
+                        }
+                    },
+                );
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
                 let listed = own.clone();
                 let (signs_out, base) = (logout.is_some(), path.clone());
-                let has_roles = role_screen.is_some();
+                let has_roles = roles_screen.is_some();
                 let panel_locale = locale.clone();
+                let (panel_topbar_actions, panel_hooks, panel_gate) =
+                    (topbar_actions.clone(), hooks.clone(), gate.clone());
                 route.get(&format!("{path}/api/panel"), move |request: Request| {
                     let (locale, _, dir, messages) = panel_locale.resolve(Some(&request));
                     let logout_label = messages
@@ -782,11 +947,15 @@ impl ServiceProvider for Panel {
                                 "" => String::new(),
                                 file => asset(&format!("larakit-{}", m.id), file),
                             };
-                            json!({
+                            let mut entry = json!({
                                 "id": m.id, "name": m.name, "version": m.version,
                                 "script": url(&m.script), "style": url(&m.style),
                                 "replaces": m.replaces, "bars": m.bars,
-                            })
+                            });
+                            if !m.hooks.is_empty() {
+                                entry["hooks"] = json!(m.hooks);
+                            }
+                            entry
                         })
                         .collect();
                     let pages: Vec<_> = listed
@@ -806,14 +975,39 @@ impl ServiceProvider for Panel {
                         "pages": pages,
                         "plugins": plugins,
                         "protocol": 1, "name": name, "theme": theme, "layout": layout, "dates": days,
-                        "roles": (has_roles && rolescreen::open(&request)).then(|| json!({ "icon": "shield" })),
-                        "preview": request.extension::<roles::Granted>().and_then(|g| g.preview.as_ref()).map(|p| json!({ "role": p.0, "label": p.1 })),
-                        "dashboard": widgets.iter().filter(|w| w.allowed(&request)).map(Widget::define).collect::<Vec<_>>(),
+                        "dashboard": widgets.iter().filter(|w| w.allowed(&request)).map(|w| w.define(&request)).collect::<Vec<_>>(),
                     });
+                    let bar_actions: Vec<_> = panel_topbar_actions
+                        .iter()
+                        .filter(|a| {
+                            permission::allows(
+                                &panel_gate,
+                                &request,
+                                &format!("topbar.action.{}", a.name),
+                            ) && a.allowed(&request, &())
+                        })
+                        .map(|a| a.define(&request))
+                        .collect();
+                    if !bar_actions.is_empty() {
+                        body["topbarActions"] = serde_json::Value::Array(bar_actions);
+                    }
+                    let rendered_hooks = hooks::define_hooks(&panel_hooks, &panel_gate, &request);
+                    if !rendered_hooks.is_empty() {
+                        body["hooks"] = serde_json::Value::Object(rendered_hooks);
+                    }
+                    if let Some(allowed) = request.extension::<tenancy::AllowedTenants>() {
+                        let tenancy_payload = tenancy::PanelTenancy {
+                            enabled: true,
+                            tenants: &allowed.0,
+                            active: tenancy::tenant_id(&request),
+                        };
+                        body["tenancy"] = serde_json::to_value(tenancy_payload)
+                            .expect("tenancy payload always serializes");
+                    }
                     let find = user.clone();
                     let all = all.clone();
                     // A roles field lists the roles, which are read from the database first.
-                    let choose = has_roles && rolescreen::open(&request);
+                    let choose = has_roles && request.extension::<RolesScreen>().is_some_and(|s| s.can_update(&request));
                     async move {
                         let request = if choose {
                             let choices = rolesfield::choices(&request).await;
@@ -831,9 +1025,6 @@ impl ServiceProvider for Panel {
                         Ok::<_, laravel::Error>(Json(body))
                     }
                 });
-                if let Some(screen) = &role_screen {
-                    rolescreen::routes(route, &path, screen.clone());
-                }
                 for screen in screens {
                     screen.routes(route, &path);
                 }

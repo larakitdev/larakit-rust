@@ -65,6 +65,8 @@ pub(crate) struct Manifest {
     pub bars: Vec<String>,
     #[serde(default)]
     pub replaces: Vec<String>,
+    #[serde(default)]
+    pub hooks: Vec<String>,
 }
 
 pub(crate) fn segment(s: &str) -> bool {
@@ -211,6 +213,17 @@ impl Plugin {
                 return fail(format!("it replaces {part} twice"));
             }
         }
+        if !m.hooks.is_empty() && m.script.is_empty() {
+            return fail("larakit.json has hooks, but no script".into());
+        }
+        for (i, hook) in m.hooks.iter().enumerate() {
+            if !crate::hooks::HOOKS.contains(&hook.as_str()) {
+                return fail(format!("{hook:?} is not a render hook"));
+            }
+            if m.hooks[..i].contains(hook) {
+                return fail(format!("it registers hook {hook} twice"));
+            }
+        }
         for name in components {
             if !segment(name) {
                 return fail(format!(
@@ -303,7 +316,9 @@ impl Installed {
         let built_in: &[&str] = match place {
             "column" => &["text", "badge", "boolean", "image", "color"],
             "field" => crate::resource::FIELD_TYPES,
-            _ => &["stats", "bar", "line", "column", "doughnut", "list"],
+            _ => &[
+                "stats", "bar", "line", "column", "doughnut", "pie", "area", "list",
+            ],
         };
         if self.any || built_in.contains(&kind) || self.types.contains(&format!("{place} {kind}")) {
             return Ok(());

@@ -1,12 +1,12 @@
 //! The roles field: a person's roles in their own form.
 
-use laravel::db;
 use laravel::http::Request;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
 use crate::resource::{Field, field};
-use crate::roles::{Granted, give_role, roles_of, take_role};
+use crate::roles::{Granted, give_role, role_rows, roles_of, take_role};
+use crate::roles_screen::RolesScreen;
 
 /// The roles of the database for this visitor, read before the panel is described.
 #[derive(Clone)]
@@ -14,9 +14,9 @@ pub(crate) struct RoleChoices(pub(crate) Vec<Value>);
 
 /// Gives a person roles in their own form, such as on a users screen. It lists the roles of the
 /// database as checkboxes and saves them for the record's key, the same id that the roles' user
-/// gives. It needs roles with [`Roles::screen`](crate::Roles::screen), and follows the rules of
-/// the Roles screen: only someone with the `roles` permission sees it, a role with a permission
-/// the visitor lacks can't be ticked or unticked, and nobody can change their own roles.
+/// gives. It needs roles and the [roles screen](crate::Panel::roles_screen), and follows its
+/// rules: only someone who may update roles sees it, a role with a permission the visitor lacks
+/// can't be ticked or unticked, and nobody can change their own roles.
 ///
 /// The form's input needs no field for it, and `create` and `update` leave it alone.
 pub fn roles_field<M>(label: &'static str) -> Field<M> {
@@ -29,40 +29,32 @@ pub fn roles_field<M>(label: &'static str) -> Field<M> {
 }
 
 fn mine(request: &Request) -> bool {
-    crate::rolescreen::open(request)
+    request
+        .extension::<RolesScreen>()
+        .is_some_and(|s| s.can_update(request))
 }
 
 struct Named {
-    id: i64,
     name: String,
     label: String,
 }
 
 /// Every role, and whether the visitor may give it.
 async fn all(request: &Request) -> laravel::Result<Vec<(Named, bool)>> {
-    let rows = db::query!("SELECT id, name, label FROM larakit_roles ORDER BY label, name")
-        .select()
-        .await?;
-    let screen = request
-        .extension::<Granted>()
-        .and_then(|g| g.screen.clone());
-    let mut out = Vec::with_capacity(rows.len());
-    for row in rows {
-        let role = Named {
-            id: row.try_get("id")?,
-            name: row.try_get("name")?,
-            label: row.try_get("label")?,
-        };
-        let yours = match &screen {
-            Some(screen) => {
-                let names = crate::rolescreen::permissions_of(role.id).await?;
-                screen.holds_all(request, &names)
-            }
-            None => false,
-        };
-        out.push((role, yours));
-    }
-    Ok(out)
+    let mut rows = role_rows(crate::tenancy::tenant_id(request)).await?;
+    rows.sort_by(|a, b| a.label.cmp(&b.label).then_with(|| a.name.cmp(&b.name)));
+    let screen = request.extension::<RolesScreen>();
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let yours = screen.is_some_and(|s| s.holds_all(request, &r.permissions));
+            let role = Named {
+                name: r.name,
+                label: r.label,
+            };
+            (role, yours)
+        })
+        .collect())
 }
 
 /// The options of the field for this visitor. A role they can't give is shown, but off.
@@ -126,7 +118,7 @@ pub(crate) async fn save(
         return Ok(());
     }
     let me = request.extension::<Granted>().and_then(|g| g.id.clone());
-    if me.is_some_and(|me| crate::rolescreen::same_person(&me, user)) {
+    if me.is_some_and(|me| same_person(&me, user)) {
         return Err(invalid(key, &crate::words::say(request, "roles.ownRoles")));
     }
     for name in give {
@@ -140,4 +132,8 @@ pub(crate) async fn save(
 
 fn invalid(field: &str, message: &str) -> laravel::Error {
     InvalidInput::new().with(field, message).into()
+}
+
+fn same_person(a: &str, b: &str) -> bool {
+    !a.is_empty() && a.trim().eq_ignore_ascii_case(b.trim())
 }

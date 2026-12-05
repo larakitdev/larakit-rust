@@ -22,6 +22,7 @@ pub struct Choice {
     label: String,
     group: String,
     description: String,
+    pub icon: &'static str,
     disabled: bool,
 }
 
@@ -33,6 +34,7 @@ impl Choice {
             label: label.into(),
             group: String::new(),
             description: String::new(),
+            icon: "",
             disabled: false,
         }
     }
@@ -49,6 +51,12 @@ impl Choice {
         self
     }
 
+    /// An icon name shown beside the option.
+    pub fn icon(mut self, icon: &'static str) -> Self {
+        self.icon = icon;
+        self
+    }
+
     /// Shows the option, but nobody can choose it.
     pub fn disabled(mut self) -> Self {
         self.disabled = true;
@@ -62,6 +70,9 @@ impl Choice {
         }
         if !self.description.is_empty() {
             v["description"] = json!(self.description);
+        }
+        if !self.icon.is_empty() {
+            v["icon"] = json!(self.icon);
         }
         if self.disabled {
             v["disabled"] = json!(true);
@@ -121,8 +132,7 @@ impl Creating {
                     "larakit: field {key}: the fields of a new option need a key of their own"
                 ));
             }
-            f.choosing.check(f.key, f.kind)?;
-            f.form.check(f.key, f.kind, f.start.is_some())?;
+            f.check()?;
             if !f.form.plain() {
                 return Err(format!(
                     "larakit: field {key}: {} of a new option is always shown",
@@ -311,11 +321,7 @@ pub fn select_from<M, R: Model, V: Into<Value>>(
             let keys: Vec<R::Key> = values
                 .iter()
                 // A value that can't be a key belongs to no record.
-                .filter_map(|v| {
-                    serde_json::from_value(json!(v))
-                        .or_else(|_| serde_json::from_str(v))
-                        .ok()
-                })
+                .filter_map(|v| crate::parse_key(v))
                 .collect();
             let q = query();
             async move { Ok(list(q.find_many(keys).await?)) }
@@ -405,8 +411,12 @@ impl<M> Field<M> {
         self
     }
 
-    /// Limits how many options users can choose. The form's input must still check it.
+    /// Limits how many options users can choose, or how many items a tags or repeater field allows.
+    /// The form's input must still check it.
     pub fn max_items(mut self, n: usize) -> Self {
+        if matches!(self.kind, "tags" | "repeater") {
+            return self.look("maxItems", n);
+        }
         self.choosing.max_items = n;
         self
     }

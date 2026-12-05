@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
 use std::time::SystemTime;
 
+use laravel::embed::Embedded;
 use laravel::http::Request;
 
 /// All 64 Filament languages bundled with Larakit. See `protocol/locales.json`.
@@ -119,10 +120,31 @@ fn read_lang_file(path: &Path) -> Result<Option<HashMap<String, String>>, String
     Ok(Some(parsed))
 }
 
+fn read_lang_fs(
+    fs: Option<Embedded>,
+    code: &str,
+) -> Result<Option<HashMap<String, String>>, String> {
+    let Some(fs) = fs else {
+        return Ok(None);
+    };
+    for rel in [
+        format!("{code}.json"),
+        format!("vendor/larakit/{code}.json"),
+    ] {
+        if let Some(raw) = fs.get(&rel) {
+            let parsed: HashMap<String, String> = serde_json::from_slice(raw)
+                .map_err(|e| format!("larakit: invalid locale file {rel}: {e}"))?;
+            return Ok(Some(parsed));
+        }
+    }
+    Ok(None)
+}
+
 #[derive(Clone)]
 pub(crate) struct LocaleConfig {
     pub locale: String,
     pub locale_by: Option<LocaleBy>,
+    pub lang_fs: Option<Embedded>,
     pub lang_dir: Option<String>,
     pub translations: HashMap<String, HashMap<String, String>>,
     pub translations_by: Option<TranslationsBy>,
@@ -133,6 +155,7 @@ impl Default for LocaleConfig {
         Self {
             locale: "en".into(),
             locale_by: None,
+            lang_fs: None,
             lang_dir: None,
             translations: HashMap::new(),
             translations_by: None,
@@ -145,7 +168,10 @@ impl LocaleConfig {
         if !safe_code(code) {
             return false;
         }
-        if self.translations.contains_key(code) {
+        if let Some(fs) = self.lang_fs
+            && (fs.get(&format!("{code}.json")).is_some()
+                || fs.get(&format!("vendor/larakit/{code}.json")).is_some())
+        {
             return true;
         }
         if let Some(dir) = active_lang_dir(self.lang_dir.as_deref()) {
@@ -154,7 +180,7 @@ impl LocaleConfig {
                 return true;
             }
         }
-        false
+        self.translations.contains_key(code)
     }
 
     fn resolve_code(&self, raw: &str) -> (String, bool) {
@@ -185,6 +211,24 @@ impl LocaleConfig {
 
     pub(crate) fn check(&self) -> Result<(), String> {
         let _ = built_in();
+        if self.lang_fs.is_some() {
+            let mut candidates: Vec<String> = LOCALES.iter().map(|c| (*c).to_owned()).collect();
+            let norm = self.locale.trim().replace('-', "_");
+            if !norm.is_empty() {
+                if let Some((base, _)) = norm.split_once('_') {
+                    candidates.push(base.to_owned());
+                }
+                candidates.push(norm);
+            }
+            for key in self.translations.keys() {
+                candidates.push(key.replace('-', "_"));
+            }
+            for code in candidates {
+                if safe_code(&code) {
+                    let _ = read_lang_fs(self.lang_fs, &code)?;
+                }
+            }
+        }
         if let Some(dir) = active_lang_dir(self.lang_dir.as_deref()) {
             match fs::read_dir(&dir) {
                 Ok(entries) => {
@@ -240,6 +284,9 @@ impl LocaleConfig {
         let mut out = map["en"].clone();
         if let Some(m) = map.get(code.as_str()) {
             out.extend(m.iter().map(|(k, v)| (k.clone(), v.clone())));
+        }
+        if let Ok(Some(m)) = read_lang_fs(self.lang_fs, &code) {
+            out.extend(m);
         }
         if let Some(dir) = active_lang_dir(self.lang_dir.as_deref())
             && let Ok(Some(m)) = read_lang_file(&dir.join(format!("{code}.json")))

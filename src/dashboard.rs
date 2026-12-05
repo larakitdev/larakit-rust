@@ -4,11 +4,13 @@ use std::sync::Arc;
 use laravel::db::Builder;
 use laravel::http::Request;
 use laravel::model::Model;
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::action::BoxFuture;
 use crate::column::{TONES, cells};
 use crate::dates::{CHOSEN, DateRange};
+use crate::filter::Filter;
 use crate::permission::{Gate, allows};
 use crate::plugin::Installed;
 use crate::resource::Column;
@@ -19,7 +21,7 @@ struct Chosen {
     to: Option<String>,
 }
 
-type Load = Arc<dyn Fn() -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
+type Load = Arc<dyn Fn(&Request) -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
 
 /// One box on the dashboard.
 #[derive(Clone)]
@@ -36,8 +38,36 @@ pub struct Widget {
     load: Load,
     screen: &'static str,
     links: Vec<Value>,
+    empty: Option<String>,
+    filters: Arc<Vec<Filter>>,
+    defer_filters: bool,
+    assistive: Option<String>,
+    stacked: bool,
     /// Whether the visitor may see a screen of the panel, for a list that opens one.
     pub(crate) sees: Option<Sees>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WidgetDef<'a> {
+    name: &'a str,
+    label: &'a str,
+    #[serde(rename = "type")]
+    kind: &'a str,
+    wide: bool,
+    poll: u32,
+    screen: &'a str,
+    links: &'a [Value],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    empty: Option<&'a str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    filters: Vec<Value>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    defer_filters: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    assistive: Option<&'a str>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    stacked: bool,
 }
 
 pub(crate) type Sees = Arc<dyn Fn(&Request, &str) -> bool + Send + Sync>;
@@ -107,7 +137,7 @@ impl Stat {
     }
 }
 
-/// One bar of a bar chart, one point of a line chart or one slice of a doughnut.
+/// One bar of a bar chart, one point of a line chart or one slice of a doughnut/pie.
 pub struct Point {
     label: String,
     value: Value,
@@ -132,7 +162,7 @@ impl Point {
     }
 }
 
-/// One line of a line chart, or one color of a bar chart. It has a value for each label.
+/// One line of a line chart, or one color of a bar/area chart. It has a value for each label.
 pub struct Series {
     label: String,
     values: Vec<Value>,
@@ -151,6 +181,34 @@ impl Series {
     }
 }
 
+/// Reads a widget filter value from `filter_<key>`, `filter.<key>`, or the JSON `filters` query parameter.
+pub fn widget_filter(request: &Request, key: &str) -> Option<String> {
+    if key.is_empty() {
+        return None;
+    }
+    let query = request.uri().query()?;
+    let prefixed = format!("filter_{key}");
+    let dotted = format!("filter.{key}");
+    let mut filters_json = None;
+    for (k, v) in form_urlencoded::parse(query.as_bytes()) {
+        if (k == prefixed || k == dotted) && !v.is_empty() {
+            return Some(v.into_owned());
+        } else if k == "filters" && !v.is_empty() {
+            filters_json = Some(v.into_owned());
+        }
+    }
+    let raw = filters_json?;
+    let Value::Object(map) = serde_json::from_str::<Value>(&raw).ok()? else {
+        return None;
+    };
+    match map.get(key)? {
+        Value::String(s) if !s.is_empty() => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(b.to_string()),
+        _ => None,
+    }
+}
+
 /// Shows numbers. `load` runs each time the widget is shown.
 pub fn stats<F>(
     name: &'static str,
@@ -160,8 +218,20 @@ pub fn stats<F>(
 where
     F: Future<Output = laravel::Result<Vec<Stat>>> + Send + 'static,
 {
-    Widget::new(name, label, "stats", move || {
-        let stats = load();
+    stats_with_request(name, label, move |_| load())
+}
+
+/// Like [`stats`], passing the current [`Request`] so callbacks can read filters or tenant context.
+pub fn stats_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Stat>>> + Send + 'static,
+{
+    Widget::new(name, label, "stats", move |request| {
+        let stats = load(request);
         Box::pin(async move {
             let stats = stats.await?;
             for s in &stats {
@@ -202,6 +272,18 @@ where
     chart("bar", name, label, load)
 }
 
+/// Request-aware variant of [`bar_chart`].
+pub fn bar_chart_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart_with_request("bar", name, label, load)
+}
+
 /// Shows how a value changes, oldest point first.
 pub fn line_chart<F>(
     name: &'static str,
@@ -214,6 +296,18 @@ where
     chart("line", name, label, load)
 }
 
+/// Request-aware variant of [`line_chart`].
+pub fn line_chart_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart_with_request("line", name, label, load)
+}
+
 /// Compares values in upright bars, often one for each day or month.
 pub fn column_chart<F>(
     name: &'static str,
@@ -224,6 +318,18 @@ where
     F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
 {
     chart("column", name, label, load)
+}
+
+/// Request-aware variant of [`column_chart`].
+pub fn column_chart_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart_with_request("column", name, label, load)
 }
 
 /// Shows how a whole is split. Values can't be below zero. Past 4 slices, the smallest are
@@ -239,6 +345,66 @@ where
     chart("doughnut", name, label, load)
 }
 
+/// Request-aware variant of [`doughnut_chart`].
+pub fn doughnut_chart_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart_with_request("doughnut", name, label, load)
+}
+
+/// Shows how a whole is split in a pie chart. Values can't be below zero.
+pub fn pie_chart<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart("pie", name, label, load)
+}
+
+/// Request-aware variant of [`pie_chart`].
+pub fn pie_chart_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart_with_request("pie", name, label, load)
+}
+
+/// Shows how a value changes with a filled area below the curve, oldest point first.
+pub fn area_chart<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart("area", name, label, load)
+}
+
+/// Request-aware variant of [`area_chart`].
+pub fn area_chart_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    chart_with_request("area", name, label, load)
+}
+
 /// Compares up to 4 values for each label in upright bars. `load` answers the labels and the series.
 pub fn column_series<F>(
     name: &'static str,
@@ -249,6 +415,18 @@ where
     F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
 {
     series_chart("column", name, label, load)
+}
+
+/// Request-aware variant of [`column_series`].
+pub fn column_series_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    series_chart_with_request("column", name, label, load)
 }
 
 /// Compares up to 4 values for each label. `load` answers the labels and the series.
@@ -263,6 +441,18 @@ where
     series_chart("bar", name, label, load)
 }
 
+/// Request-aware variant of [`bar_series`].
+pub fn bar_series_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    series_chart_with_request("bar", name, label, load)
+}
+
 /// Shows how up to 4 values change, oldest label first. `load` answers the labels and the series.
 pub fn line_series<F>(
     name: &'static str,
@@ -275,6 +465,42 @@ where
     series_chart("line", name, label, load)
 }
 
+/// Request-aware variant of [`line_series`].
+pub fn line_series_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    series_chart_with_request("line", name, label, load)
+}
+
+/// Shows up to 4 filled/stacked area series, oldest label first. `load` answers the labels and the series.
+pub fn area_series<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    series_chart("area", name, label, load)
+}
+
+/// Request-aware variant of [`area_series`].
+pub fn area_series_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    series_chart_with_request("area", name, label, load)
+}
+
 fn series_chart<F>(
     kind: &'static str,
     name: &'static str,
@@ -284,8 +510,20 @@ fn series_chart<F>(
 where
     F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
 {
-    Widget::new(name, label, kind, move || {
-        let loading = load();
+    series_chart_with_request(kind, name, label, move |_| load())
+}
+
+fn series_chart_with_request<F>(
+    kind: &'static str,
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<(Vec<String>, Vec<Series>)>> + Send + 'static,
+{
+    Widget::new(name, label, kind, move |request| {
+        let loading = load(request);
         Box::pin(async move {
             let (labels, series) = loading.await?;
             let fail = |problem: String| {
@@ -326,8 +564,20 @@ fn chart<F>(
 where
     F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
 {
-    Widget::new(name, label, kind, move || {
-        let points = load();
+    chart_with_request(kind, name, label, move |_| load())
+}
+
+fn chart_with_request<F>(
+    kind: &'static str,
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Vec<Point>>> + Send + 'static,
+{
+    Widget::new(name, label, kind, move |request| {
+        let points = load(request);
         Box::pin(async move {
             let points = points.await?;
             // JSON has no NaN or infinity, so those arrive here as null.
@@ -337,7 +587,7 @@ where
                     p.label
                 )));
             }
-            if kind == "doughnut"
+            if matches!(kind, "doughnut" | "pie")
                 && let Some(p) = points.iter().find(|p| p.value.as_f64() < Some(0.0))
             {
                 return Err(laravel::Error::msg(format!(
@@ -363,10 +613,21 @@ pub fn list<M: Model>(
     query: impl Fn() -> Builder<M> + Send + Sync + 'static,
     columns: impl IntoIterator<Item = Column<M>>,
 ) -> Widget {
+    list_with_request(name, label, limit, move |_| query(), columns)
+}
+
+/// Request-aware variant of [`list`].
+pub fn list_with_request<M: Model>(
+    name: &'static str,
+    label: &'static str,
+    limit: u64,
+    query: impl Fn(&Request) -> Builder<M> + Send + Sync + 'static,
+    columns: impl IntoIterator<Item = Column<M>>,
+) -> Widget {
     let columns: Arc<Vec<Column<M>>> = Arc::new(columns.into_iter().collect());
     let types = columns.iter().map(|c| c.kind).collect();
-    let mut widget = Widget::new(name, label, "list", move || {
-        let (query, columns) = (query().limit(limit), columns.clone());
+    let mut widget = Widget::new(name, label, "list", move |request| {
+        let (query, columns) = (query(request).limit(limit), columns.clone());
         Box::pin(async move {
             let rows: Vec<Value> = query
                 .get()
@@ -396,7 +657,20 @@ pub fn custom_widget<F>(
 where
     F: Future<Output = laravel::Result<Value>> + Send + 'static,
 {
-    Widget::new(name, label, kind, move || Box::pin(load()))
+    custom_widget_with_request(kind, name, label, move |_| load())
+}
+
+/// Request-aware variant of [`custom_widget`].
+pub fn custom_widget_with_request<F>(
+    kind: &'static str,
+    name: &'static str,
+    label: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Value>> + Send + 'static,
+{
+    Widget::new(name, label, kind, move |request| Box::pin(load(request)))
 }
 
 impl Widget {
@@ -404,7 +678,7 @@ impl Widget {
         name: &'static str,
         label: &'static str,
         kind: &'static str,
-        load: impl Fn() -> BoxFuture<laravel::Result<Value>> + Send + Sync + 'static,
+        load: impl Fn(&Request) -> BoxFuture<laravel::Result<Value>> + Send + Sync + 'static,
     ) -> Self {
         Self {
             name,
@@ -420,6 +694,11 @@ impl Widget {
             screen: "",
             links: Vec::new(),
             sees: None,
+            empty: None,
+            filters: Arc::default(),
+            defer_filters: false,
+            assistive: None,
+            stacked: false,
         }
     }
 
@@ -455,12 +734,50 @@ impl Widget {
         self
     }
 
+    /// Sets the message shown when the widget has no data.
+    pub fn empty(mut self, msg: impl Into<String>) -> Self {
+        let msg = msg.into();
+        self.empty = (!msg.is_empty()).then_some(msg);
+        self
+    }
+
+    /// Attaches filter controls to this widget; callbacks read them via [`widget_filter`].
+    pub fn filters(mut self, filters: impl IntoIterator<Item = Filter>) -> Self {
+        self.filters = Arc::new(filters.into_iter().collect());
+        self
+    }
+
+    /// Requires clicking Apply before widget filter changes re-query the widget.
+    pub fn defer_filters(mut self, defer: bool) -> Self {
+        self.defer_filters = defer;
+        self
+    }
+
+    /// Sets screen-reader / assistive description text for the widget.
+    pub fn assistive(mut self, text: impl Into<String>) -> Self {
+        let text = text.into();
+        self.assistive = (!text.is_empty()).then_some(text);
+        self
+    }
+
+    /// Renders multi-series charts (such as [`area_series`]) stacked.
+    pub fn stacked(mut self, stacked: bool) -> Self {
+        self.stacked = stacked;
+        self
+    }
+
     /// The component types the widget uses, such as `("widget", "stars/average")`.
     pub(crate) fn types(&self) -> Vec<(&'static str, &'static str)> {
         let columns = self.types.iter().map(|k| ("column", *k));
+        let filter_fields = self.filters.iter().map(|f| ("field", f.field.kind));
         std::iter::once(("widget", self.kind))
             .chain(columns)
+            .chain(filter_fields)
             .collect()
+    }
+
+    pub(crate) fn icons(&self) -> Vec<&'static str> {
+        self.filters.iter().flat_map(|f| f.field.icons()).collect()
     }
 
     pub(crate) fn check(&self, installed: &Installed) -> Result<(), String> {
@@ -473,6 +790,16 @@ impl Widget {
         }
         for kind in &self.types {
             installed.check("column", kind)?;
+        }
+        for (i, f) in self.filters.iter().enumerate() {
+            f.check()?;
+            if self.filters[..i].iter().any(|b| b.field.key == f.field.key) {
+                return Err(format!(
+                    "larakit: widget {} has two filters named {}",
+                    self.name, f.field.key
+                ));
+            }
+            installed.check("field", f.field.kind)?;
         }
         if (1..5).contains(&self.poll) {
             return Err(format!(
@@ -501,9 +828,27 @@ impl Widget {
             && (self.allow)(request)
     }
 
-    pub(crate) fn define(&self) -> Value {
-        json!({ "name": self.name, "label": self.label, "type": self.kind, "wide": self.wide, "poll": self.poll,
-            "screen": self.screen, "links": self.links })
+    pub(crate) fn define(&self, request: &Request) -> Value {
+        let filters: Vec<Value> = self
+            .filters
+            .iter()
+            .map(|f| f.field.define(request))
+            .collect();
+        let def = WidgetDef {
+            name: self.name,
+            label: self.label,
+            kind: self.kind,
+            wide: self.wide,
+            poll: self.poll,
+            screen: self.screen,
+            links: &self.links,
+            empty: self.empty.as_deref(),
+            filters,
+            defer_filters: self.defer_filters,
+            assistive: self.assistive.as_deref(),
+            stacked: self.stacked,
+        };
+        serde_json::to_value(def).expect("widget definition always serializes")
     }
 
     /// `days` is how many the date filter starts with, 0 without one.
@@ -512,13 +857,15 @@ impl Widget {
             return Err(laravel::abort(403));
         }
         if days == 0 {
-            return (self.load)().await;
+            return (self.load)(request).await;
         }
         let chosen: Chosen = request.query().await?;
         let range = match (chosen.from.as_deref(), chosen.to.as_deref()) {
             (None | Some(""), None | Some("")) => DateRange::last_days(days),
             (first, last) => DateRange::parse(request, first.unwrap_or(""), last.unwrap_or(""))?,
         };
-        CHOSEN.scope(range, async { (self.load)().await }).await
+        CHOSEN
+            .scope(range, async { (self.load)(request).await })
+            .await
     }
 }

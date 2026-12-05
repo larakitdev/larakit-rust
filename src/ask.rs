@@ -7,9 +7,39 @@ use laravel::validation::ValidatesRequest;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::action::Action;
+use crate::action::{Action, ActionForm};
+use crate::form;
 use crate::resource::Field;
 use crate::rich::{clean_rich_input, rich_keys};
+
+fn check_fields(name: &str, fields: &[Field<()>]) -> Result<(), String> {
+    form::check(&format!("action {name}"), fields, &[])?;
+    for f in fields {
+        if f.key.is_empty() {
+            return Err(format!("larakit: action {name}: a field needs a key"));
+        }
+        let odd = f.choosing.remote.is_some() || f.choosing.creating.is_some();
+        if odd || f.file.is_some() || f.kind == "hidden" {
+            return Err(format!(
+                "larakit: action {name}: field {} of an action's form can't be remote, create options, be hidden or upload files",
+                f.key
+            ));
+        }
+        f.choosing.check(f.key, f.kind)?;
+        if let Some(children) = &f.repeater {
+            for child in children.iter() {
+                let odd = child.choosing.remote.is_some() || child.choosing.creating.is_some();
+                if odd || child.kind == "hidden" {
+                    return Err(format!(
+                        "larakit: action {name}: field {} of an action's form can't be remote, create options, be hidden or upload files",
+                        child.key
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
 
 impl<M: Send + 'static> Action<M> {
     /// An action with a form. The user fills in `fields` first; `run` gets what they typed,
@@ -27,41 +57,61 @@ impl<M: Send + 'static> Action<M> {
         F: Fn(M, In) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<String>> + Send + 'static,
     {
+        Self::ask_with_request(name, label, fields, move |_, model, input| {
+            run(model, input)
+        })
+    }
+
+    /// Request-aware variant of [`Action::ask`], passing `&Request` alongside the model and
+    /// validated form input.
+    pub fn ask_with_request<In, F, Fut>(
+        name: &'static str,
+        label: &'static str,
+        fields: impl IntoIterator<Item = Field<()>>,
+        run: F,
+    ) -> Self
+    where
+        In: DeserializeOwned + ValidatesRequest + Send + 'static,
+        F: Fn(&Request, M, In) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
         let fields: Arc<Vec<Field<()>>> = Arc::new(fields.into_iter().collect());
-        if let Some(f) = fields
+        let kinds = fields
             .iter()
-            .find(|f| f.file.is_some() || f.kind == "hidden")
-        {
-            panic!(
-                "larakit: action {name}: field {} of an action's form can't be hidden or upload files",
-                f.key
-            );
-        }
+            .flat_map(|f| {
+                let rep = f.repeater.iter().flat_map(|r| r.iter());
+                std::iter::once(f.kind).chain(rep.map(|c| c.kind))
+            })
+            .collect();
         if let Some(f) = fields.iter().find(|f| !f.form.plain()) {
             panic!(
                 "larakit: action {name}: field {} of an action's form is for everyone who may run it, so it can't have allow_see, allow_change, hidden_on or disabled_on",
                 f.key
             );
         }
-        let kinds = fields.iter().map(|f| f.kind).collect();
+        let icons = fields.iter().flat_map(Field::icons).collect();
         let rich = rich_keys(&fields);
         let run = Arc::new(run);
         let mut action = Self::new(name, label, |_: M| async { Err(laravel::abort(422)) });
         let shown = fields.clone();
-        action.form = Some((
-            Arc::new(move |request: &Request| {
+        let checked = fields;
+        action.form = Some(ActionForm {
+            define: Arc::new(move |request: &Request| {
                 Value::Array(shown.iter().map(|f| f.define(request)).collect())
             }),
             kinds,
-            Arc::new(move |m: M, mut request: Request| {
+            icons,
+            run: Arc::new(move |m: M, mut request: Request| {
                 let run = run.clone();
                 clean_rich_input(&mut request, &rich);
                 Box::pin(async move {
+                    let (request, copy) = crate::permission::twice(request);
                     let input = request.validate::<In>().await?;
-                    run(m, input).await
+                    run(&copy, m, input).await
                 })
             }),
-        ));
+            check: Arc::new(move || check_fields(name, &checked)),
+        });
         action
     }
 }

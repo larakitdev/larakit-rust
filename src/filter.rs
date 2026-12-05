@@ -7,7 +7,7 @@ use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan, tz::TimeZone};
 use laravel::validation::InvalidInput;
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::choice::{ASKED, Choice, Remote, nothing, select_from};
 use crate::resource::{Field, field};
@@ -34,14 +34,7 @@ fn make(
 
 /// Reads texts as values of a column. A text that can't be one is in no record.
 fn values<T: DeserializeOwned>(texts: &[String]) -> Vec<T> {
-    texts
-        .iter()
-        .filter_map(|v| {
-            serde_json::from_value(json!(v))
-                .or_else(|_| serde_json::from_str(v))
-                .ok()
-        })
-        .collect()
+    texts.iter().filter_map(|v| crate::parse_key(v)).collect()
 }
 
 /// Keeps the records whose column has the chosen value:
@@ -93,6 +86,21 @@ pub fn yes_no_filter(
         if v[0] == "yes" { yes() } else { no() }
     })
     .labels("Yes", "No")
+}
+
+/// Keeps the records whose column has a value, or the ones without. The column may be null:
+/// `empty_filter("tags", "Tags", Post::tags)`.
+pub fn empty_filter<M: 'static, T: 'static>(
+    name: &'static str,
+    label: &'static str,
+    column: ModelColumn<M, T>,
+) -> Filter {
+    yes_no_filter(
+        name,
+        label,
+        move || column.expr().is_not_null(),
+        move || column.expr().is_null(),
+    )
 }
 
 /// Keeps the records that the condition chooses, while it is on.
@@ -164,7 +172,7 @@ impl Filter {
         self
     }
 
-    /// Renames the options of a [`yes_no_filter`].
+    /// Renames the options of a [`yes_no_filter`] or [`empty_filter`].
     pub fn labels(mut self, yes: &'static str, no: &'static str) -> Self {
         self.field = self
             .field

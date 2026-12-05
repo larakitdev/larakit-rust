@@ -269,14 +269,7 @@ impl<M: Model> Resource<M> {
         let mut sent: Option<Map<String, Value>> = None;
         for f in self.fields.iter().filter(|f| f.file.is_some()) {
             if sent.is_none() {
-                let json = request
-                    .header("content-type")
-                    .and_then(|t| t.split(';').next())
-                    .is_some_and(|t| {
-                        let t = t.trim().to_ascii_lowercase();
-                        t == "application/json" || t.ends_with("+json")
-                    });
-                if !json {
+                if !crate::form::is_json(request) {
                     return Err(laravel::abort(415));
                 }
                 let body = request.content().map(|b| b.as_ref()).unwrap_or_default();
