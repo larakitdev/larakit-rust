@@ -1,6 +1,7 @@
 //! Admin panels for Laravel for Rust.
 pub mod action;
 mod ask;
+mod auth;
 mod bar;
 mod choice;
 mod column;
@@ -31,6 +32,7 @@ mod words;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
+pub use auth::{AuthPages, auth};
 use bar::FindVisitor;
 pub use bar::{ICONS, Link, Notification, Notifications, Visitor};
 pub use choice::{Choice, nothing, select, select_from, select_many, select_search};
@@ -125,6 +127,7 @@ pub struct Panel {
     tenancy: Option<Tenancy>,
     login: Option<String>,
     logout: Option<bar::SignOut>,
+    auth: Option<auth::AuthPages>,
     csp: String,
     locale: locale::LocaleConfig,
 }
@@ -136,6 +139,8 @@ struct Guard {
     tenancy: Option<Tenancy>,
     roles_screen: Option<RolesScreen>,
     login: Option<Arc<str>>,
+    /// Whether the panel has its own sign-in page.
+    own_login: bool,
     /// The panel's own path, and its API's.
     page: Arc<str>,
     api: Arc<str>,
@@ -180,6 +185,10 @@ impl Middleware for Guard {
             request.path().trim_end_matches('/') == &*self.page,
         );
         if !(self.access)(&request) {
+            // Signed in, but `access` says no: the sign-in page would only send them back.
+            if self.own_login && permission::user_id(&request).is_some() {
+                return Err(laravel::abort(403));
+            }
             return match &self.login {
                 // The UI keeps an open form and says where to sign in again.
                 Some(login) if api => Ok(Json(
@@ -270,6 +279,7 @@ impl Panel {
             tenancy: None,
             login: None,
             logout: None,
+            auth: None,
             csp: CSP.into(),
             locale: locale::LocaleConfig::default(),
         }
@@ -455,6 +465,14 @@ impl Panel {
         self
     }
 
+    /// Gives the panel its own sign-in page, password reset and profile, for the users of the
+    /// session guard: `.auth(larakit::auth::<User>())`. Guests then go to its sign-in page, so
+    /// [`Panel::login`] is not needed.
+    pub fn auth(mut self, pages: AuthPages) -> Self {
+        self.auth = Some(pages);
+        self
+    }
+
     /// Adds lines to the user menu, such as a profile.
     pub fn user_menu(mut self, links: impl IntoIterator<Item = Link>) -> Self {
         self.user_menu = links.into_iter().collect();
@@ -575,6 +593,14 @@ impl Panel {
         }
         if self.roles.is_some() && self.can.is_some() {
             return Err("larakit: a panel takes roles or can, not both".into());
+        }
+        if let Some(auth) = &self.auth {
+            if self.login.is_some() {
+                return Err(
+                    "larakit: auth has its own sign-in page, so it takes the place of login".into(),
+                );
+            }
+            auth.check(&self.path)?;
         }
         bar::check_icons(&self.icons)?;
         for link in self.links.iter().chain(&self.user_menu) {
@@ -760,7 +786,8 @@ impl ServiceProvider for Panel {
             roles: self.roles.clone(),
             tenancy: self.tenancy.clone(),
             roles_screen: self.roles_screen.clone(),
-            login: self.login.as_deref().map(Into::into),
+            login: self.login_path().map(Into::into),
+            own_login: self.auth.is_some(),
             page: self.path.as_str().into(),
             api: format!("{}/api/", self.path).into(),
             csp: self.csp.as_str().into(),
@@ -799,7 +826,13 @@ impl ServiceProvider for Panel {
                 plugin_routes.push((routes.clone(), prefix));
             }
         }
-        let (user, mut notifications) = (self.user.clone(), self.notifications.clone());
+        let auth_pages = self.auth.clone().map(Arc::new);
+        let user = self
+            .user
+            .clone()
+            .or_else(|| auth_pages.as_ref().map(|a| a.visitor()));
+        let profile = auth_pages.as_ref().is_some_and(|a| !a.no_profile);
+        let mut notifications = self.notifications.clone();
         if let Some(n) = &mut notifications {
             n.gate = gate.clone();
         }
@@ -807,8 +840,10 @@ impl ServiceProvider for Panel {
         let topbar_actions = Arc::new(self.topbar_actions.clone());
         let hooks = Arc::new(self.hooks.clone());
         let (logout, gone) = (
-            self.logout.clone(),
-            self.login.clone().unwrap_or_else(|| "/".into()),
+            self.logout
+                .clone()
+                .or_else(|| auth_pages.as_ref().map(|a| a.sign_out())),
+            self.login_path().unwrap_or_else(|| "/".into()),
         );
         let (logo, logo_dark, icons) = (self.logo, self.logo_dark, self.icons.clone());
         let favicon = match self.favicon {
@@ -844,7 +879,19 @@ impl ServiceProvider for Panel {
         let locale = self.locale.clone();
         app.routing().assets("larakit", laravel::embed!("assets"));
         app.middleware().append(packed::Packed);
+        let (auth_locale, auth_theme, auth_name) = (locale.clone(), theme.clone(), name.clone());
         app.routing().web(move |route| {
+            if let Some(pages) = &auth_pages {
+                auth_routes(route, pages, &path, AuthLook {
+                    name: auth_name.clone(),
+                    theme: serde_json::to_value(&auth_theme).unwrap_or_default(),
+                    logo,
+                    logo_dark,
+                    favicon: favicon.clone(),
+                    delay: layout.loading_delay,
+                    locale: auth_locale.clone(),
+                });
+            }
             if let Some(logout) = &logout {
                 let (logout, gone) = (logout.clone(), gone.clone());
                 route.post(&format!("{path}/logout"), move |request: Request| {
@@ -995,7 +1042,7 @@ impl ServiceProvider for Panel {
                     let mut body = json!({
                         "logo": logo, "logoDark": logo_dark, "icons": icons,
                         "locale": locale, "dir": dir, "messages": messages,
-                        "userMenu": Link::define(&user_menu, &request).into_iter().chain(signs_out.then(|| json!({ "label": logout_label, "href": format!("{base}/logout"), "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
+                        "userMenu": profile.then(|| json!({ "label": messages.get("auth.profile").cloned().unwrap_or_else(|| "Profile".into()), "href": "#/profile", "icon": "user" })).into_iter().chain(Link::define(&user_menu, &request)).chain(signs_out.then(|| json!({ "label": logout_label, "href": format!("{base}/logout"), "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
                         "notifications": notifications.as_ref().filter(|n| n.allowed(&request)).map(Notifications::define),
                         "pages": pages,
                         "plugins": plugins,
@@ -1013,6 +1060,9 @@ impl ServiceProvider for Panel {
                         })
                         .map(|a| a.define(&request))
                         .collect();
+                    if profile {
+                        body["profile"] = json!(true);
+                    }
                     if !bar_actions.is_empty() {
                         body["topbarActions"] = serde_json::Value::Array(bar_actions);
                     }
@@ -1053,6 +1103,9 @@ impl ServiceProvider for Panel {
                         Ok::<_, laravel::Error>(Json(body))
                     }
                 });
+                if let Some(pages) = auth_pages.as_ref().filter(|a| !a.no_profile) {
+                    profile_routes(route, pages, &path);
+                }
                 for screen in screens {
                     screen.routes(route, &path);
                 }
@@ -1065,4 +1118,136 @@ impl ServiceProvider for Panel {
             });
         });
     }
+}
+
+impl Panel {
+    /// Where guests sign in: the panel's own sign-in page, or [`Panel::login`].
+    fn login_path(&self) -> Option<String> {
+        match &self.auth {
+            Some(auth) => Some(auth.login_path(&self.path)),
+            None => self.login.clone(),
+        }
+    }
+}
+
+/// How the pages of a guest look.
+#[derive(Clone)]
+struct AuthLook {
+    name: String,
+    theme: serde_json::Value,
+    logo: &'static str,
+    logo_dark: &'static str,
+    favicon: String,
+    delay: u32,
+    locale: locale::LocaleConfig,
+}
+
+/// The pages of a guest: signing in, and the forms of a forgotten password.
+fn auth_routes(
+    route: &mut laravel::routing::Router,
+    pages: &Arc<AuthPages>,
+    path: &str,
+    look: AuthLook,
+) {
+    let login = pages.login_path(path);
+    let look = Arc::new(look);
+    let speak = auth::Speak(look.locale.clone());
+    let path = path.to_owned();
+    route.middleware(speak).group(|route| {
+        let page = |kind: &'static str| {
+            let (look, home) = (look.clone(), path.clone());
+            move |request: Request| {
+                let (look, home) = (look.clone(), home.clone());
+                async move {
+                    if kind == "login" && AuthPages::signed_in(&request).await {
+                        return laravel::http::Redirect::to(&home).into_response();
+                    }
+                    let (_, lang, dir, messages) = look.locale.resolve(Some(&request));
+                    let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+                    let title = format!(
+                        "{} · {}",
+                        escape(messages.get(match kind { "forgot" => "auth.forgotTitle", "reset" => "auth.resetTitle", _ => "auth.signIn" }).map_or("Sign in", String::as_str)),
+                        escape(&look.name)
+                    );
+                    let (style, script) = (asset("larakit", "style.css"), asset("larakit", "app.js"));
+                    let mut response = Html::raw(format!(
+                        r#"<!doctype html><html lang="{lang}" dir="{dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>{icon}<link rel="stylesheet" href="{style}"></head><body><div id="larakit" data-path="{home}" data-auth="{kind}" data-loading-delay="{delay}"></div><script type="module" src="{script}"></script></body></html>"#,
+                        icon = look.favicon,
+                        delay = look.delay,
+                    ))
+                    .into_response();
+                    let headers = response.headers_mut();
+                    for (name, value) in [
+                        ("cache-control", "no-store"),
+                        ("content-security-policy", CSP),
+                        ("x-frame-options", "DENY"),
+                        ("referrer-policy", "same-origin"),
+                        ("x-content-type-options", "nosniff"),
+                    ] {
+                        if let Ok(value) = value.parse() {
+                            headers.insert(name, value);
+                        }
+                    }
+                    response
+                }
+            }
+        };
+        route.get(&login, page("login"));
+        let (defined, home, reset) = (look.clone(), path.clone(), !pages.no_reset);
+        let signed = login.clone();
+        route.get(&format!("{path}/api/auth"), move |request: Request| {
+            let (look, home, login) = (defined.clone(), home.clone(), signed.clone());
+            async move {
+                let (locale, _, dir, messages) = look.locale.resolve(Some(&request));
+                Json(json!({
+                    "protocol": 1, "name": look.name, "logo": look.logo, "logoDark": look.logo_dark,
+                    "theme": look.theme, "locale": locale, "dir": dir, "messages": messages,
+                    "login": login, "home": home, "reset": reset,
+                }))
+                .into_response()
+                .with_header("cache-control", "no-store")
+            }
+        });
+        let (signs, home) = (pages.clone(), path.clone());
+        route.post(&format!("{path}/api/auth/login"), move |request: Request| {
+            let (pages, home) = (signs.clone(), home.clone());
+            async move { pages.sign_in(&home, request).await }
+        });
+        if !pages.no_reset {
+            route.get(&format!("{path}/forgot-password"), page("forgot"));
+            route.get(&format!("{path}/reset-password/{{token}}"), page("reset"));
+            let (asks, home) = (pages.clone(), path.clone());
+            route.post(&format!("{path}/api/auth/forgot"), move |request: Request| {
+                let (pages, home) = (asks.clone(), home.clone());
+                async move { pages.forgot(&home, request).await }
+            });
+            let (resets, home) = (pages.clone(), path.clone());
+            route.post(&format!("{path}/api/auth/reset"), move |request: Request| {
+                let (pages, home) = (resets.clone(), home.clone());
+                async move { pages.reset(&home, request).await.map(Json) }
+            });
+        }
+    });
+}
+
+/// The profile of who is signed in, behind the panel's guard.
+fn profile_routes(route: &mut laravel::routing::Router, pages: &Arc<AuthPages>, path: &str) {
+    let shows = pages.clone();
+    route.get(&format!("{path}/api/profile"), move |request: Request| {
+        let pages = shows.clone();
+        async move { pages.profile(request).await.map(Json) }
+    });
+    let saves = pages.clone();
+    route.post(&format!("{path}/api/profile"), move |request: Request| {
+        let pages = saves.clone();
+        async move { pages.save_profile(request).await.map(Json) }
+    });
+    let changes = pages.clone();
+    route.post(
+        &format!("{path}/api/profile/password"),
+        move |request: Request| {
+            let pages = changes.clone();
+            async move { pages.save_password(request).await }
+        },
+    );
 }
