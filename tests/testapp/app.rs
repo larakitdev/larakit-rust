@@ -593,6 +593,15 @@ pub fn panel(access: impl Fn(&Request) -> bool + Send + Sync + 'static) -> Panel
         .layout(layout())
         .dashboard(dashboard())
         .dates(7)
+        // Tests pick the language with a header; a real app reads the user or session.
+        .locale_by(|r| {
+            r.headers()
+                .get("x-lang")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_string()
+        })
+        .translations("tr", [("form.save", "Kaydet!")])
         .user(|_| async {
             Ok(Some(Visitor {
                 name: "Ada Lovelace".into(),
@@ -651,9 +660,15 @@ static KEPT: Mutex<Option<(String, bool, String)>> = Mutex::new(None);
 /// A page of the panel with a form.
 fn settings() -> Page {
     Page::new("settings", "Settings").icon("gear").form(
-        [
-            text_input("name", "Blog name", nothing).required(),
-            toggle("open", "Open", |_: &()| false),
+        items![
+            section(
+                "General",
+                items![
+                    text_input("name", "Blog name", nothing).required(),
+                    toggle("open", "Open", |_: &()| false),
+                ],
+            )
+            .columns(2),
             rich_editor("about", "About", nothing),
         ],
         || async {
