@@ -180,6 +180,21 @@ impl<M, L> Group<M, L> {
         self.with("badgeColor", color)
     }
 
+    /// Draws the section with the application's own React component instead of Larakit's:
+    /// `.component("OrderSection")` is `resources/js/larakit/components/OrderSection.tsx`. The component gets
+    /// the section's heading, its fields as `children` and [`props`](Self::props) as `data`.
+    /// `larakit:doctor` checks that the file is there.
+    pub fn component(self, name: &'static str) -> Self {
+        self.with("component", name)
+    }
+
+    /// Data for the section's [`component`](Self::component), which gets it as `data`: anything that serializes
+    /// to a JSON object, such as `json!({ "image": "/images/order.svg" })` or a struct.
+    pub fn props(self, data: impl serde::Serialize) -> Self {
+        let data = serde_json::to_value(data).unwrap_or_else(|e| Value::String(e.to_string()));
+        self.with("props", data)
+    }
+
     /// Allows users to jump to any step in a [`wizard`].
     pub fn skippable(self) -> Self {
         self.with("skippable", true)
@@ -228,6 +243,28 @@ impl<M, L> Group<M, L> {
                 "larakit: {name}: only a section can close, be aside or compact"
             ));
         }
+        if (self.set.contains_key("component") || self.set.contains_key("props"))
+            && self.kind != "section"
+        {
+            return Err(format!(
+                "larakit: {name}: only a section has a component or props"
+            ));
+        }
+        if let Some(component) = self.set.get("component").and_then(Value::as_str)
+            && !component_name(component)
+        {
+            return Err(format!(
+                "larakit: {name}: the component {component:?} is not a path under resources/js/larakit/components, such as OrderSection or orders/Header"
+            ));
+        }
+        if self.set.get("props").is_some_and(|data| !data.is_object()) {
+            return Err(format!("larakit: {name}: props are a JSON object"));
+        }
+        if self.set.contains_key("props") && !self.set.contains_key("component") {
+            return Err(format!(
+                "larakit: {name}: props go to a component, which the section doesn't have"
+            ));
+        }
         if self.set.contains_key("skippable") && self.kind != "wizard" {
             return Err(format!("larakit: {name}: only a wizard can be skippable"));
         }
@@ -259,6 +296,17 @@ impl<M, L> Group<M, L> {
             items: self.items,
         }
     }
+}
+
+/// Whether `name` names a file under `resources/js/larakit/components`, such as `OrderSection` or `orders/Header`.
+pub(crate) fn component_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('/').all(|part| {
+            part.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
 }
 
 /// Where the fields of a form are.
@@ -307,6 +355,20 @@ impl Place {
                     out.push(*icon);
                 }
                 out.extend(Self::icons(items));
+            }
+        }
+        out
+    }
+
+    /// The application's components that the groups name with `.component(...)`.
+    pub fn components(list: &[Self]) -> Vec<String> {
+        let mut out = Vec::new();
+        for place in list {
+            if let Self::Group { set, items, .. } = place {
+                if let Some(name) = set.get("component").and_then(Value::as_str) {
+                    out.push(name.to_owned());
+                }
+                out.extend(Self::components(items));
             }
         }
         out
@@ -397,4 +459,58 @@ pub(crate) fn check<M>(name: &str, fields: &[Field<M>], places: &[Place]) -> Res
         }
     }
     Place::check(places, &keys)
+}
+
+#[cfg(test)]
+mod component_tests {
+    use super::*;
+
+    fn section_of(heading: &'static str) -> Group<()> {
+        section::<(), Item<()>, Item<()>>(heading, [])
+    }
+
+    /// A section can be drawn by the application's own component, which gets props as data.
+    #[test]
+    fn a_section_names_its_component() {
+        #[derive(serde::Serialize)]
+        struct Look {
+            image: &'static str,
+        }
+        let mut fields = Vec::new();
+        let places = layout(
+            vec![Item::Group(
+                section_of("Team")
+                    .component("teams/Header")
+                    .props(Look { image: "/a.svg" }),
+            )],
+            &mut fields,
+        );
+        let defined = Place::define(&places);
+        assert_eq!(defined[0]["component"], "teams/Header");
+        assert_eq!(defined[0]["props"], json!({ "image": "/a.svg" }));
+        assert_eq!(Place::components(&places), ["teams/Header"]);
+
+        for (group, want) in [
+            (
+                fieldset::<(), Item<()>, Item<()>>("F", []).component("A"),
+                "only a section has a component",
+            ),
+            (section_of("S").component("../secret"), "is not a path"),
+            (section_of("S").component("a b"), "is not a path"),
+            (
+                section_of("S").component("A").props([1, 2]),
+                "props are a JSON object",
+            ),
+            (
+                section_of("S").props(json!({ "a": 1 })),
+                "props go to a component",
+            ),
+        ] {
+            let err = group.check().unwrap_err();
+            assert!(err.contains(want), "{err} does not say {want}");
+        }
+        for ok in ["OrderSection", "orders/Header", "my-thing_2"] {
+            assert!(component_name(ok), "{ok}");
+        }
+    }
 }

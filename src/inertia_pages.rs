@@ -15,13 +15,19 @@ use crate::action::{BoxFuture, run_action};
 use crate::resource::{Resource, Screen};
 
 /// What the panel tells the browser about itself: its menu, theme, user and screens.
-pub(crate) type Definition = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
+pub(crate) type Definition =
+    Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
 
 /// The Inertia page component of a screen's list.
 pub const INDEX_PAGE: &str = "larakit/Resource/Index";
 
 impl<M: Model> Resource<M> {
-    pub(crate) fn page_routes(self: Arc<Self>, route: &mut Router, prefix: &str, panel: Definition) {
+    pub(crate) fn page_routes(
+        self: Arc<Self>,
+        route: &mut Router,
+        prefix: &str,
+        panel: Definition,
+    ) {
         let base = format!("{prefix}/{}", self.name);
         let list = base.clone();
         let path: Arc<str> = prefix.into();
@@ -55,7 +61,14 @@ impl<M: Model> Resource<M> {
                 async move {
                     s.seen(&request)?;
                     let record = s.show(&request, &id).await?;
-                    list_page(s, p, &at, request, json!({ "mode": "edit", "record": record })).await
+                    list_page(
+                        s,
+                        p,
+                        &at,
+                        request,
+                        json!({ "mode": "edit", "record": record }),
+                    )
+                    .await
                 }
             },
         );
@@ -65,7 +78,10 @@ impl<M: Model> Resource<M> {
             let (s, at) = (s.clone(), at.clone());
             async move {
                 s.seen(&request)?;
-                let (back, message) = (list_url(&at, &request), crate::words::say(&request, "table.created"));
+                let (back, message) = (
+                    list_url(&at, &request),
+                    crate::words::say(&request, "table.created"),
+                );
                 let res = s.store(request).await?;
                 saved(&res, back, message)
             }
@@ -78,7 +94,10 @@ impl<M: Model> Resource<M> {
                 let (s, at) = (s.clone(), at.clone());
                 async move {
                     s.seen(&request)?;
-                    let (back, message) = (list_url(&at, &request), crate::words::say(&request, "form.saved"));
+                    let (back, message) = (
+                        list_url(&at, &request),
+                        crate::words::say(&request, "form.saved"),
+                    );
                     let changed = crate::words::say(&request, "server.changed");
                     let res = s.edit(&id, request).await?;
                     if res.status().as_u16() == 409 {
@@ -131,9 +150,17 @@ async fn list_page<M: Model>(
     // The panel and the screen change only with a deploy or a permission, so a partial reload of the table
     // leaves them out.
     let wanted = asked(&request);
-    let screen = if wanted("screen") { s.define(&request) } else { Value::Null };
+    let screen = if wanted("screen") {
+        s.define(&request)
+    } else {
+        Value::Null
+    };
     let query = list_query(&request);
-    let larakit = if wanted("larakit") { panel(request).await? } else { Value::Null };
+    let larakit = if wanted("larakit") {
+        panel(request).await?
+    } else {
+        Value::Null
+    };
     let mut props = Map::new();
     if wanted("larakit") {
         props.insert("larakit".into(), larakit);
@@ -150,11 +177,15 @@ async fn list_page<M: Model>(
 
 /// Whether a prop is asked for: a partial reload names the props it wants.
 fn asked(request: &Request) -> impl Fn(&str) -> bool + use<> {
-    let only: Option<Vec<String>> = (request.header("x-inertia-partial-component") == Some(INDEX_PAGE))
-        .then(|| request.header("x-inertia-partial-data"))
-        .flatten()
-        .map(|list| list.split(',').map(|k| k.trim().to_owned()).collect());
-    move |key| only.as_ref().is_none_or(|only| only.iter().any(|k| k == key))
+    let only: Option<Vec<String>> = (request.header("x-inertia-partial-component")
+        == Some(INDEX_PAGE))
+    .then(|| request.header("x-inertia-partial-data"))
+    .flatten()
+    .map(|list| list.split(',').map(|k| k.trim().to_owned()).collect());
+    move |key| {
+        only.as_ref()
+            .is_none_or(|only| only.iter().any(|k| k == key))
+    }
 }
 
 /// Back to the list with a message when it worked. Field errors never get here: they go back to the form

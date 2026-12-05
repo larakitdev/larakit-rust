@@ -972,6 +972,10 @@ pub trait Screen: Send + Sync + 'static {
     /// The names of the icons that the screen uses.
     fn icons(&self) -> Vec<&'static str>;
     fn define(&self, request: &Request) -> Value;
+    /// The application's React components that the screen names, such as `OrderSection`.
+    fn components(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// Whether the form has a roles field, which needs the Roles screen.
     fn roles_field(&self) -> bool {
         false
@@ -985,7 +989,12 @@ pub trait Screen: Send + Sync + 'static {
     fn routes(self: Arc<Self>, route: &mut Router, prefix: &str);
     /// Registers the screen's Inertia pages at their own addresses, such as `/admin/orders`.
     #[doc(hidden)]
-    fn pages(self: Arc<Self>, route: &mut Router, prefix: &str, panel: crate::inertia_pages::Definition) {
+    fn pages(
+        self: Arc<Self>,
+        route: &mut Router,
+        prefix: &str,
+        panel: crate::inertia_pages::Definition,
+    ) {
         let _ = (route, prefix, panel);
     }
     /// Finds a few records for the panel's search. It is `None` when the screen is not searched.
@@ -1255,6 +1264,10 @@ impl<M: Model> Screen for Resource<M> {
             .collect()
     }
 
+    fn components(&self) -> Vec<String> {
+        Place::components(&self.places)
+    }
+
     fn icons(&self) -> Vec<&'static str> {
         let actions = self.all_actions().map(|a| a.icon);
         let bulk = self.all_bulk().map(|a| a.icon);
@@ -1475,7 +1488,12 @@ impl<M: Model> Screen for Resource<M> {
         self.register_routes(route, prefix);
     }
 
-    fn pages(self: Arc<Self>, route: &mut Router, prefix: &str, panel: crate::inertia_pages::Definition) {
+    fn pages(
+        self: Arc<Self>,
+        route: &mut Router,
+        prefix: &str,
+        panel: crate::inertia_pages::Definition,
+    ) {
         self.page_routes(route, prefix, panel);
     }
 }
