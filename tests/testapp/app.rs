@@ -602,6 +602,8 @@ pub fn panel(access: impl Fn(&Request) -> bool + Send + Sync + 'static) -> Panel
                 .to_string()
         })
         .translations("tr", [("form.save", "Kaydet!")])
+        // The same files as go/internal/testapp/app/lang.
+        .lang_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/testapp/lang"))
         .user(|_| async {
             Ok(Some(Visitor {
                 name: "Ada Lovelace".into(),
