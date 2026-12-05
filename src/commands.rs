@@ -301,7 +301,7 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
         )
     {
         out.push(Finding::Problem(format!(
-            "The table {} is missing, where the password reset emails wait to be sent. Add its migration and run migrate, or set QUEUE_CONNECTION to another queue.",
+            "The table {} is missing, where the password reset emails wait to be sent. Add a migration with queue::tables! and run migrate, or set QUEUE_CONNECTION to another queue.",
             queue.table
         )));
     }
