@@ -835,7 +835,31 @@ fn plugins_are_checked() {
     let busy = page().load(|| async { Ok(Value::Null) }).widgets([chart()]);
     assert!(bad(panel().plugin(with_page(busy))).contains("for a page of the panel"));
     let loads = page().load(|| async { Ok(Value::Null) });
-    assert!(bad(panel().page(loads)).contains("only a plugin's page"));
+    assert!(bad(panel().page(loads)).contains("only a page with a component"));
+    // A page with a component draws all of it: it loads data and has calls, but no widgets or form.
+    let call = || larakit::action::Action::new("go", "Go", |_: ()| async { Ok(String::new()) });
+    let drawn = || larakit::Page::new("a", "A").component("pages/A");
+    assert!(
+        panel()
+            .page(drawn().load(|| async { Ok(Value::Null) }).calls([call()]))
+            .check()
+            .is_ok()
+    );
+    assert!(
+        bad(panel().page(larakit::Page::new("a", "A").component("../A"))).contains(
+            "page a: the component \"../A\" is not a path under resources/js/larakit/components"
+        )
+    );
+    assert!(bad(panel().page(drawn().widgets([chart()]))).contains("can't have widgets or a form"));
+    assert!(bad(panel().page(larakit::Page::new("a", "A").calls([call()]))).contains("has calls"));
+    assert!(
+        bad(panel().page(drawn().actions([call()]).calls([call()])))
+            .contains("two actions named go")
+    );
+    let busy = page()
+        .load(|| async { Ok(Value::Null) })
+        .component("pages/A");
+    assert!(bad(panel().plugin(with_page(busy))).contains("a form or a component"));
     assert!(bad(panel().page(larakit::Page::new("a", ""))).contains("no label"));
     assert!(bad(panel().page(larakit::Page::new("A b", "A"))).contains("page name"));
     assert!(bad(panel().page(larakit::Page::new("dashboard", "A"))).contains("page name"));
@@ -862,7 +886,7 @@ fn plugins_are_checked() {
         || async { Ok(Value::Null) },
         |_: app::SettingsInput| async { Ok(String::new()) },
     );
-    assert!(bad(panel().plugin(with_page(both))).contains("or a form"));
+    assert!(bad(panel().plugin(with_page(both))).contains("a form or a component"));
     let posts = || larakit::Resource::new("posts", "Posts", app::Post::query);
     let edit = posts().record_pages([larakit::Page::new("edit", "Edit")]);
     assert!(bad(panel().screen(edit)).contains("other than edit and new"));
@@ -1089,8 +1113,8 @@ async fn pages_are_guarded(app: Application) {
         .await;
     assert_eq!(act.status().as_u16(), 403);
     let body: Value = app.get("/admin/api/panel").await.json();
-    assert_eq!(dig(&body, "pages.3.type"), Some(&Value::from("x/open")));
-    assert_eq!(dig(&body, "pages.4"), None);
+    assert_eq!(dig(&body, "pages.4.type"), Some(&Value::from("x/open")));
+    assert_eq!(dig(&body, "pages.5"), None);
 }
 
 #[test]
@@ -1400,7 +1424,12 @@ fn permissions_come_from_the_panel() {
         "page.reports.action.hidden",
         "page.settings",
         "page.settings.save",
+        "page.greeting",
+        "page.greeting.action.wave",
+        "page.greeting.action.greet",
+        "page.greeting.action.never",
         "page.stars/ratings",
+        "page.stars/ratings.action.thank",
         "widget.overview",
         "widget.by-status",
         "widget.per-day",

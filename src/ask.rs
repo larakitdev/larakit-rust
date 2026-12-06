@@ -123,3 +123,32 @@ impl<M: Send + 'static> Action<M> {
         action
     }
 }
+
+impl Action<()> {
+    /// What a page's component runs on the server with `run(name, payload)`, which is not a
+    /// button: [`Page::calls`](crate::Page::calls) puts it on a page. `run` gets the payload,
+    /// decoded and validated by the rules of `In`, and answers with a message, which the page
+    /// shows: `Action::call("rename", "Rename", |input: Rename| async move { .. })`.
+    pub fn call<In, F, Fut>(name: &'static str, label: &'static str, run: F) -> Self
+    where
+        In: DeserializeOwned + ValidatesRequest + Send + 'static,
+        F: Fn(In) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
+        Self::call_with_request(name, label, move |_, input| run(input))
+    }
+
+    /// Request-aware variant of [`Action::call`], passing `&Request` alongside the validated
+    /// payload.
+    pub fn call_with_request<In, F, Fut>(name: &'static str, label: &'static str, run: F) -> Self
+    where
+        In: DeserializeOwned + ValidatesRequest + Send + 'static,
+        F: Fn(&Request, In) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<String>> + Send + 'static,
+    {
+        // An action whose form has no fields: what it gets is validated, as a form's.
+        Self::ask_with_request(name, label, [], move |request, (), input| {
+            run(request, input)
+        })
+    }
+}

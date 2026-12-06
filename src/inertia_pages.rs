@@ -769,6 +769,10 @@ pub(crate) fn panel_routes(
                 let mut props = inertia::Props::new();
                 props.insert("page", page.define(&request));
                 props.insert("at", name);
+                // A page that a component draws comes with its data, so the server draws it too.
+                if page.drawn() && asked(&request, PANEL_PAGE)("data") {
+                    props.insert("data", page.data(&request).await?);
+                }
                 render(&p, &home, PANEL_PAGE, props, request, None).await
             }
         });
@@ -776,24 +780,10 @@ pub(crate) fn panel_routes(
 
     for (id, page) in plugins {
         let name = format!("{id}/{}", page.name);
-        let shown =
-            json!({ "type": name, "label": page.label, "icon": page.icon, "group": page.group });
         for address in [format!("{path}/{name}"), format!("{path}/{name}/{{*rest}}")] {
-            let (p, home, page, shown, name) = (
-                panel.clone(),
-                at.clone(),
-                page.clone(),
-                shown.clone(),
-                name.clone(),
-            );
+            let (p, home, page, name) = (panel.clone(), at.clone(), page.clone(), name.clone());
             route.get(&address, move |request: Request| {
-                let (p, home, page, shown, name) = (
-                    p.clone(),
-                    home.clone(),
-                    page.clone(),
-                    shown.clone(),
-                    name.clone(),
-                );
+                let (p, home, page, name) = (p.clone(), home.clone(), page.clone(), name.clone());
                 async move {
                     if !page.allowed(&request) {
                         return Err(laravel::abort(403));
@@ -807,6 +797,8 @@ pub(crate) fn panel_routes(
                         .trim_start_matches('/')
                         .to_owned();
                     let mut props = inertia::Props::new();
+                    let shown = json!({ "type": name, "label": page.label, "icon": page.icon,
+                        "group": page.group, "actions": page.buttons(&request) });
                     props.insert("page", shown);
                     props.insert("at", format!("plugins/{name}"));
                     props.insert("rest", rest);

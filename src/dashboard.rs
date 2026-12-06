@@ -43,6 +43,8 @@ pub struct Widget {
     defer_filters: bool,
     assistive: Option<String>,
     stacked: bool,
+    /// The application's React component that draws a [`component_widget`].
+    component: &'static str,
     /// Whether the visitor may see a screen of the panel, for a list that opens one.
     pub(crate) sees: Option<Sees>,
 }
@@ -68,6 +70,8 @@ struct WidgetDef<'a> {
     assistive: Option<&'a str>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     stacked: bool,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    component: &'a str,
 }
 
 pub(crate) type Sees = Arc<dyn Fn(&Request, &str) -> bool + Send + Sync>;
@@ -673,7 +677,48 @@ where
     Widget::new(name, label, kind, move |request| Box::pin(load(request)))
 }
 
+/// A widget that the application's own React component draws:
+/// `component_widget("revenue", "Revenue", "widgets/Revenue", load)` is drawn by
+/// `resources/js/larakit/components/widgets/Revenue.tsx`, which gets `load`'s answer, a JSON
+/// object, as `data`, with `reload`. Larakit draws the card, the title, the links, the filters,
+/// loading and errors around it, and the widget takes every option of a widget, such as `wide`,
+/// `poll`, `filters`, `link` and `allow`. Unlike [`custom_widget`], whose type names a plugin's
+/// component (`stars/average`), it names a file of the application: its type is `component`.
+pub fn component_widget<F>(
+    name: &'static str,
+    label: &'static str,
+    component: &'static str,
+    load: impl Fn() -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Value>> + Send + 'static,
+{
+    component_widget_with_request(name, label, component, move |_| load())
+}
+
+/// Request-aware variant of [`component_widget`].
+pub fn component_widget_with_request<F>(
+    name: &'static str,
+    label: &'static str,
+    component: &'static str,
+    load: impl Fn(&Request) -> F + Send + Sync + 'static,
+) -> Widget
+where
+    F: Future<Output = laravel::Result<Value>> + Send + 'static,
+{
+    let mut widget = Widget::new(name, label, "component", move |request| {
+        Box::pin(load(request))
+    });
+    widget.component = component;
+    widget
+}
+
 impl Widget {
+    /// The application's component that draws the widget, empty for Larakit's own.
+    pub(crate) fn component(&self) -> &'static str {
+        self.component
+    }
+
     fn new(
         name: &'static str,
         label: &'static str,
@@ -699,6 +744,7 @@ impl Widget {
             defer_filters: false,
             assistive: None,
             stacked: false,
+            component: "",
         }
     }
 
@@ -782,6 +828,15 @@ impl Widget {
 
     pub(crate) fn check(&self, installed: &Installed) -> Result<(), String> {
         installed.check("widget", self.kind)?;
+        if self.kind == "component" {
+            if self.component.is_empty() {
+                return Err(format!(
+                    "larakit: widget {}: create a widget that the application draws with component_widget",
+                    self.name
+                ));
+            }
+            crate::custom::check(&format!("widget {}", self.name), self.component, None, "")?;
+        }
         if !self.screen.is_empty() && self.kind != "list" {
             return Err(format!(
                 "larakit: widget {}: only a list opens records of a screen",
@@ -847,6 +902,7 @@ impl Widget {
             defer_filters: self.defer_filters,
             assistive: self.assistive.as_deref(),
             stacked: self.stacked,
+            component: self.component,
         };
         serde_json::to_value(def).expect("widget definition always serializes")
     }

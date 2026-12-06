@@ -645,6 +645,26 @@ pub fn panel_of(access: impl Fn(&Request) -> bool + Send + Sync + 'static, known
         .screen(topics())
         .page(reports())
         .page(settings())
+        .page(greeting())
+}
+
+/// A page that the application's own component draws, with what load answers, a button and calls that the
+/// component runs, and one call that nobody may run.
+fn greeting() -> Page {
+    Page::new("greeting", "Greeting")
+        .icon("file")
+        .component("pages/Greeting")
+        .load(|| async { Ok(serde_json::json!({ "message": "Hello from the server" })) })
+        .actions([Action::new("wave", "Wave", |_: ()| async {
+            Ok("Waved.".to_owned())
+        })])
+        .calls([
+            Action::call("greet", "Greet", |input: NoteInput| async move {
+                Ok(format!("Hello, {}.", input.text))
+            }),
+            Action::call("never", "Never", |_: NoteInput| async { Ok(String::new()) })
+                .authorize(|_, _| false),
+        ])
 }
 
 /// A page of each post, whose widget and button read the post.
@@ -737,6 +757,10 @@ fn reports() -> Page {
                 Ok(vec![Stat::new("Posts", all)])
             }),
             stats("secret", "Secret", || async { Ok(vec![]) }).allow(|_| false),
+            larakit::component_widget("visits", "Visits", "widgets/Visits", || async {
+                Ok(serde_json::json!({ "today": 12 }))
+            })
+            .wide(),
         ])
         .actions([
             Action::ask(
