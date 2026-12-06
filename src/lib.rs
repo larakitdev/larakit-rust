@@ -235,7 +235,7 @@ impl Middleware for Guard {
             };
         }
         let (request, active_tenant) = match &self.tenancy {
-            Some(tenancy) => match tenancy.resolve(request).await {
+            Some(tenancy) => match tenancy.resolve(request, api).await {
                 Ok(resolved) => resolved,
                 Err(Ok(mut resp)) => {
                     self.apply_headers(&mut resp, page, api);
@@ -257,7 +257,13 @@ impl Middleware for Guard {
         // session keeps the one chosen with "See the panel as this role" (POST {panel}/preview).
         let previewing = match request.header("x-larakit-as").filter(|_| api) {
             Some(name) => Some(name.to_owned()),
-            None if request.path() == format!("{}/preview", self.page) => None,
+            // Starting or ending a preview, or choosing a tenant (which ends it), is not a change the preview
+            // would refuse.
+            None if request.path() == format!("{}/preview", self.page)
+                || request.path() == format!("{}/tenant", self.page) =>
+            {
+                None
+            }
             None => request
                 .extension::<laravel::session::Session>()
                 .and_then(|s| s.get::<String>(roles::PREVIEW_KEY)),

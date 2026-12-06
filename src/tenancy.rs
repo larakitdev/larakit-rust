@@ -83,32 +83,41 @@ impl Tenancy {
         }
     }
 
-    /// Resolves allowed tenants and validates/selects the active tenant from `X-Larakit-Tenant`.
+    /// Resolves the allowed tenants and the active one: on a JSON request (`api`) the one named by
+    /// `X-Larakit-Tenant` (403 when the visitor may not see it), otherwise the one chosen with the tenant switcher
+    /// and kept in the session, or the first allowed tenant.
     pub(crate) async fn resolve(
         &self,
         request: Request,
+        api: bool,
     ) -> Result<(Request, Option<String>), laravel::Result<Response>> {
         let (request, copy) = twice(request);
         let requested = request
             .header("x-larakit-tenant")
-            .filter(|v| !v.is_empty())
-            .map(str::to_owned);
+            .filter(|v| api && !v.trim().is_empty())
+            .map(|v| v.trim().to_owned());
         let allowed = match (self.resolver)(copy).await {
             Ok(list) => list,
             Err(err) => return Err(Err(err)),
         };
+        let find = |id: &str| allowed.iter().find(|t| t.id == id).cloned();
         let active = match requested {
-            Some(id) => match allowed.iter().find(|t| t.id == id).cloned() {
+            Some(id) => match find(&id) {
                 Some(found) => Some(found),
                 None => {
                     return Err(Ok(Json(json!({
-                        "message": "Access denied for the requested tenant."
+                        "message": DENIED
                     }))
                     .into_response()
                     .with_status(403)));
                 }
             },
-            None => allowed.first().cloned(),
+            // The switcher's choice, while the visitor may still see that tenant.
+            None => request
+                .extension::<laravel::session::Session>()
+                .and_then(|s| s.get::<String>(SESSION_KEY))
+                .and_then(|id| find(&id))
+                .or_else(|| allowed.first().cloned()),
         };
         let active_id = active.as_ref().map(|t| t.id.clone());
         let mut http_req = request.into_http();
@@ -119,6 +128,31 @@ impl Tenancy {
         }
         Ok((Request::from_http(http_req), active_id))
     }
+}
+
+/// Where the session keeps the tenant chosen with the tenant switcher (POST {panel}/tenant), so pages, a reload,
+/// a new tab and the JSON endpoints all show the same tenant.
+pub(crate) const SESSION_KEY: &str = "larakit.tenant";
+
+/// The answer to a tenant the visitor may not see.
+pub(crate) const DENIED: &str = "You do not have access to this tenant.";
+
+/// Keeps the tenant the visitor chose in the session, if they may see it. Roles belong to a tenant, so a role's
+/// preview ends with it.
+pub(crate) fn choose(request: &Request, id: &str) -> laravel::Result<Response> {
+    let Some(allowed) = request.extension::<AllowedTenants>() else {
+        return Err(laravel::abort(404));
+    };
+    if id.is_empty() || !allowed.0.iter().any(|t| t.id == id) {
+        return Ok(Json(json!({ "message": DENIED }))
+            .into_response()
+            .with_status(403));
+    }
+    if let Some(session) = request.extension::<laravel::session::Session>() {
+        session.put(SESSION_KEY, id);
+        session.forget(crate::roles::PREVIEW_KEY);
+    }
+    Ok(Json(json!({ "tenant": id })).into_response())
 }
 
 /// Values accepted by [`Panel::tenancy`](crate::Panel::tenancy).
