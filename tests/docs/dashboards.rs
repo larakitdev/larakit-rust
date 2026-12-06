@@ -180,7 +180,7 @@ pub mod b06 {
     }
 }
 
-// docs/dashboards.md:662
+// docs/dashboards.md:679
 pub mod b07 {
     // src/admin/draft_queue.rs
     use larakit::{Stat, Widget, stats};
@@ -198,7 +198,7 @@ pub mod b07 {
     }
 }
 
-// docs/dashboards.md:723
+// docs/dashboards.md:740
 pub mod b08 {
     // src/admin/order_count.rs
     use larakit::{Choice, Stat, Widget, select_filter, stats_with_request};
@@ -233,7 +233,7 @@ pub mod b08 {
     }
 }
 
-// docs/dashboards.md:844
+// docs/dashboards.md:861
 pub mod b09 {
     // src/admin.rs
     use larakit::{DateRange, Panel, Stat, Widget, dates, stats};
