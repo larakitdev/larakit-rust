@@ -91,6 +91,7 @@ impl<M: Send + 'static> Action<M> {
         }
         let icons = fields.iter().flat_map(Field::icons).collect();
         let rich = rich_keys(&fields);
+        let named = crate::labels::labels(&fields);
         let run = Arc::new(run);
         let mut action = Self::new(name, label, |_: M| async { Err(laravel::abort(422)) });
         let shown = fields.clone();
@@ -102,11 +103,14 @@ impl<M: Send + 'static> Action<M> {
             kinds,
             icons,
             run: Arc::new(move |m: M, mut request: Request| {
-                let run = run.clone();
+                let (run, named) = (run.clone(), named.clone());
                 clean_rich_input(&mut request, &rich);
                 Box::pin(async move {
                     let (request, copy) = crate::permission::twice(request);
-                    let input = request.validate::<In>().await?;
+                    let input = request
+                        .validate::<In>()
+                        .await
+                        .map_err(|e| crate::labels::label_nested(e, &named))?;
                     run(&copy, m, input).await
                 })
             }),
