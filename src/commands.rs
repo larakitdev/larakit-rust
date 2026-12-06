@@ -132,8 +132,9 @@ impl MakeUser {
             console.error(problem);
             return Ok(1);
         }
-        if auth.taken(&email).await? {
-            console.error(format!("another account uses {email}"));
+        // The id lets larakit install make that account the first super admin.
+        if let Some(owner) = auth.owner(&email).await? {
+            console.error(format!("another account uses {email}. Their id is {owner}."));
             return Ok(1);
         }
         let id = auth.create(&name, &email, &password).await?;

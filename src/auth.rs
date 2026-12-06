@@ -65,8 +65,8 @@ trait Users: Send + Sync {
     ) -> BoxFuture<laravel::Result<bool>>;
     fn update_password(&self, request: Request, password: String)
     -> BoxFuture<laravel::Result<()>>;
-    /// Whether a user has this email.
-    fn taken(&self, column: String, email: String) -> BoxFuture<laravel::Result<bool>>;
+    /// The id of the user with this email, if there is one.
+    fn owner(&self, column: String, email: String) -> BoxFuture<laravel::Result<Option<i64>>>;
     /// Adds a user and gives their id.
     fn create(
         &self,
@@ -245,12 +245,12 @@ where
         })
     }
 
-    fn taken(&self, column: String, email: String) -> BoxFuture<laravel::Result<bool>> {
+    fn owner(&self, column: String, email: String) -> BoxFuture<laravel::Result<Option<i64>>> {
         Box::pin(async move {
             connection_of::<U>()?
                 .table(U::META.table)
                 .filter(db::col(column.as_str()).eq(email))
-                .exists()
+                .value::<i64>(U::META.key.name())
                 .await
         })
     }
@@ -474,10 +474,10 @@ impl AuthPages {
         self
     }
 
-    /// Whether a user has this email.
-    pub(crate) async fn taken(&self, email: &str) -> laravel::Result<bool> {
+    /// The id of the user with this email, if there is one.
+    pub(crate) async fn owner(&self, email: &str) -> laravel::Result<Option<i64>> {
         self.users
-            .taken(self.email.clone(), email.to_string())
+            .owner(self.email.clone(), email.to_string())
             .await
     }
 

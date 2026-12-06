@@ -3634,7 +3634,7 @@ async fn make_user_checks_the_answers(app: Application) {
     for (line, problem) in [
         (
             "--name Ada --email ada@example.com --password long-enough",
-            "another account uses ada@example.com",
+            "another account uses ada@example.com. Their id is ",
         ),
         (
             "--name Di --email di --password long-enough",
