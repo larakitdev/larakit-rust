@@ -394,6 +394,10 @@ pub fn posts() -> Resource<Post> {
         "Note",
         [textarea("text", "Note", nothing).required()],
         |post: Post, input: NoteInput| async move {
+            // A note that fails, for the error pages (conformance/errors.json).
+            if input.text == "boom" {
+                return Err(std::io::Error::other("the note failed").into());
+            }
             Ok(format!("Noted on {}: {}", post.title, input.text))
         },
     )

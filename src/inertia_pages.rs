@@ -573,8 +573,10 @@ fn percent_decode(segment: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Draws a 403, 404 or 500 of a page in the panel as the panel's own page, with its menu. The JSON endpoints answer
-/// as before, and a failure in debug mode keeps Laravel's page.
+/// Draws a 403, 404 or 500 of a page in the panel as the panel's own page, with its menu, for an Inertia visit of any
+/// method, so Inertia's client never shows an error in its modal. A request for a whole page (the address typed in, a
+/// reload) is the application's when its Inertia middleware has an `error_page`: Larakit's is drawn only when nothing
+/// else drew one. The JSON endpoints answer as before, and a failure in debug mode keeps Laravel's page.
 #[derive(Clone)]
 pub(crate) struct ErrorPages {
     pub(crate) path: Arc<str>,
@@ -587,12 +589,8 @@ impl laravel::http::Middleware for ErrorPages {
         request: Request,
         next: laravel::http::Next,
     ) -> laravel::Result<Response> {
-        let skip = request.expects_json()
-            || request.path().starts_with(&format!("{}/api/", self.path))
-            || !matches!(
-                *request.method(),
-                laravel::http::Method::GET | laravel::http::Method::HEAD
-            );
+        let skip =
+            request.expects_json() || request.path().starts_with(&format!("{}/api/", self.path));
         // The page is drawn with the request as the handler had it: who is signed in, the roles, the language.
         let (request, again) = match skip {
             true => (request, None),
@@ -613,6 +611,10 @@ impl laravel::http::Middleware for ErrorPages {
             || !(status == 403 || status == 404 || status >= 500)
             || (status >= 500 && laravel::config().app.debug)
         {
+            return Ok(response);
+        }
+        // Only the application's error page turns an error into a page to render.
+        if request.header("x-inertia").is_none() && inertia_core::axum::is_render(&response) {
             return Ok(response);
         }
         let status = status.min(500);

@@ -1792,6 +1792,7 @@ dependencies = [
  "flate2",
  "form_urlencoded",
  "http",
+ "inertia-laravel-rust",
  "laravel-rust",
  "laravel-rust-http",
  "serde",
