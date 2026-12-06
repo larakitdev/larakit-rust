@@ -37,7 +37,7 @@ mod words;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-pub use auth::{AuthPages, auth};
+pub use auth::{AppSignIn, AuthPages, SignIn, app_auth, auth};
 use bar::FindVisitor;
 pub use bar::{ICONS, Link, Notification, Notifications, Visitor};
 pub use choice::{Choice, nothing, select, select_from, select_many, select_search};
@@ -130,9 +130,7 @@ pub struct Panel {
     roles: Option<Roles>,
     roles_screen: Option<RolesScreen>,
     tenancy: Option<Tenancy>,
-    login: Option<String>,
-    logout: Option<bar::SignOut>,
-    auth: Option<auth::AuthPages>,
+    auth: Option<auth::SignIn>,
     csp: String,
     locale: locale::LocaleConfig,
     /// The application's components for parts of the layout, such as `brand` → `PanelBrand`.
@@ -145,9 +143,8 @@ struct Guard {
     roles: Option<Roles>,
     tenancy: Option<Tenancy>,
     roles_screen: Option<RolesScreen>,
+    /// Where guests sign in, if anywhere.
     login: Option<Arc<str>>,
-    /// Whether the panel has its own sign-in page.
-    own_login: bool,
     /// The panel's own path, and its API's.
     page: Arc<str>,
     api: Arc<str>,
@@ -194,7 +191,7 @@ impl Middleware for Guard {
         let api = request.path().starts_with(&*self.api);
         if !(self.access)(&request) {
             // Signed in, but `access` says no: the sign-in page would only send them back.
-            if self.own_login && permission::user_id(&request).is_some() {
+            if permission::user_id(&request).is_some() {
                 return Err(laravel::abort(403));
             }
             return match &self.login {
@@ -204,7 +201,24 @@ impl Middleware for Guard {
                 )
                 .into_response()
                 .with_status(401)),
-                Some(login) => Ok(laravel::http::Redirect::to(&**login).into_response()),
+                Some(login) => {
+                    // The sign-in goes back to the page.
+                    if *request.method() == Method::GET
+                        && let Ok(session) = request.session()
+                    {
+                        session.put(auth::INTENDED, request.full_url());
+                    }
+                    // An Inertia visit loads the sign-in page in full: it may be the application's, with
+                    // another root view.
+                    Ok(match request.header("x-inertia") {
+                        Some(_) => {
+                            ().into_response()
+                                .with_status(409)
+                                .with_header("x-inertia-location", &**login)
+                        }
+                        None => laravel::http::Redirect::to(&**login).into_response(),
+                    })
+                }
                 None => Err(laravel::abort(403)),
             };
         }
@@ -316,8 +330,6 @@ impl Panel {
             roles: None,
             roles_screen: None,
             tenancy: None,
-            login: None,
-            logout: None,
             auth: None,
             csp: String::new(),
             parts: BTreeMap::new(),
@@ -402,14 +414,6 @@ impl Panel {
     /// the application's, here or in its own middleware. `larakit:doctor` warns in production when there is none.
     pub fn csp(mut self, policy: impl Into<String>) -> Self {
         self.csp = policy.into();
-        self
-    }
-
-    /// Where people sign in, such as `/login`. A visitor that `access` refuses is sent
-    /// there from the panel, and the panel's requests answer 401, so that the UI keeps
-    /// an open form and asks them to sign in again in another tab.
-    pub fn login(mut self, path: impl Into<String>) -> Self {
-        self.login = Some(path.into());
         self
     }
 
@@ -505,23 +509,15 @@ impl Panel {
         self
     }
 
-    /// Puts "Log out" at the end of the user menu, for people who sign in as `U`. They sign out
-    /// with a POST to the panel's path and `/logout`, and go to [`Panel::login`], or to `/`.
-    pub fn logout<U: laravel::auth::Authenticatable>(mut self) -> Self {
-        self.logout = Some(Arc::new(|request: Request| {
-            Box::pin(async move {
-                let (parts, _) = request.into_http().into_parts();
-                laravel::auth::Auth::<U>::of(&parts).await?.logout().await
-            })
-        }));
-        self
-    }
-
-    /// Gives the panel its own sign-in page, password reset and profile, for the users of the
-    /// session guard: `.auth(larakit::auth::<User>())`. Guests then go to its sign-in page, so
-    /// [`Panel::login`] is not needed.
-    pub fn auth(mut self, pages: AuthPages) -> Self {
-        self.auth = Some(pages);
+    /// Who signs people in. `.auth(larakit::auth::<User>())` gives the panel its own sign-in page,
+    /// password reset, profile and "Log out", which `npx larakit install` sets up.
+    /// `.auth(larakit::app_auth("/login"))` sends guests to the application's own sign-in page
+    /// instead. Either way, a guest that `access` refuses goes to the sign-in page from the panel's
+    /// pages, and the panel's JSON requests answer 401, so that the UI keeps an open form and asks them
+    /// to sign in again in another tab; someone signed in whom `access` refuses gets 403. Without it,
+    /// every visitor that `access` refuses gets 403.
+    pub fn auth(mut self, sign_in: impl Into<SignIn>) -> Self {
+        self.auth = Some(sign_in.into());
         self
     }
 
@@ -659,11 +655,6 @@ impl Panel {
             return Err("larakit: a panel takes roles or can, not both".into());
         }
         if let Some(auth) = &self.auth {
-            if self.login.is_some() {
-                return Err(
-                    "larakit: auth has its own sign-in page, so it takes the place of login".into(),
-                );
-            }
             auth.check(&self.path)?;
         }
         bar::check_icons(&self.icons)?;
@@ -834,7 +825,7 @@ impl ServiceProvider for Panel {
         }
         app.instance(commands::Setup {
             login: self.login_path(),
-            auth: self.auth.clone(),
+            auth: self.pages().cloned(),
             gated: self.can.is_some(),
             roles: self.roles.is_some(),
             csp: self.csp.clone(),
@@ -867,7 +858,6 @@ impl ServiceProvider for Panel {
             tenancy: self.tenancy.clone(),
             roles_screen: self.roles_screen.clone(),
             login: self.login_path().map(Into::into),
-            own_login: self.auth.is_some(),
             page: self.path.as_str().into(),
             api: format!("{}/api/", self.path).into(),
             locale: self.locale.clone(),
@@ -905,7 +895,7 @@ impl ServiceProvider for Panel {
                 plugin_routes.push((routes.clone(), prefix));
             }
         }
-        let auth_pages = self.auth.clone().map(Arc::new);
+        let auth_pages = self.pages().cloned().map(Arc::new);
         let user = self
             .user
             .clone()
@@ -918,12 +908,12 @@ impl ServiceProvider for Panel {
         let (user_menu, links) = (self.user_menu.clone(), self.links.clone());
         let topbar_actions = Arc::new(self.topbar_actions.clone());
         let hooks = Arc::new(self.hooks.clone());
+        // Larakit signs out of its own sign-in; the application's sign-out route is the application's.
         let (logout, gone) = (
-            self.logout
-                .clone()
-                .or_else(|| auth_pages.as_ref().map(|a| a.sign_out())),
+            auth_pages.as_ref().map(|a| a.sign_out()),
             self.login_path().unwrap_or_else(|| "/".into()),
         );
+        let logout_href = self.auth.as_ref().and_then(|a| a.logout_path(&self.path));
         let (logo, logo_dark, icons) = (self.logo, self.logo_dark, self.icons.clone());
         let parts = json!(self.parts);
         let favicon = match self.favicon {
@@ -963,7 +953,7 @@ impl ServiceProvider for Panel {
         // inside the framework's own security headers, whose x-frame-options: SAMEORIGIN would otherwise come first.
         app.middleware().append(headers::SecurityHeaders {
             path: self.path.as_str().into(),
-            login: self.auth.as_ref().map(|a| a.login_path(&self.path).into()),
+            login: self.pages().map(|a| a.login_path(&self.path).into()),
             csp: self.csp.as_str().into(),
         });
         let (auth_locale, auth_theme, auth_name) = (locale.clone(), theme.clone(), name.clone());
@@ -1090,7 +1080,7 @@ impl ServiceProvider for Panel {
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
                 let listed = own.clone();
                 let plugin_pages = pages.clone();
-                let (signs_out, base) = (logout.is_some(), path.clone());
+                let logout_href = logout_href.clone();
                 let has_roles = roles_screen.is_some();
                 let panel_locale = locale.clone();
                 let (panel_topbar_actions, panel_hooks, panel_gate) =
@@ -1131,7 +1121,7 @@ impl ServiceProvider for Panel {
                     let mut body = json!({
                         "logo": logo, "logoDark": logo_dark, "icons": icons,
                         "locale": locale, "dir": dir, "messages": messages,
-                        "userMenu": profile.then(|| json!({ "label": messages.get("auth.profile").cloned().unwrap_or_else(|| "Profile".into()), "href": "#/profile", "icon": "user" })).into_iter().chain(Link::define(&user_menu, &request)).chain(signs_out.then(|| json!({ "label": logout_label, "href": format!("{base}/logout"), "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
+                        "userMenu": profile.then(|| json!({ "label": messages.get("auth.profile").cloned().unwrap_or_else(|| "Profile".into()), "href": "#/profile", "icon": "user" })).into_iter().chain(Link::define(&user_menu, &request)).chain(logout_href.iter().map(|href| json!({ "label": logout_label, "href": href, "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
                         "notifications": notifications.as_ref().filter(|n| n.allowed(&request)).map(Notifications::define),
                         "pages": pages,
                         "plugins": plugins,
@@ -1226,12 +1216,14 @@ impl ServiceProvider for Panel {
 }
 
 impl Panel {
-    /// Where guests sign in: the panel's own sign-in page, or [`Panel::login`].
+    /// Where guests sign in: the panel's own sign-in page, the application's, or nowhere.
     fn login_path(&self) -> Option<String> {
-        match &self.auth {
-            Some(auth) => Some(auth.login_path(&self.path)),
-            None => self.login.clone(),
-        }
+        self.auth.as_ref().map(|a| a.login_path(&self.path))
+    }
+
+    /// Larakit's own sign-in pages, if the panel has them.
+    fn pages(&self) -> Option<&AuthPages> {
+        self.auth.as_ref().and_then(auth::SignIn::pages)
     }
 }
 
