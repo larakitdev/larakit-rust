@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::resource::Field;
 
-/// Keeps what the rich editor makes, the same as the browser does (ui/src/rich.tsx). Everything
+/// Keeps what the rich editor makes, the same as the browser does (ui/packages/react/src/kit/rich.tsx). Everything
 /// else goes: scripts, styles, event handlers, and links that are not http, https, mailto, a
 /// path or an anchor.
 static RICH: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {

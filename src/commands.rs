@@ -22,13 +22,11 @@ pub(crate) struct Setup {
     pub(crate) plugins: Vec<PluginUi>,
 }
 
-/// A plugin that draws in the browser, as its `larakit.json` says: with a `ui` folder, or (`ui` false) with a
-/// plain script that only the embedded UI loads.
+/// A plugin that draws in the browser, as its `larakit.json` says: with a `ui` folder.
 pub(crate) struct PluginUi {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) version: String,
-    pub(crate) ui: bool,
 }
 
 /// Where `larakit:user` takes the password from when `--password` is left out.
@@ -200,15 +198,8 @@ fn components(names: &[String], dir: &std::path::Path) -> Vec<Finding> {
 /// really reaches `larakit({ plugins })` is seen only in the browser: a plugin's page then says what is missing. A
 /// copy that was changed by hand, or a ui changed without a new version, is not seen.
 fn plugin_copies(all: &[PluginUi], root: &std::path::Path) -> Vec<Finding> {
-    let mut out: Vec<Finding> = all
-        .iter()
-        .filter(|m| !m.ui)
-        .map(|m| Finding::Warning(format!(
-            "The plugin {} draws with a plain script, which only the embedded UI loads: nothing of it shows on the panel's pages. Give it a ui folder (ui in its larakit.json).",
-            m.name
-        )))
-        .collect();
-    let plugins: Vec<&PluginUi> = all.iter().filter(|m| m.ui).collect();
+    let mut out: Vec<Finding> = Vec::new();
+    let plugins: Vec<&PluginUi> = all.iter().collect();
     if plugins.is_empty() {
         return out;
     }
@@ -523,7 +514,6 @@ mod tests {
             id: "stars".into(),
             name: "Stars".into(),
             version: "1.2.0".into(),
-            ui: true,
         }];
         let write = |path: &str, body: &str| {
             let path = dir.join(path);
@@ -592,14 +582,6 @@ mod tests {
         );
         says(&["2 No file in resources/js imports ./larakit/plugins/stars"]);
         assert!(plugin_copies(&[], &dir).is_empty());
-        let plain = [PluginUi {
-            id: "themes".into(),
-            name: "Themes".into(),
-            version: "1".into(),
-            ui: false,
-        }];
-        assert!(matches!(&plugin_copies(&plain, &dir)[..],
-            [Finding::Warning(m)] if m.contains("The plugin Themes draws with a plain script")));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

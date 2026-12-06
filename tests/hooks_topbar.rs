@@ -66,9 +66,8 @@ fn rich_panel_app() -> Application {
     });
 
     let plugin = Plugin::new(
-        r#"{"id":"hooked","name":"Hooked","version":"1.0.0","protocol":1,"languages":["rust"],"script":"plugin.js","hooks":["topbar.start","content.end"],"replaces":["tenantSwitcher"]}"#,
-    )
-    .files(laravel::embed!("tests/testapp/stars/assets"));
+        r#"{"id":"hooked","name":"Hooked","version":"1.0.0","protocol":1,"languages":["rust"],"ui":"ui","hooks":["topbar.start","content.end"],"replaces":["tenantSwitcher"]}"#,
+    );
 
     let panel = Panel::new("Rich", "/admin", |_| true)
         .can(|req, perm| {
@@ -624,7 +623,6 @@ fn validation_catches_invalid_links_hooks_actions_and_plugin_manifests() {
     );
 
     // Plugin manifest hooks validation.
-    let files = laravel::embed!("tests/testapp/stars/assets");
     let no_script = Plugin::new(
         r#"{"id":"p","name":"P","version":"1","protocol":1,"languages":["rust"],"hooks":["topbar.start"]}"#,
     );
@@ -637,9 +635,8 @@ fn validation_catches_invalid_links_hooks_actions_and_plugin_manifests() {
     );
 
     let bad_hook = Plugin::new(
-        r#"{"id":"p","name":"P","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","hooks":["bad.hook"]}"#,
-    )
-    .files(files);
+        r#"{"id":"p","name":"P","version":"1","protocol":1,"languages":["rust"],"ui":"ui","hooks":["bad.hook"]}"#,
+    );
     assert!(
         base()
             .plugin(bad_hook)
@@ -649,9 +646,8 @@ fn validation_catches_invalid_links_hooks_actions_and_plugin_manifests() {
     );
 
     let dup_hook = Plugin::new(
-        r#"{"id":"p","name":"P","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","hooks":["topbar.start","topbar.start"]}"#,
-    )
-    .files(files);
+        r#"{"id":"p","name":"P","version":"1","protocol":1,"languages":["rust"],"ui":"ui","hooks":["topbar.start","topbar.start"]}"#,
+    );
     assert!(
         base()
             .plugin(dup_hook)

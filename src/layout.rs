@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-/// What a plugin's script can replace. Part of the protocol.
+/// What a plugin's ui can replace. Part of the protocol.
 pub const PARTS: &[&str] = &[
     "nav",
     "topbar",

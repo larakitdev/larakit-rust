@@ -56,8 +56,6 @@ pub struct Theme {
     pub tokens: Tokens,
     pub light: Tokens,
     pub dark: Tokens,
-    /// Loaded after Larakit's own styles.
-    pub stylesheets: Vec<String>,
 }
 
 impl Default for Theme {
@@ -68,7 +66,6 @@ impl Default for Theme {
             tokens: Tokens::new(),
             light: Tokens::new(),
             dark: Tokens::new(),
-            stylesheets: Vec::new(),
         }
     }
 }
@@ -109,14 +106,6 @@ impl Theme {
             }
             if value.contains([';', '{', '}', '<', '>']) || value.to_lowercase().contains("url(") {
                 return Err(format!("larakit: theme token {key:?} has an invalid value"));
-            }
-        }
-        for sheet in &self.stylesheets {
-            let rest = sheet.strip_prefix('/').unwrap_or("");
-            if rest.is_empty() || rest.starts_with(['/', '\\']) {
-                return Err(format!(
-                    "larakit: stylesheet {sheet:?} must be a path on this site, such as /css/panel.css"
-                ));
             }
         }
         Ok(())

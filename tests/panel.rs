@@ -486,7 +486,7 @@ async fn access_is_enforced_on_every_route(app: Application) {
         "/api/panel",
         "/api/dashboard/overview",
         "/api/plugins/stars/about",
-        "/api/plugins/stars/pages/ratings",
+        "/stars/ratings",
         "/api/posts",
         "/api/posts/1",
         "/api/posts/options/user_id",
@@ -553,7 +553,6 @@ fn themes_are_checked() {
         t.light
             .insert("bg".into(), "URL(https://example.com)".into())
     )));
-    assert!(bad(|t| t.stylesheets.push("//example.com/a.css".into())));
     assert!(!bad(|t| drop(
         t.tokens.insert("primary".into(), "#7c3aed".into())
     )));
@@ -567,147 +566,6 @@ fn theme_names_match_the_protocol() {
     let names: Value = serde_json::from_str(&names).unwrap();
     assert_eq!(names["presets"], serde_json::json!(larakit::PRESETS));
     assert_eq!(names["tokens"], serde_json::json!(larakit::TOKENS));
-}
-
-#[laravel::test(app = create)]
-async fn files_have_versioned_addresses(app: Application) {
-    let page = app.get("/admin/embedded").await;
-    assert_eq!(page.header("cache-control"), Some("no-cache"));
-    let html = page.text();
-    let found: Vec<&str> = html
-        .split('"')
-        .filter(|s| s.starts_with("/vendor/larakit/") && s.contains("?id="))
-        .collect();
-    assert_eq!(found.len(), 2, "{html}");
-    for url in found {
-        for encoding in ["br", "identity"] {
-            let file = app.get(url).header("accept-encoding", encoding).await;
-            assert_eq!(file.status().as_u16(), 200, "{url}");
-            let cache = file.header("cache-control").unwrap_or_default();
-            assert!(cache.contains("immutable"), "{url}: {cache}");
-        }
-    }
-}
-
-#[laravel::test(app = create)]
-async fn files_are_compressed(app: Application) {
-    for name in ["app.js", "style.css"] {
-        let url = format!("/vendor/larakit/{name}");
-        for (accept, want, suffix) in [
-            ("gzip, deflate, br, zstd", Some("br"), ".br"),
-            ("gzip, deflate", Some("gzip"), ".gz"),
-            ("br;q=0, GZIP", Some("gzip"), ".gz"),
-            ("br;q=0.5, gzip;q=0.8", Some("gzip"), ".gz"),
-            ("", None, ""),
-            ("identity", None, ""),
-            ("gzip;q=0, br; q=0", None, ""),
-            ("deflate", None, ""),
-        ] {
-            let file = app.get(&url).header("accept-encoding", accept).await;
-            assert_eq!(file.status().as_u16(), 200);
-            assert_eq!(file.header("content-encoding"), want, "{name}: {accept}");
-            assert_eq!(file.header("vary"), Some("accept-encoding"));
-            let dir = if want.is_some() { "packed" } else { "assets" };
-            let size = std::fs::metadata(format!("{dir}/{name}{suffix}"))
-                .unwrap()
-                .len();
-            assert_eq!(
-                file.header("content-length"),
-                Some(size.to_string().as_str())
-            );
-        }
-    }
-    let url = "/vendor/larakit/app.js";
-    let file = app.get(url).header("accept-encoding", "br").await;
-    assert_eq!(file.header("cache-control"), Some("no-cache"));
-    assert_eq!(file.header("content-type"), Some("text/javascript"));
-    let tag = file.header("etag").unwrap();
-    let same = app
-        .get(url)
-        .header("accept-encoding", "br")
-        .header("if-none-match", tag)
-        .await;
-    assert_eq!(same.status().as_u16(), 304);
-    let missing = app
-        .get("/vendor/larakit/nothing.js")
-        .header("accept-encoding", "br")
-        .await;
-    assert_eq!(missing.status().as_u16(), 404);
-}
-
-#[laravel::test(app = create)]
-async fn plugin_files_are_compressed(app: Application) {
-    let url = "/vendor/larakit-stars/plugin.js";
-    let plain = app.get(url).await;
-    assert_eq!(plain.header("content-encoding"), None);
-    assert_eq!(plain.header("vary"), Some("accept-encoding"));
-    let size: usize = plain.header("content-length").unwrap().parse().unwrap();
-    for (accept, want) in [
-        ("gzip, deflate, br, zstd", Some("gzip")),
-        ("", None),
-        ("br", None),
-        ("gzip;q=0", None),
-        ("identity", None),
-    ] {
-        // Twice, because the second answer comes from memory.
-        for _ in 0..2 {
-            let file = app.get(url).header("accept-encoding", accept).await;
-            assert_eq!(file.status().as_u16(), 200);
-            assert_eq!(file.header("content-encoding"), want, "{accept}");
-            assert_eq!(file.header("vary"), Some("accept-encoding"));
-            let got: usize = file.header("content-length").unwrap().parse().unwrap();
-            assert_eq!(got < size, want.is_some(), "{accept}: {got} of {size}");
-        }
-    }
-    let file = app.get(url).header("accept-encoding", "gzip").await;
-    let tag = file.header("etag").unwrap();
-    assert!(tag.starts_with("W/"));
-    let same = app
-        .get(url)
-        .header("accept-encoding", "gzip")
-        .header("if-none-match", tag)
-        .await;
-    assert_eq!(same.status().as_u16(), 304);
-    let gone = app
-        .get("/vendor/larakit-stars/gone.js")
-        .header("accept-encoding", "gzip")
-        .await;
-    assert_eq!(gone.status().as_u16(), 404);
-}
-
-fn replaced() -> Application {
-    let root = concat!(env!("CARGO_TARGET_TMPDIR"), "/replaced");
-    let dir = format!("{root}/public/vendor/larakit");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(format!("{dir}/app.js"), "mine()").unwrap();
-    std::fs::create_dir_all(format!("{dir}-stars")).unwrap();
-    std::fs::write(format!("{dir}-stars/plugin.js"), "mine()").unwrap();
-    app::configure(|_| true)
-        .for_testing(root)
-        .with_env("DATABASE_URL", database())
-        .refresh_database()
-        .create()
-}
-
-#[laravel::test(app = replaced)]
-async fn replaced_files_are_kept(app: Application) {
-    let file = app
-        .get("/vendor/larakit/app.js")
-        .header("accept-encoding", "br")
-        .await;
-    assert_eq!(file.text(), "mine()");
-    assert_eq!(file.header("content-encoding"), None);
-    let other = app
-        .get("/vendor/larakit/style.css")
-        .header("accept-encoding", "br")
-        .await;
-    assert_eq!(other.header("content-encoding"), Some("br"));
-    let plugin = app
-        .get("/vendor/larakit-stars/plugin.js")
-        .header("accept-encoding", "gzip")
-        .await;
-    assert_eq!(plugin.text(), "mine()");
-    assert_eq!(plugin.header("content-encoding"), None);
 }
 
 #[test]
@@ -924,12 +782,12 @@ fn plugins_are_checked() {
             r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["go"]}"#,
         ),
         (
-            "a file name",
-            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"../a.js"}"#,
+            "only the embedded UI of Larakit 0.4 loaded",
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"ui","script":"plugin.js"}"#,
         ),
         (
-            "files is not set",
-            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"a.js"}"#,
+            "only the embedded UI of Larakit 0.4 loaded",
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"ui","style":""}"#,
         ),
         (
             "but no ui",
@@ -954,16 +812,10 @@ fn plugins_are_checked() {
             "{problem}: {got}"
         );
     }
-    let gone = Plugin::new(
-        r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"gone.js","columns":["a/b"]}"#,
-    );
-    let files = laravel::embed!("tests/testapp/stars/assets");
-    assert!(bad(panel().plugin(gone.files(files))).contains("gone.js is missing"));
     let name = Plugin::new(
-        r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","columns":["a/b"]}"#,
+        r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"ui","columns":["a/b"]}"#,
     );
-    let files = laravel::embed!("tests/testapp/stars/assets");
-    assert!(bad(panel().plugin(name.files(files))).contains("a/b"));
+    assert!(bad(panel().plugin(name)).contains("a/b"));
     assert!(bad(panel().plugin(app::stars()).plugin(app::stars())).contains("twice"));
     assert!(bad(panel().plugin(app::stars().preset("A b", Preset::default()))).contains("preset"));
     let page = || larakit::Page::new("ratings", "x").load(|| async { Ok(Value::Null) });
@@ -975,9 +827,8 @@ fn plugins_are_checked() {
     let act = || larakit::action::Action::new("b", "B", |_: ()| async { Ok(String::new()) });
     let with_page = |page: larakit::Page| {
         Plugin::new(
-            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","pages":["a"]}"#,
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"ui","pages":["a"]}"#,
         )
-        .files(laravel::embed!("tests/testapp/stars/assets"))
         .page(page)
     };
     assert!(bad(panel().plugin(with_page(page()))).contains("no load"));
@@ -1031,9 +882,9 @@ fn plugins_are_checked() {
     assert!(bad(screens).contains("used twice"));
     let replacing = |replaces: &str| {
         let manifest = format!(
-            r#"{{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","replaces":{replaces}}}"#
+            r#"{{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"ui","replaces":{replaces}}}"#
         );
-        Plugin::new(manifest.leak()).files(laravel::embed!("tests/testapp/stars/assets"))
+        Plugin::new(manifest.leak())
     };
     assert_eq!(replacing(r#"["nav", "form"]"#).check(), Ok(()));
     let unknown = panel().plugin(replacing(r#"["footer"]"#));
@@ -1041,9 +892,8 @@ fn plugins_are_checked() {
     let twice = panel().plugin(replacing(r#"["nav", "nav"]"#));
     assert!(bad(twice).contains("nav twice"));
     let other = Plugin::new(
-        r#"{"id":"y","name":"y","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","replaces":["nav"]}"#,
-    )
-    .files(laravel::embed!("tests/testapp/stars/assets"));
+        r#"{"id":"y","name":"y","version":"1","protocol":1,"languages":["rust"],"ui":"ui","replaces":["nav"]}"#,
+    );
     // Plugins may replace the same part: the application's larakit({ plugins }) says which one draws it.
     let both = panel().plugin(replacing(r#"["nav"]"#)).plugin(other);
     assert_eq!(both.check(), Ok(()));
@@ -1197,18 +1047,12 @@ async fn plugin_presets_and_files(app: Application) {
     ] {
         assert_eq!(dig(&body, path), Some(&Value::from(want)), "{path}");
     }
-    for key in ["script", "style"] {
-        let url = body["plugins"][0][key].as_str().unwrap();
-        assert!(url.starts_with("/vendor/larakit-stars/plugin.") && url.contains("?id="));
-        assert_eq!(app.get(url).await.status().as_u16(), 200);
-    }
 }
 
 fn hidden() -> Application {
     let plugin = larakit::Plugin::new(
-        r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","pages":["open","shut"]}"#,
+        r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"ui","pages":["open","shut"]}"#,
     )
-    .files(laravel::embed!("tests/testapp/stars/assets"))
     .page(larakit::Page::new("open", "Open").load(|| async { Ok(serde_json::json!({})) }))
     .page(larakit::Page::new("shut", "Shut").load(|| async { Ok(serde_json::json!({})) }).allow(|_| false));
     let closed = larakit::Page::new("closed", "Closed")
@@ -1218,6 +1062,7 @@ fn hidden() -> Application {
             Ok(String::new())
         })]);
     app::configure_with(app::panel(|_| true).plugin(plugin).page(closed))
+        .with_middleware(|middleware, _| with_inertia(middleware))
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database())
         .refresh_database()
@@ -1227,8 +1072,9 @@ fn hidden() -> Application {
 #[laravel::test(app = hidden)]
 async fn pages_are_guarded(app: Application) {
     for (name, status) in [("open", 200), ("shut", 403), ("gone", 404)] {
-        let url = format!("/admin/api/plugins/x/pages/{name}");
-        assert_eq!(app.get(url).await.status().as_u16(), status, "{name}");
+        let url = format!("/admin/x/{name}");
+        let res = app.get(url).header("x-inertia", "true").await;
+        assert_eq!(res.status().as_u16(), status, "{name}");
     }
     assert_eq!(
         app.get("/admin/api/closed/widgets/a")
@@ -1386,12 +1232,11 @@ async fn every_address_asks_can(app: Application) {
                 .contains(&r.uri.as_str())
         })
         // A plugin's own requests check for themselves.
-        .filter(|r| !r.uri.starts_with("/admin/api/plugins/") || r.uri.contains("/pages/"))
-        // The shell, the switch of the previewed role, the choice of tenant (tenant.json) and the catch-alls ask
-        // for themselves.
+        .filter(|r| !r.uri.starts_with("/admin/api/plugins/"))
+        // The switch of the previewed role, the choice of tenant (tenant.json) and the catch-alls ask for
+        // themselves.
         .filter(|r| {
             ![
-                "/admin/embedded",
                 "/admin/preview",
                 "/admin/tenant",
                 "/admin/{*rest}",
@@ -2135,16 +1980,6 @@ async fn locales_are_checked_and_served(app: Application) {
             .is_err()
     );
 
-    let html = app.get("/admin/embedded?lang=ar").await.text();
-    assert!(
-        html.contains(r#"<html lang="ar" dir="rtl""#),
-        "missing RTL html attrs: {html}"
-    );
-    assert!(
-        html.contains(r#"data-loading-delay="0""#),
-        "missing data-loading-delay: {html}"
-    );
-
     let eo: Value = app.get("/admin/api/panel").await.json();
     assert_eq!(eo["locale"], "eo");
     assert_eq!(eo["dir"], "rtl");
@@ -2352,9 +2187,8 @@ fn extended_tones_variants_tokens_and_parts_are_checked() {
             .screen(post)
             .plugin(
                 larakit::Plugin::new(
-                    r#"{"id":"ui","name":"UI","version":"1.0.0","protocol":1,"languages":["rust"],"script":"plugin.js","replaces":["nav","topbar","header","breadcrumb","table","cell","badge","empty","pagination","filters","form","field","button","section","tabs","modal","dashboard","widget","stat","toast","loading"]}"#,
+                    r#"{"id":"ui","name":"UI","version":"1.0.0","protocol":1,"languages":["rust"],"ui":"ui","replaces":["nav","topbar","header","breadcrumb","table","cell","badge","empty","pagination","filters","form","field","button","section","tabs","modal","dashboard","widget","stat","toast","loading"]}"#,
                 )
-                .files(laravel::embed!("tests/testapp/stars/assets"))
             )
             .check()
             .is_ok()
@@ -3622,10 +3456,12 @@ fn with_plain_auth() -> Application {
 #[laravel::test(app = with_plain_auth)]
 async fn without_password_reset(app: Application) {
     seed_members().await;
-    app.get("/admin/api/auth")
+    app.get("/admin/login")
+        .header("x-inertia", "true")
         .await
-        .assert_status(200)
-        .assert_json_path("reset", false);
+        .assert_inertia()
+        .component("larakit/Auth/Login")
+        .equals("auth.reset", false);
     app.post("/admin/api/auth/forgot")
         .json(serde_json::json!({ "email": "ada@example.com" }))
         .await
