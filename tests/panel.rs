@@ -929,23 +929,60 @@ fn plugins_are_checked() {
     assert!(app::stars().preset("x", dark).check().is_err());
 }
 
-#[laravel::test(app = create)]
-async fn security_headers(app: Application) {
-    let page = app.get("/admin/embedded").await;
-    let csp = page.headers()["content-security-policy"]
-        .to_str()
-        .unwrap()
-        .to_string();
-    assert!(
-        csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"),
-        "{csp}"
+/// The application's own policy, which wins over the panel's.
+struct AppPolicy;
+
+impl laravel::http::Middleware for AppPolicy {
+    async fn handle(
+        &self,
+        request: laravel::http::Request,
+        next: laravel::http::Next,
+    ) -> laravel::Result<laravel::http::Response> {
+        let mut response = next.run(request).await;
+        response.headers_mut().insert(
+            "content-security-policy",
+            "default-src 'none'".parse().unwrap(),
+        );
+        Ok(response)
+    }
+}
+
+fn own_policy() -> Application {
+    app::configure_with(app::panel(|_| true).csp("default-src 'self'"))
+        .with_middleware(|middleware, _| {
+            with_inertia(middleware);
+            middleware.web(|web| {
+                web.append(AppPolicy);
+            });
+        })
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+/// The panel's headers come with every answer (conformance/headers.json); a policy the application sets itself wins
+/// over the panel's.
+#[laravel::test(app = own_policy)]
+async fn security_headers_keep_the_applications_policy(app: Application) {
+    let res = app.get("/admin/posts").header("x-inertia", "true").await;
+    assert_eq!(res.status().as_u16(), 200);
+    assert_eq!(
+        res.header("content-security-policy"),
+        Some("default-src 'none'")
     );
-    let api = app.get("/admin/api/posts").await;
-    let headers = api.headers();
-    assert_eq!(headers["cache-control"], "no-store");
-    assert_eq!(headers["x-content-type-options"], "nosniff");
-    assert_eq!(headers["x-frame-options"], "DENY");
-    assert!(headers.get("content-security-policy").is_none());
+    assert_eq!(res.header("x-frame-options"), Some("DENY"));
+    assert_eq!(res.header("x-robots-tag"), Some("noindex"));
+}
+
+/// The test app with a policy of the panel's.
+fn with_csp() -> Application {
+    app::configure_with(app::panel(|_| true).csp("default-src 'self'"))
+        .with_middleware(|middleware, _| with_inertia(middleware))
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
 }
 
 fn signed_out() -> Application {
@@ -1582,7 +1619,8 @@ async fn unreadable_roles_give_nothing(app: Application) {
     );
 }
 
-#[laravel::test(app = create)]
+// The panel's own policy doesn't replace a file's sandbox.
+#[laravel::test(app = with_csp)]
 async fn uploads(app: Application) {
     use laravel::http::client::Attachment;
     let disk = laravel::storage::fake("local").unwrap();
@@ -3539,6 +3577,36 @@ async fn doctor(app: Application) {
     app.command("larakit:doctor")
         .await
         .assert_error_output_contains("Nobody can sign in yet. Add someone with larakit:user.");
+}
+
+/// The doctor's test app, without tables: `refresh_database` runs only in `testing`.
+fn doctor_app(env: &str, csp: &str) -> Application {
+    app::configure_with(app::panel(|_| true).csp(csp))
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .with_env("APP_ENV", env)
+        .with_env("APP_DEBUG", "false")
+        .create()
+}
+
+/// In production, `larakit:doctor` warns about a panel without a Content-Security-Policy of its own. It can't see a
+/// policy that the application's middleware or a proxy adds, so the warning says so.
+#[laravel::test]
+async fn doctor_warns_about_a_panel_without_a_policy() {
+    let warning = "The panel sends no Content-Security-Policy of its own";
+    doctor_app("production", "")
+        .command("larakit:doctor")
+        .await
+        .assert_error_output_contains(warning)
+        .assert_error_output_contains("If your application or a proxy sends one");
+    doctor_app("production", "default-src 'self'")
+        .command("larakit:doctor")
+        .await
+        .assert_error_output_missing(warning);
+    doctor_app("local", "")
+        .command("larakit:doctor")
+        .await
+        .assert_error_output_missing(warning);
 }
 
 fn auth_without_its_table() -> Application {

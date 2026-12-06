@@ -13,6 +13,7 @@ mod dates;
 mod filter;
 mod form;
 mod hash;
+mod headers;
 mod hooks;
 mod inertia_pages;
 mod infolist;
@@ -150,7 +151,6 @@ struct Guard {
     /// The panel's own path, and its API's.
     page: Arc<str>,
     api: Arc<str>,
-    csp: Arc<str>,
     locale: locale::LocaleConfig,
 }
 
@@ -184,30 +184,6 @@ pub const LAYOUT_PARTS: [&str; 24] = [
     "error",
 ];
 
-/// The policy of the panel's page: only its own scripts, and nothing may frame it.
-pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-
-impl Guard {
-    fn apply_headers(&self, response: &mut Response, page: bool, api: bool) {
-        let headers = response.headers_mut();
-        let mut set = |name: &'static str, value: &str| {
-            if let Ok(value) = value.parse() {
-                headers.entry(name).or_insert(value);
-            }
-        };
-        set("x-content-type-options", "nosniff");
-        set("referrer-policy", "same-origin");
-        set("x-frame-options", "DENY");
-        if page && !self.csp.is_empty() {
-            set("content-security-policy", &self.csp);
-        }
-        if api {
-            // What an admin saw is not kept on a shared computer.
-            set("cache-control", "no-store");
-        }
-    }
-}
-
 impl Middleware for Guard {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let mut request = permission::log_in(request).await;
@@ -215,11 +191,7 @@ impl Middleware for Guard {
         request
             .extensions_mut()
             .insert(words::Words(Some(Arc::new(messages))));
-        let (api, page) = (
-            request.path().starts_with(&*self.api),
-            // The embedded panel's page keeps its policy until it is removed.
-            request.path().trim_end_matches('/') == format!("{}/embedded", self.page),
-        );
+        let api = request.path().starts_with(&*self.api);
         if !(self.access)(&request) {
             // Signed in, but `access` says no: the sign-in page would only send them back.
             if self.own_login && permission::user_id(&request).is_some() {
@@ -239,10 +211,7 @@ impl Middleware for Guard {
         let (request, active_tenant) = match &self.tenancy {
             Some(tenancy) => match tenancy.resolve(request, api).await {
                 Ok(resolved) => resolved,
-                Err(Ok(mut resp)) => {
-                    self.apply_headers(&mut resp, page, api);
-                    return Ok(resp);
-                }
+                Err(Ok(resp)) => return Ok(resp),
                 Err(Err(err)) => return Err(err),
             },
             None => (request, None),
@@ -284,7 +253,7 @@ impl Middleware for Guard {
                     request.extensions_mut().insert(as_role);
                     if !matches!(*request.method(), Method::GET | Method::HEAD) {
                         let message = words::say(&request, "roles.previewOnly");
-                        let mut response = if api {
+                        let response = if api {
                             Json(json!({ "message": message }))
                                 .into_response()
                                 .with_status(403)
@@ -292,7 +261,6 @@ impl Middleware for Guard {
                             inertia_pages::flash("danger", message)?;
                             laravel::http::Redirect::back().status(303).into_response()
                         };
-                        self.apply_headers(&mut response, page, api);
                         return Ok(response);
                     }
                 }
@@ -309,16 +277,10 @@ impl Middleware for Guard {
                         session.forget(roles::PREVIEW_KEY);
                     }
                 }
-                Err(answer) => {
-                    let mut response = answer?;
-                    self.apply_headers(&mut response, page, api);
-                    return Ok(response);
-                }
+                Err(answer) => return answer,
             }
         }
-        let mut response = roles::scope_tenant(active_tenant, next.run(request)).await;
-        self.apply_headers(&mut response, page, api);
-        Ok(response)
+        Ok(roles::scope_tenant(active_tenant, next.run(request)).await)
     }
 }
 
@@ -357,7 +319,7 @@ impl Panel {
             login: None,
             logout: None,
             auth: None,
-            csp: CSP.into(),
+            csp: String::new(),
             parts: BTreeMap::new(),
             locale: locale::LocaleConfig::default(),
         }
@@ -435,8 +397,9 @@ impl Panel {
         self
     }
 
-    /// Replaces the Content-Security-Policy of the panel's page, which is [`CSP`]. An empty
-    /// one sends none. Widen it, such as for images of another site, rather than drop it.
+    /// A Content-Security-Policy that every answer of the panel carries, unless it has one already. Larakit sends
+    /// none by default: the panel's pages are drawn by the application's root view and Vite bundle, so the policy is
+    /// the application's, here or in its own middleware. `larakit:doctor` warns in production when there is none.
     pub fn csp(mut self, policy: impl Into<String>) -> Self {
         self.csp = policy.into();
         self
@@ -907,7 +870,6 @@ impl ServiceProvider for Panel {
             own_login: self.auth.is_some(),
             page: self.path.as_str().into(),
             api: format!("{}/api/", self.path).into(),
-            csp: self.csp.as_str().into(),
             locale: self.locale.clone(),
         };
         let gate = match &self.roles {
@@ -997,6 +959,13 @@ impl ServiceProvider for Panel {
         let locale = self.locale.clone();
         app.routing().assets("larakit", laravel::embed!("assets"));
         app.middleware().append(packed::Packed);
+        // Global, so that every answer of the panel has them, whoever drew it: see SecurityHeaders. Appended, so
+        // inside the framework's own security headers, whose x-frame-options: SAMEORIGIN would otherwise come first.
+        app.middleware().append(headers::SecurityHeaders {
+            path: self.path.as_str().into(),
+            login: self.auth.as_ref().map(|a| a.login_path(&self.path).into()),
+            csp: self.csp.as_str().into(),
+        });
         let (auth_locale, auth_theme, auth_name) = (locale.clone(), theme.clone(), name.clone());
         app.routing().web(move |route| {
             if let Some(pages) = &auth_pages {

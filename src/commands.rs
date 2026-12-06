@@ -255,9 +255,13 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
             "Everyone whom Access lets in may do everything. Give the panel can or roles to limit it.".into(),
         ));
     }
-    if setup.csp == "-" {
+    if production && setup.csp.is_empty() {
+        // Only Larakit's own option can be seen from here: a policy that the application's middleware or a proxy
+        // adds is invisible to a command, so the warning says so.
         out.push(Finding::Warning(
-            "The panel's page sends no Content-Security-Policy.".into(),
+            "The panel sends no Content-Security-Policy of its own (.csp(...) is not set). If your application or \
+             a proxy sends one on the panel's pages, this is fine; else set .csp(...): see docs/security.md."
+                .into(),
         ));
     }
 
