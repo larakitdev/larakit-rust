@@ -3,7 +3,8 @@
 #[allow(dead_code)]
 mod app;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 use laravel::auth::Auth;
 use laravel::hash::Password;
@@ -99,8 +100,18 @@ fn none_app() -> Application {
 /// A test app of conformance/signin.json.
 fn sign_in_app(name: &str) -> Application {
     // Everyone signed in but Bob.
-    let panel =
-        app::panel_of(|r| larakit::user_id(r).is_some_and(|id| id != "2"), false).user_menu([]);
+    let panel = app::panel_of(
+        |r| {
+            larakit::user_id(r).is_some_and(|id| {
+                !BOB.lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_some_and(|bob| bob.contains(id))
+            })
+        },
+        false,
+    )
+    .user_menu([]);
     let panel = match name {
         "pages" => panel.auth(larakit::auth::<Member>()),
         "app" => panel.auth(larakit::app_auth("/login").logout("/logout")),
@@ -132,6 +143,9 @@ fn sign_in_app(name: &str) -> Application {
         .create()
 }
 
+/// The keys Bob was given. PostgreSQL and MySQL don't take back a rolled back key, so his isn't always 2.
+static BOB: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
 /// Ada and Bob, who both sign in with "password".
 async fn seed_members() {
     let password = laravel::hash::make("password").await.unwrap();
@@ -148,6 +162,15 @@ async fn seed_members() {
             .await
             .unwrap();
     }
+    let rows = laravel::db::query!("SELECT id FROM members WHERE email = 'bob@example.com'")
+        .select()
+        .await
+        .unwrap();
+    let bob = rows[0].try_get::<i64>("id").unwrap();
+    BOB.lock()
+        .unwrap()
+        .get_or_insert_default()
+        .insert(bob.to_string());
 }
 
 /// A URL without its scheme and host, which differ between the test clients.
