@@ -16,6 +16,7 @@ mod hash;
 mod hooks;
 mod inertia_pages;
 mod infolist;
+mod labels;
 mod layout;
 mod locale;
 mod packed;

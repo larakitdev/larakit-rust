@@ -8,9 +8,9 @@ use larakit::{
     Choice, DateRange, EDIT, Layout, Link, Notification, Notifications, Page, Panel, Point,
     Resource, Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series, contains, custom,
     custom_field, date_filter, date_picker, date_time_picker, dates, file_upload, image, items,
-    line_chart, line_series, list, nothing, radio, rich_editor, section, select, select_filter,
-    select_filter_from, select_from, select_many, stats, tab, tabs, text, text_input, textarea,
-    toggle, toggle_buttons, toggle_filter, yes_no_filter,
+    line_chart, line_series, list, nothing, radio, repeater, rich_editor, section, select,
+    select_filter, select_filter_from, select_from, select_many, stats, tab, tabs, text,
+    text_input, textarea, toggle, toggle_buttons, toggle_filter, yes_no_filter,
 };
 use laravel::Application;
 use laravel::db;
@@ -670,6 +670,17 @@ pub struct SettingsInput {
     pub open: bool,
     #[serde(default)]
     pub about: String,
+    #[serde(default)]
+    pub links: Vec<LinkInput>,
+}
+
+/// A row of the settings page's links. Its error names it by the field's label.
+#[laravel::input]
+pub struct LinkInput {
+    #[validate(required)]
+    pub title: String,
+    #[serde(default)]
+    pub address: String,
 }
 
 /// The settings are kept in memory: the test application has no table for them.
@@ -688,6 +699,15 @@ fn settings() -> Page {
             )
             .columns(2),
             rich_editor("about", "About", nothing),
+            repeater(
+                "links",
+                "Links",
+                [
+                    text_input("title", "Link text", nothing).required(),
+                    text_input("address", "Address", nothing),
+                ],
+                nothing,
+            ),
         ],
         || async {
             let kept = KEPT.lock().unwrap().clone();

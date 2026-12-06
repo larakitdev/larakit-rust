@@ -830,22 +830,30 @@ impl<M: Model> Resource<M> {
         let (create, update) = (Arc::new(create), Arc::new(update));
         let rich = crate::rich::rich_keys(&self.fields);
         let keys = rich.clone();
+        let named = crate::labels::labels(&self.fields);
+        let names = named.clone();
         self.create = Some(Arc::new(move |mut request| {
-            let create = create.clone();
+            let (create, names) = (create.clone(), names.clone());
             crate::rich::clean_rich_input(&mut request, &keys);
             Box::pin(async move {
                 let (request, copy) = crate::permission::twice(request);
-                let input = request.validate::<In>().await?;
+                let input = request
+                    .validate::<In>()
+                    .await
+                    .map_err(|e| crate::labels::label_nested(e, &names))?;
                 let make: Make<M> = Box::new(move || Box::pin(create(&copy, input)));
                 Ok(make)
             })
         }));
         self.update = Some(Arc::new(move |mut request| {
-            let update = update.clone();
+            let (update, named) = (update.clone(), named.clone());
             crate::rich::clean_rich_input(&mut request, &rich);
             Box::pin(async move {
                 let (request, copy) = crate::permission::twice(request);
-                let input = request.validate::<In>().await?;
+                let input = request
+                    .validate::<In>()
+                    .await
+                    .map_err(|e| crate::labels::label_nested(e, &named))?;
                 let write: Write<M> = Box::new(move |model| Box::pin(update(&copy, model, input)));
                 Ok(write)
             })

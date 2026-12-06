@@ -376,10 +376,17 @@ impl<M> Field<M> {
         let new = self.choosing.creating.get_or_insert_default();
         new.fields = Arc::new(fields.into_iter().collect());
         let rich = rich_keys(&new.fields);
+        let named = crate::labels::labels(&new.fields);
         new.save = Some(Arc::new(move |mut request| {
-            let save = save.clone();
+            let (save, named) = (save.clone(), named.clone());
             clean_rich_input(&mut request, &rich);
-            Box::pin(async move { save(request.validate::<In>().await?).await })
+            Box::pin(async move {
+                let input = request
+                    .validate::<In>()
+                    .await
+                    .map_err(|e| crate::labels::label_nested(e, &named))?;
+                save(input).await
+            })
         }));
         self
     }

@@ -172,6 +172,7 @@ impl Page {
         let mut fields = Vec::new();
         let places = form::layout(items, &mut fields);
         let rich = rich_keys(&fields);
+        let named = crate::labels::labels(&fields);
         self.form = Some(PageForm {
             fields: Arc::new(fields),
             places: Arc::new(places),
@@ -181,11 +182,14 @@ impl Page {
                 Box::pin(async move { Ok(serde_json::to_value(values.await?)?) })
             }),
             save: Arc::new(move |mut request: Request| {
-                let save = save.clone();
+                let (save, named) = (save.clone(), named.clone());
                 clean_rich_input(&mut request, &rich);
                 Box::pin(async move {
                     let (request, copy) = crate::permission::twice(request);
-                    let input = request.validate::<In>().await?;
+                    let input = request
+                        .validate::<In>()
+                        .await
+                        .map_err(|e| crate::labels::label_nested(e, &named))?;
                     save(&copy, input).await
                 })
             }),
