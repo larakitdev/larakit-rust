@@ -2,45 +2,61 @@
 
 # Larakit for Rust
 
-Admin panels for [Laravel Rust](https://laravel.com/rust): tables, forms, actions, dashboards, themes, plugins and
-roles, drawn by `@larakit/react` as Inertia pages in your application's React frontend.
+Admin panels for [Laravel Rust](https://laravel.com/rust): tables, forms, actions, dashboards, roles, themes and plugins.
+You describe the screens in Rust; Larakit sends them as Inertia pages, and your application's React frontend draws
+them with the `@larakit/react` package.
 
 ![A Larakit dashboard](https://raw.githubusercontent.com/larakitdev/larakit/main/docs/images/dashboard.png)
 
-> Larakit is in beta. Until 1.0, a minor version may change the API.
+> Larakit is before 1.0. Until then, a minor version may change the API.
 
 ## Install
+
+In a Laravel Rust project:
 
 ```bash
 npx larakit install
 ```
 
-The command writes the panel to `src/admin.rs`, registers it in your application and adds this crate.
-It shows every change and asks first. To do it by hand, `cargo add larakit@0.4.5`, then:
+It adds this crate and `@larakit/core` and `@larakit/react`, writes the panel to `src/admin.rs`, registers it,
+adds the panel's pages to your frontend, builds and creates the first admin. Coming from 0.4, run
+`npx larakit upgrade` instead.
+
+## A panel
 
 ```rust
-use larakit::Panel;
+// src/admin.rs
+use larakit::action::Action;
+use larakit::{
+    Choice, Panel, Resource, Stat, badge, items, select, select_filter, select_from, stats, text,
+    text_input,
+};
+use laravel::model::{create, update};
 
+use crate::models::{Post, PostInput, User};
+
+/// The admin panel at /admin.
 pub fn panel() -> Panel {
     // Only people who are logged in may enter.
     Panel::new("Admin", "/admin", |request| larakit::user_id(request).is_some())
+        .auth(larakit::auth::<User>())
         .screen(posts())
+        .dashboard([stats("overview", "Overview", || async {
+            let posts = Post::query().count().await?;
+            Ok(vec![Stat::new("Posts", posts).icon("file").screen("posts")])
+        })])
 }
-```
 
-and add `providers.add(crate::admin::panel());` to `with_providers` in your application.
-
-## A screen
-
-```rust
+/// The screen of blog posts: a table, a filter, a form and a button.
 pub fn posts() -> Resource<Post> {
-    Resource::new("posts", "Posts", Post::query)
+    Resource::new("posts", "Posts", || Post::query().with(Post::user))
         .icon("file")
         .globally_searchable()
         .columns([
             text("title", "Title", |p: &Post| p.title.clone())
                 .sortable(Post::title)
                 .searchable(Post::title),
+            text("user.name", "Author", |p: &Post| p.user.name.clone()),
             badge("status", "Status", |p: &Post| p.status.clone())
                 .colors([("draft", "warning"), ("published", "success")]),
             text("created_at", "Created", |p: &Post| p.created_at.to_string())
@@ -48,18 +64,15 @@ pub fn posts() -> Resource<Post> {
                 .sortable(Post::created_at),
         ])
         .default_sort("-created_at")
-        .filters([
-            select_filter(
-                "status",
-                "Status",
-                Post::status,
-                [
-                    Choice::new("draft", "Draft"),
-                    Choice::new("published", "Published"),
-                ],
-            ),
-            date_filter("created_at", "Created", Post::created_at),
-        ])
+        .filters([select_filter(
+            "status",
+            "Status",
+            Post::status,
+            [
+                Choice::new("draft", "Draft"),
+                Choice::new("published", "Published"),
+            ],
+        )])
         .form(
             items![
                 text_input("title", "Title", |p: &Post| p.title.clone()).required(),
@@ -67,68 +80,45 @@ pub fn posts() -> Resource<Post> {
                     .status
                     .clone())
                 .default_value("draft"),
+                select_from("user_id", "Author", User::query, User::name, |p: &Post| p.user_id)
+                    .required(),
             ],
             |input: PostInput| async move {
                 create!(Post {
                     title: input.title,
-                    status: input.status
+                    status: input.status,
+                    user_id: input.user_id
                 })
                 .await
             },
             |mut post: Post, input: PostInput| async move {
                 update!(post {
                     title: input.title,
-                    status: input.status
+                    status: input.status,
+                    user_id: input.user_id
                 })
                 .await?;
                 Ok(post)
             },
         )
-        .actions([
-            Action::new("publish", "Publish", |mut post: Post| async move {
-                update!(post {
-                    status: "published".to_string()
-                })
-                .await?;
-                Ok("Published.".to_string())
+        .actions([Action::new("publish", "Publish", |mut post: Post| async move {
+            update!(post {
+                status: "published".to_string()
             })
-            .icon("send")
-            .authorize(|_, post: &Post| post.status == "draft"),
-        ])
+            .await?;
+            Ok("Published.".to_string())
+        })
+        .icon("send")
+        .authorize(|_, post: &Post| post.status == "draft")])
 }
 ```
 
-`PostInput` is a `#[laravel::input]` struct with its validation rules. The form validates it before `create` or
-`update` runs.
-
-## A dashboard
-
-```rust
-.dashboard([
-    stats("overview", "Overview", || async {
-        let posts = Post::query().count().await?;
-        Ok(vec![Stat::new("Posts", posts).icon("file").screen("posts")])
-    })
-    .wide(),
-    list(
-        "latest",
-        "Latest posts",
-        5,
-        || Post::query().order_by(Post::created_at.desc()),
-        [text("title", "Title", |p: &Post| p.title.clone())],
-    )
-    .screen("posts")
-    .link("View all", "posts"),
-])
-```
-
-There are also `bar_chart`, `line_chart`, `column_chart`, `doughnut_chart` and series of up to four values.
-`.dates(30)` on the panel adds a date filter, which widgets read with `larakit::dates()`.
 
 ## More
 
-The [Larakit repository](https://github.com/larakitdev/larakit) has the full tour: themes and layouts,
-permissions and roles, plugins and large tables. [larakitdev/demo](https://github.com/larakitdev/demo) is a full
-demo shop. Larakit needs Rust 1.99 or later and laravel-rust 0.2.
+The documentation is at [larakit.com/docs](https://larakit.com/docs): installation by hand, your first screen, forms,
+actions, dashboards, roles, themes, layout parts, plugins and the command line.
+[larakitdev/demo](https://github.com/larakitdev/demo) is a demo shop. Larakit needs Rust 1.99 or later and laravel-rust
+0.2.
 
 MIT license. Laravel is a trademark of Laravel Holdings Inc. Larakit is an independent project.
