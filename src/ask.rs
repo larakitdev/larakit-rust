@@ -19,9 +19,9 @@ fn check_fields(name: &str, fields: &[Field<()>]) -> Result<(), String> {
             return Err(format!("larakit: action {name}: a field needs a key"));
         }
         let odd = f.choosing.remote.is_some() || f.choosing.creating.is_some();
-        if odd || f.file.is_some() || f.kind == "hidden" {
+        if odd || f.kind == "hidden" {
             return Err(format!(
-                "larakit: action {name}: field {} of an action's form can't be remote, create options, be hidden or upload files",
+                "larakit: action {name}: field {} of an action's form can't be remote, create options or be hidden",
                 f.key
             ));
         }
@@ -29,7 +29,7 @@ fn check_fields(name: &str, fields: &[Field<()>]) -> Result<(), String> {
         if let Some(children) = &f.repeater {
             for child in children.iter() {
                 let odd = child.choosing.remote.is_some() || child.choosing.creating.is_some();
-                if odd || child.kind == "hidden" {
+                if odd || child.kind == "hidden" || child.file.is_some() {
                     return Err(format!(
                         "larakit: action {name}: field {} of an action's form can't be remote, create options, be hidden or upload files",
                         child.key
@@ -95,7 +95,8 @@ impl<M: Send + 'static> Action<M> {
         let run = Arc::new(run);
         let mut action = Self::new(name, label, |_: M| async { Err(laravel::abort(422)) });
         let shown = fields.clone();
-        let checked = fields;
+        let files = fields.clone();
+        let checked = fields.clone();
         action.form = Some(ActionForm {
             define: Arc::new(move |request: &Request| {
                 Value::Array(shown.iter().map(|f| f.define(request)).collect())
@@ -104,8 +105,10 @@ impl<M: Send + 'static> Action<M> {
             icons,
             run: Arc::new(move |m: M, mut request: Request| {
                 let (run, named) = (run.clone(), named.clone());
+                let checked = crate::resource::check_action_files(&request, &files);
                 clean_rich_input(&mut request, &rich);
                 Box::pin(async move {
+                    checked?;
                     let (request, copy) = crate::permission::twice(request);
                     let input = request
                         .validate::<In>()
@@ -115,6 +118,7 @@ impl<M: Send + 'static> Action<M> {
                 })
             }),
             check: Arc::new(move || check_fields(name, &checked)),
+            fields,
         });
         action
     }

@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::action::{Action, BoxFuture, execute};
+use crate::action::{Action, BoxFuture};
 use crate::dashboard::Widget;
 use crate::form::{self, EDIT, Item, Place};
 use crate::permission::{Gate, Permission, allows};
@@ -486,11 +486,12 @@ impl Page {
             });
         }
         let page = self.clone();
-        route.post(
+        crate::action::action_routes(
+            route,
             &format!("{base}/actions/{{action}}"),
-            move |Params(name): Params<String>, request: Request| {
+            move |Params((name, _)): Params<(String, Option<String>)>, request: Request| {
                 let page = page.clone();
-                async move { page.act(&name, request).await.map(Json) }
+                async move { page.act(&name, request).await }
             },
         );
     }
@@ -507,7 +508,11 @@ impl Page {
     }
 
     /// Runs a button of the page.
-    pub(crate) async fn act(&self, name: &str, request: Request) -> laravel::Result<Value> {
+    pub(crate) async fn act(
+        &self,
+        name: &str,
+        request: Request,
+    ) -> laravel::Result<laravel::http::Response> {
         if !self.allowed(&request) {
             return Err(laravel::abort(403));
         }
@@ -516,7 +521,7 @@ impl Page {
         if exists && !allows(&self.gate, &request, &permission) {
             return Err(laravel::abort(403));
         }
-        let message = execute(&self.actions, name, request, ()).await?;
-        Ok(json!({ "message": message }))
+        let answer = crate::action::answer(&self.actions, name, request, ()).await?;
+        Ok(answer.or_said(|message| json!({ "message": message })))
     }
 }

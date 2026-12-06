@@ -7,7 +7,7 @@ use laravel::routing::{Params, Router};
 use serde_json::json;
 
 use super::Resource;
-use crate::action::{BoxFuture, execute, run_action};
+use crate::action::{BoxFuture, run_action};
 
 fn with_seen<M, F, Fut, R>(
     s: &Arc<Resource<M>>,
@@ -77,18 +77,24 @@ impl<M: Model> Resource<M> {
                 s.run_bulk(&action, req).await.map(Json)
             }),
         );
-        route.post(
+        crate::action::action_routes(
+            route,
             &format!("{base}/actions/{{action}}"),
-            with_seen_params(&self, |s, action: String, req| async move {
-                let exists = s.headers.iter().any(|a| a.name == action);
-                if exists && !s.allows(&req, &format!("action.{action}")) {
-                    return Err(laravel::abort(403));
-                }
-                let words = crate::words::of(&req);
-                execute(&s.headers, &action, req, ())
-                    .await
-                    .map(|message| Json(json!({ "message": words.word(&message) })))
-            }),
+            with_seen_params(
+                &self,
+                |s, (action, _): (String, Option<String>), req| async move {
+                    let exists = s.headers.iter().any(|a| a.name == action);
+                    if exists && !s.allows(&req, &format!("action.{action}")) {
+                        return Err(laravel::abort(403));
+                    }
+                    let words = crate::words::of(&req);
+                    crate::action::answer(&s.headers, &action, req, ())
+                        .await
+                        .map(|answer| {
+                            answer.or_said(|message| json!({ "message": words.word(&message) }))
+                        })
+                },
+            ),
         );
         route.get(
             &format!("{base}/options/{{field}}"),
@@ -149,21 +155,25 @@ impl<M: Model> Resource<M> {
                 s.patch_cell(&id, req).await
             }),
         );
-        route.post(
+        crate::action::action_routes(
+            route,
             &format!("{base}/{{id}}/actions/{{action}}"),
-            with_seen_params(&self, |s, (id, action): (String, String), req| async move {
-                let model = s.found(&req, &id).await?;
-                let Some(found) = s.all_actions().find(|a| a.name == action) else {
-                    return Err(laravel::abort(404));
-                };
-                if !s.allows(&req, &format!("action.{action}")) {
-                    return Err(laravel::abort(403));
-                }
-                let words = crate::words::of(&req);
-                run_action(found, req, model)
-                    .await
-                    .map(|message| Json(json!({ "message": words.word(&message) })))
-            }),
+            with_seen_params(
+                &self,
+                |s, (id, action, _): (String, String, Option<String>), req| async move {
+                    let model = s.found(&req, &id).await?;
+                    let Some(found) = s.all_actions().find(|a| a.name == action) else {
+                        return Err(laravel::abort(404));
+                    };
+                    if !s.allows(&req, &format!("action.{action}")) {
+                        return Err(laravel::abort(403));
+                    }
+                    let words = crate::words::of(&req);
+                    run_action(found, req, model).await.map(|answer| {
+                        answer.or_said(|message| json!({ "message": words.word(&message) }))
+                    })
+                },
+            ),
         );
     }
 }

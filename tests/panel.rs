@@ -210,6 +210,126 @@ async fn tenant_conformance(app: Application) {
     run_cases_keeping(&app, "../protocol/conformance/tenant.json", true).await;
 }
 
+/// What the action forms of conformance/action-uploads.json ask for.
+#[laravel::input]
+#[validate(anyone)]
+struct ProofInput {
+    #[validate(required)]
+    proof: String,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct DocsInput {
+    #[validate(required)]
+    docs: Vec<String>,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct LogoInput {
+    #[validate(required)]
+    logo: String,
+}
+
+/// The posts have a row action with a picture, which may not run on post 1, and a header action with up to two
+/// files of 1 KB; the topbar has an action with a picture; users have their posts as a relation manager. Tenants:
+/// Acme has the drafts, Beta the published posts.
+fn with_action_uploads() -> Application {
+    use larakit::action::Action;
+    let posts = || {
+        app::posts()
+            .query(|request, q| {
+                let status = match larakit::tenant_id(request) {
+                    Some("acme") => "draft",
+                    _ => "published",
+                };
+                q.filter(app::Post::status.eq(status))
+            })
+            .actions([Action::ask(
+                "attach",
+                "Attach",
+                [larakit::file_upload("proof", "Proof", larakit::nothing)
+                    .image()
+                    .max_size(2048)],
+                |post: app::Post, input: ProofInput| async move {
+                    Ok(format!("Attached {} to {}", input.proof, post.title))
+                },
+            )
+            .authorize(|_, post: &app::Post| post.id != 1)])
+            .header_actions([Action::ask(
+                "docs",
+                "Documents",
+                [larakit::file_upload("docs", "Documents", larakit::nothing)
+                    .multiple()
+                    .max_items(2)
+                    .max_size(1)],
+                |_: (), input: DocsInput| async move { Ok(format!("Got {}", input.docs.join(" "))) },
+            )])
+    };
+    let related = larakit::has_many::<app::User, app::Post, _>(
+        "posts",
+        "Posts",
+        "user_id",
+        posts(),
+        |_, _| {},
+    );
+    let users = larakit::Resource::new("users", "Users", app::User::query)
+        .columns([text("name", "Name", |u: &app::User| u.name.clone())])
+        .relations([related]);
+    app::configure_with(
+        Panel::new("Larakit", "/admin", |_| true)
+            .plugin(app::stars())
+            .tenancy(|_: laravel::http::Request| async move {
+                Ok(vec![
+                    larakit::Tenant::new("acme", "Acme Corp"),
+                    larakit::Tenant::new("beta", "Beta Labs"),
+                ])
+            })
+            .screen(posts())
+            .screen(users)
+            .topbar_action(Action::ask(
+                "logo",
+                "Logo",
+                [larakit::file_upload("logo", "Logo", larakit::nothing).image()],
+                |_: (), input: LogoInput| async move { Ok(format!("Logo {}", input.logo)) },
+            )),
+    )
+    .with_middleware(|middleware, _| with_inertia(middleware))
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+/// The files of an action's form go to the action's own address and come back to the action as stored paths.
+#[laravel::test(app = with_action_uploads)]
+async fn action_upload_conformance(app: Application) {
+    let _disk = laravel::storage::fake("local").unwrap();
+    run_cases_keeping(&app, "../protocol/conformance/action-uploads.json", true).await;
+}
+
+/// A file field of an action's form can't be inside a repeater, as in a screen's form.
+#[test]
+fn action_form_file_in_repeater_is_refused() {
+    let action = larakit::action::Action::ask(
+        "x",
+        "X",
+        [larakit::repeater(
+            "rows",
+            "Rows",
+            [larakit::file_upload("logo", "Logo", larakit::nothing)],
+            |_: &()| Value::Null,
+        )],
+        |_: (), _: LogoInput| async move { Ok(String::new()) },
+    );
+    let problem = Panel::new("Larakit", "/admin", |_| true)
+        .topbar_action(action)
+        .check()
+        .unwrap_err();
+    assert!(problem.contains("file"), "{problem}");
+}
+
 /// What someone might do to get more than they were given.
 #[laravel::test(app = with_role_screen)]
 async fn attacks(app: Application) {
@@ -223,6 +343,8 @@ async fn run_cases(app: &Application, file: &str) {
 /// Runs the cases, sending back the cookies of the answers when `keep` is set, as a browser does.
 async fn run_cases_keeping(app: &Application, file: &str, keep: bool) {
     let mut jar = std::collections::HashMap::<String, String>::new();
+    // `browser: "other"` sends a case from a second browser, with cookies of its own.
+    let mut other = std::collections::HashMap::<String, String>::new();
     let Some(cases) = protocol_file(file) else {
         return;
     };
@@ -245,7 +367,27 @@ async fn run_cases_keeping(app: &Application, file: &str, keep: bool) {
         };
         let value = |v: &Value| replace(v, &saved);
         let url = format!("/admin{}", fill(case["path"].as_str().unwrap()));
+        let jar = match case["browser"].as_str() {
+            Some("other") => &mut other,
+            _ => &mut jar,
+        };
+        // `upload` sends a file as multipart, under "file": a small PNG (`image`), `text`, or `kb`
+        // kilobytes of zeros.
+        let upload = &case["upload"];
         let request = match case["method"].as_str().unwrap() {
+            "POST" if upload.is_object() => {
+                use laravel::http::client::Attachment;
+                let name = upload["name"].as_str().unwrap();
+                let file = match (upload["image"].as_bool(), upload["text"].as_str()) {
+                    (Some(true), _) => Attachment::fake_image(name, 2, 2),
+                    (_, Some(text)) => Attachment::from_data(text.to_owned(), name),
+                    _ => {
+                        let kb = upload["kb"].as_u64().unwrap_or(0) as usize;
+                        Attachment::from_data(vec![0u8; kb * 1024], name)
+                    }
+                };
+                app.post(&url).attach("file", file)
+            }
             "GET" => app.get(&url),
             "POST" => app.post(&url).json(value(&case["body"])),
             "PUT" => app.put(&url).json(value(&case["body"])),
@@ -261,7 +403,7 @@ async fn run_cases_keeping(app: &Application, file: &str, keep: bool) {
                 .header("accept", "text/html, application/xhtml+xml"),
             false => request.header("accept", "application/json"),
         };
-        for (name, value) in &jar {
+        for (name, value) in jar.iter() {
             request = request.cookie(name, value);
         }
         for (key, value) in case["headers"].as_object().into_iter().flatten() {
@@ -315,7 +457,10 @@ async fn run_cases_keeping(app: &Application, file: &str, keep: bool) {
         }
         let body: Value = response.json();
         for (path, want) in expect {
-            let want = &value(want);
+            let want = &match value(want) {
+                Value::String(text) => Value::String(fill(&text)),
+                want => want,
+            };
             let got = dig(&body, path).unwrap_or(&Value::Null);
             // 2 and 2.0 are the same number in JSON.
             let same = got.is_number() && got.as_f64() == want.as_f64();
@@ -2454,7 +2599,7 @@ async fn optimistic_lock_version_is_deterministic_sha256(app: Application) {
 fn action_ask_and_page_form_are_checked_at_panel_check() {
     use larakit::action::Action;
     use larakit::{
-        Choice, Page, file_upload, hidden_field, nothing, select, select_from, text_input, textarea,
+        Choice, Page, hidden_field, nothing, select, select_from, text_input, textarea,
     };
 
     // Constructing Action::ask with hidden or file fields must not panic.
@@ -2475,7 +2620,6 @@ fn action_ask_and_page_form_are_checked_at_panel_check() {
     let bad_fields = || {
         vec![
             ("hidden", vec![hidden_field("h", nothing)]),
-            ("file", vec![file_upload("f", "File", nothing)]),
             (
                 "remote",
                 vec![select_from(

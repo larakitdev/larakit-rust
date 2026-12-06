@@ -322,40 +322,14 @@ impl<M: Model> Resource<M> {
         if !writes {
             return Err(laravel::abort(403));
         }
-        let file = request.validate::<Upload>().await?.file;
-        if file.size() > set.max_size * 1024 {
-            let text = crate::words::say_with(
-                &request,
-                "server.fileTooBig",
-                &[("size", set.max_size.to_string())],
-            );
-            return Err(invalid("file", &text));
-        }
-        let (kind, extension) = (
-            file.content_type().unwrap_or(""),
-            file.extension().unwrap_or(""),
-        );
-        let exactly = set.accept.iter().any(|k| k.eq_ignore_ascii_case(kind));
-        if !set.accept.is_empty() && !accepts(&set.accept, kind, extension)
-            || active(kind) && !exactly
-        {
-            return Err(invalid(
-                "file",
-                &crate::words::say(&request, "server.fileKind"),
-            ));
-        }
-        let pending = file.store(self.dir_of(set));
-        let stored = match set.disk {
-            Some(disk) => pending.disk(disk).await?,
-            None => pending.await?,
-        };
+        let body = store_file(&request, set, self.dir_of(set)).await?;
+        let stored = body["value"].as_str().unwrap_or_default().to_owned();
         if let Ok(session) = request.session() {
             let mut list = uploaded(&request);
-            list.push(stored.clone());
+            list.push(stored);
             let skip = list.len().saturating_sub(KEPT);
             session.put(UPLOADS, &list[skip..]);
         }
-        let body = json!({ "value": stored, "name": file.client_name(), "size": file.size() });
         Ok(Json(body).into_response().with_status(201))
     }
 
@@ -380,21 +354,188 @@ impl<M: Model> Resource<M> {
         if !inside || !clean || !self.may_fetch(f, &path, request).await {
             return Err(laravel::abort(404));
         }
-        let disk = match set.disk {
-            Some(name) => storage::disk(name)?,
-            None => storage::default_disk()?,
-        };
-        let extension = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-        let picture = ["png", "jpg", "jpeg", "gif", "webp"].contains(&extension.as_str());
-        let response = match picture {
-            true => disk
-                .response(&path)?
-                .into_response()
-                .with_header("cache-control", "private, max-age=3600"),
-            false => disk.download(&path)?.into_response(),
-        };
-        Ok(response
-            .with_header("content-security-policy", POLICY)
-            .with_header("x-content-type-options", "nosniff"))
+        send_file(set, &path)
     }
+}
+
+/// Checks the request's file against a file field's size and kinds and stores it in `dir`:
+/// `{value, name, size}`.
+async fn store_file(request: &Request, set: &FileSettings, dir: &str) -> laravel::Result<Value> {
+    let file = request.validate::<Upload>().await?.file;
+    if file.size() > set.max_size * 1024 {
+        let text = crate::words::say_with(
+            request,
+            "server.fileTooBig",
+            &[("size", set.max_size.to_string())],
+        );
+        return Err(invalid("file", &text));
+    }
+    let (kind, extension) = (
+        file.content_type().unwrap_or(""),
+        file.extension().unwrap_or(""),
+    );
+    let exactly = set.accept.iter().any(|k| k.eq_ignore_ascii_case(kind));
+    if !set.accept.is_empty() && !accepts(&set.accept, kind, extension) || active(kind) && !exactly
+    {
+        return Err(invalid(
+            "file",
+            &crate::words::say(request, "server.fileKind"),
+        ));
+    }
+    let pending = file.store(dir);
+    let stored = match set.disk {
+        Some(disk) => pending.disk(disk).await?,
+        None => pending.await?,
+    };
+    Ok(json!({ "value": stored, "name": file.client_name(), "size": file.size() }))
+}
+
+/// Sends a stored file. Only pictures are shown in the browser; everything else is downloaded,
+/// so an uploaded page can't run on the panel's site.
+fn send_file(set: &FileSettings, path: &str) -> laravel::Result<Response> {
+    let disk = match set.disk {
+        Some(name) => storage::disk(name)?,
+        None => storage::default_disk()?,
+    };
+    let extension = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let picture = ["png", "jpg", "jpeg", "gif", "webp"].contains(&extension.as_str());
+    let response = match picture {
+        true => disk
+            .response(path)?
+            .into_response()
+            .with_header("cache-control", "private, max-age=3600"),
+        false => disk.download(path)?.into_response(),
+    };
+    Ok(response
+        .with_header("content-security-policy", POLICY)
+        .with_header("x-content-type-options", "nosniff"))
+}
+
+/// Where the session keeps the files that this visitor uploaded for the forms of actions. Each
+/// one is kept with the action's address and the field, so a form only takes back a file uploaded
+/// for that very field of that very action: through its address, with that field's kinds and
+/// size checked.
+const ACTION_UPLOADS: &str = "larakit.actionUploads";
+
+/// An action's address is where it runs, such as `/admin/api/orders/7/actions/ship`. The files of
+/// its form go to that address followed by `/uploads/{field}`, and are read back from
+/// `/files/{field}?path=`.
+fn action_address(request: &Request) -> String {
+    let at = request.uri().path();
+    let field = request
+        .current_route()
+        .and_then(|route| route.param("field"))
+        .unwrap_or_default();
+    if !field.is_empty() {
+        for end in ["/uploads/", "/files/"] {
+            if let Some(rest) = at.strip_suffix(&format!("{end}{field}")) {
+                return rest.to_owned();
+            }
+        }
+    }
+    at.to_owned()
+}
+
+/// How a file is remembered: the action's address, the field and the stored path.
+fn action_upload(address: &str, field: &str, path: &str) -> String {
+    serde_json::to_string(&[address, field, path]).unwrap_or_default()
+}
+
+fn action_uploaded(request: &Request) -> Vec<String> {
+    request
+        .session()
+        .ok()
+        .and_then(|s| s.get::<Vec<String>>(ACTION_UPLOADS))
+        .unwrap_or_default()
+}
+
+/// The field of an action's form that the address names, at `uploads/{field}` or `files/{field}`.
+pub(crate) fn action_field(request: &Request) -> Option<String> {
+    request
+        .current_route()
+        .and_then(|route| route.param("field"))
+        .map(str::to_owned)
+}
+
+/// Answers the upload and the file addresses of an action's form, once the action is known to be
+/// one the visitor may run: `POST` stores a file for a field of its form, `GET` sends one back
+/// that this visitor uploaded for it.
+pub(crate) async fn action_files(
+    action: &str,
+    fields: &[Field<()>],
+    field: &str,
+    request: &Request,
+) -> laravel::Result<Response> {
+    let Some((f, set)) = fields
+        .iter()
+        .find(|f| f.key == field)
+        .and_then(|f| Some((f, f.file.as_ref()?)))
+    else {
+        return Err(laravel::abort(404));
+    };
+    let address = action_address(request);
+    if request.method() == laravel::http::Method::GET {
+        let path = all(request, "path").into_iter().next().unwrap_or_default();
+        let clean = !path.is_empty()
+            && !path.contains("..")
+            && !path.contains("//")
+            && !path.contains('\\')
+            && !path.starts_with('/');
+        let mine = action_uploaded(request).contains(&action_upload(&address, f.key, &path));
+        if !clean || !mine {
+            return Err(laravel::abort(404));
+        }
+        return send_file(set, &path);
+    }
+    let dir = match set.dir {
+        Some(dir) => dir.to_owned(),
+        None => format!("actions/{action}"),
+    };
+    let body = store_file(request, set, &dir).await?;
+    if let Ok(session) = request.session() {
+        let mut list = action_uploaded(request);
+        let stored = body["value"].as_str().unwrap_or_default();
+        list.push(action_upload(&address, f.key, stored));
+        let skip = list.len().saturating_sub(KEPT);
+        session.put(ACTION_UPLOADS, &list[skip..]);
+    }
+    Ok(Json(body).into_response().with_status(201))
+}
+
+/// Refuses an action's form whose file fields point at anything but files that this visitor
+/// uploaded for those fields of this action. A file forgotten since, such as one of an older
+/// session, must be uploaded again.
+pub(crate) fn check_action_files(request: &Request, fields: &[Field<()>]) -> laravel::Result<()> {
+    let mut sent: Option<Map<String, Value>> = None;
+    let address = action_address(request);
+    for f in fields.iter().filter(|f| f.file.is_some()) {
+        if sent.is_none() {
+            if !crate::form::is_json(request) {
+                return Err(laravel::abort(415));
+            }
+            let body = request.content().map(|b| b.as_ref()).unwrap_or_default();
+            sent = Some(serde_json::from_slice(body).unwrap_or_default());
+        }
+        let value = sent
+            .as_ref()
+            .and_then(|m| m.get(f.key))
+            .unwrap_or(&Value::Null);
+        let say = |key: &str| invalid(f.key, &crate::words::say(request, key));
+        if !matches!(value, Value::Null | Value::String(_) | Value::Array(_)) {
+            return Err(say("server.notFile"));
+        }
+        let list = paths(value);
+        let max = f.choosing.max_items;
+        if !f.choosing.multiple && list.len() > 1 || max > 0 && list.len() > max {
+            return Err(say("server.tooManyFiles"));
+        }
+        let mine = action_uploaded(request);
+        if list
+            .iter()
+            .any(|p| !mine.contains(&action_upload(&address, f.key, p)))
+        {
+            return Err(say("server.uploadAgain"));
+        }
+    }
+    Ok(())
 }

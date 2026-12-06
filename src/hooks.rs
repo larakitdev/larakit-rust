@@ -462,7 +462,7 @@ pub(crate) async fn execute_hook_action(
     gate: &Gate,
     name: &str,
     request: Request,
-) -> laravel::Result<Value> {
+) -> laravel::Result<laravel::http::Response> {
     let found = hooks.values().flatten().find_map(|item| {
         item.action_ref()
             .filter(|a| a.name == name)

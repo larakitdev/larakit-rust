@@ -97,15 +97,20 @@ impl<M: Model> Resource<M> {
             },
         );
         let s = self.clone();
-        route.post(
+        crate::action::action_routes(
+            route,
             &format!("{base}/{{id}}/pages/{{page}}/actions/{{action}}"),
-            move |Params((id, page, action)): Params<(String, String, String)>,
+            move |Params((id, page, action, _)): Params<(
+                String,
+                String,
+                String,
+                Option<String>,
+            )>,
                   request: Request| {
                 let s = s.clone();
                 async move {
                     let (page, m) = s.on_record(&id, &page, &request).await?;
-                    let answer = RECORD.scope(m, page.act(&action, request)).await?;
-                    Ok::<_, laravel::Error>(Json(answer))
+                    RECORD.scope(m, page.act(&action, request)).await
                 }
             },
         );

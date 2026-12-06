@@ -196,6 +196,11 @@ impl Choosing {
 
     pub fn check(&self, key: &str, kind: &str) -> Result<(), String> {
         let fail = |problem: String| Err(format!("larakit: field {key}: {problem}"));
+        // A file field may take several files, and a number of them, but has no options.
+        let files = kind == "file" && self.remote.is_none() && !self.searchable;
+        if files && self.creating.is_none() && self.options.is_empty() {
+            return Ok(());
+        }
         if !["select", "radio", "checkboxes", "buttons"].contains(&kind) {
             if self.define(None).is_some() || self.creating.is_some() || !self.options.is_empty() {
                 return fail("it is not a select, so it has no choices".into());
