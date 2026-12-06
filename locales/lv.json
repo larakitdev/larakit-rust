@@ -330,5 +330,7 @@
   "auth.currentWrong": "Šī nav jūsu pašreizējā parole.",
   "auth.passwordSaved": "Parole ir nomainīta.",
   "auth.showPassword": "Rādīt paroli",
-  "auth.hidePassword": "Slēpt paroli"
+  "auth.hidePassword": "Slēpt paroli",
+  "page.serverError": "Serverī radās kļūda. Lūdzu, mēģiniet vēlreiz.",
+  "page.sessionExpired": "Jūsu sesija ir beigusies. Pārlādējiet lapu un mēģiniet vēlreiz."
 }

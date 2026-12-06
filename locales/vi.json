@@ -330,5 +330,7 @@
   "auth.currentWrong": "Đây không phải mật khẩu hiện tại của bạn.",
   "auth.passwordSaved": "Mật khẩu của bạn đã được đổi.",
   "auth.showPassword": "Hiện mật khẩu",
-  "auth.hidePassword": "Ẩn mật khẩu"
+  "auth.hidePassword": "Ẩn mật khẩu",
+  "page.serverError": "Đã xảy ra lỗi trên máy chủ. Vui lòng thử lại.",
+  "page.sessionExpired": "Phiên của bạn đã hết hạn. Hãy tải lại trang và thử lại."
 }

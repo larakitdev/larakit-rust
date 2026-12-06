@@ -330,5 +330,7 @@
   "auth.currentWrong": "这不是您当前的密码。",
   "auth.passwordSaved": "密码已修改。",
   "auth.showPassword": "显示密码",
-  "auth.hidePassword": "隐藏密码"
+  "auth.hidePassword": "隐藏密码",
+  "page.serverError": "服务器出了点问题。请重试。",
+  "page.sessionExpired": "您的会话已过期。请重新加载页面后再试。"
 }

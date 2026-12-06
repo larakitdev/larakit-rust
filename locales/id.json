@@ -330,5 +330,7 @@
   "auth.currentWrong": "Ini bukan kata sandi Anda saat ini.",
   "auth.passwordSaved": "Kata sandi Anda telah diubah.",
   "auth.showPassword": "Tampilkan kata sandi",
-  "auth.hidePassword": "Sembunyikan kata sandi"
+  "auth.hidePassword": "Sembunyikan kata sandi",
+  "page.serverError": "Terjadi kesalahan di server. Silakan coba lagi.",
+  "page.sessionExpired": "Sesi Anda telah berakhir. Muat ulang halaman dan coba lagi."
 }

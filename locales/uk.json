@@ -330,5 +330,7 @@
   "auth.currentWrong": "Це не ваш поточний пароль.",
   "auth.passwordSaved": "Пароль змінено.",
   "auth.showPassword": "Показати пароль",
-  "auth.hidePassword": "Сховати пароль"
+  "auth.hidePassword": "Сховати пароль",
+  "page.serverError": "На сервері щось пішло не так. Спробуйте ще раз.",
+  "page.sessionExpired": "Термін дії сеансу минув. Перезавантажте сторінку та спробуйте ще раз."
 }

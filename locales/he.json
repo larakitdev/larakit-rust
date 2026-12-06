@@ -330,5 +330,7 @@
   "auth.currentWrong": "זו לא הסיסמה הנוכחית שלכם.",
   "auth.passwordSaved": "הסיסמה שלכם שונתה.",
   "auth.showPassword": "הצגת הסיסמה",
-  "auth.hidePassword": "הסתרת הסיסמה"
+  "auth.hidePassword": "הסתרת הסיסמה",
+  "page.serverError": "משהו השתבש בשרת. נסו שוב.",
+  "page.sessionExpired": "פג תוקף ההפעלה שלך. טענו מחדש את הדף ונסו שוב."
 }

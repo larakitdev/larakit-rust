@@ -330,5 +330,7 @@
   "auth.currentWrong": "นี่ไม่ใช่รหัสผ่านปัจจุบันของคุณ",
   "auth.passwordSaved": "เปลี่ยนรหัสผ่านแล้ว",
   "auth.showPassword": "แสดงรหัสผ่าน",
-  "auth.hidePassword": "ซ่อนรหัสผ่าน"
+  "auth.hidePassword": "ซ่อนรหัสผ่าน",
+  "page.serverError": "เกิดข้อผิดพลาดบางอย่างบนเซิร์ฟเวอร์ โปรดลองอีกครั้ง",
+  "page.sessionExpired": "เซสชันของคุณหมดอายุแล้ว โปรดโหลดหน้าใหม่แล้วลองอีกครั้ง"
 }

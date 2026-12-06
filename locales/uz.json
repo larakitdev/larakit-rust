@@ -330,5 +330,7 @@
   "auth.currentWrong": "Bu joriy parolingiz emas.",
   "auth.passwordSaved": "Parolingiz o‘zgartirildi.",
   "auth.showPassword": "Parolni ko‘rsatish",
-  "auth.hidePassword": "Parolni yashirish"
+  "auth.hidePassword": "Parolni yashirish",
+  "page.serverError": "Serverda xatolik yuz berdi. Qaytadan urinib ko‘ring.",
+  "page.sessionExpired": "Seansingiz muddati tugadi. Sahifani qayta yuklab, yana urinib ko‘ring."
 }

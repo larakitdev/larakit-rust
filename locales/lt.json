@@ -330,5 +330,7 @@
   "auth.currentWrong": "Tai ne jūsų dabartinis slaptažodis.",
   "auth.passwordSaved": "Slaptažodis pakeistas.",
   "auth.showPassword": "Rodyti slaptažodį",
-  "auth.hidePassword": "Slėpti slaptažodį"
+  "auth.hidePassword": "Slėpti slaptažodį",
+  "page.serverError": "Serveryje įvyko klaida. Bandykite dar kartą.",
+  "page.sessionExpired": "Jūsų sesija baigėsi. Iš naujo įkelkite puslapį ir bandykite dar kartą."
 }

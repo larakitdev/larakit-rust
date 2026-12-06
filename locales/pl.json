@@ -330,5 +330,7 @@
   "auth.currentWrong": "To nie jest Twoje obecne hasło.",
   "auth.passwordSaved": "Hasło zostało zmienione.",
   "auth.showPassword": "Pokaż hasło",
-  "auth.hidePassword": "Ukryj hasło"
+  "auth.hidePassword": "Ukryj hasło",
+  "page.serverError": "Na serwerze wystąpił błąd. Spróbuj ponownie.",
+  "page.sessionExpired": "Twoja sesja wygasła. Odśwież stronę i spróbuj ponownie."
 }

@@ -330,5 +330,7 @@
   "auth.currentWrong": "Энэ таны одоогийн нууц үг биш байна.",
   "auth.passwordSaved": "Таны нууц үг солигдлоо.",
   "auth.showPassword": "Нууц үг харуулах",
-  "auth.hidePassword": "Нууц үг нуух"
+  "auth.hidePassword": "Нууц үг нуух",
+  "page.serverError": "Сервер дээр алдаа гарлаа. Дахин оролдоно уу.",
+  "page.sessionExpired": "Таны сешн дууссан байна. Хуудсыг дахин ачаалж, дахин оролдоно уу."
 }

@@ -330,5 +330,7 @@
   "auth.currentWrong": "Hei hi i password hman mek a ni lo.",
   "auth.passwordSaved": "I password a danglam tawh.",
   "auth.showPassword": "Password lantir rawh",
-  "auth.hidePassword": "Password thup rawh"
+  "auth.hidePassword": "Password thup rawh",
+  "page.serverError": "Server-ah thil diklo a awm. Khawngaihin i han ti nawn leh rawh.",
+  "page.sessionExpired": "I session a tawp tawh. Phek hi load nawn la, i han ti nawn leh rawh."
 }

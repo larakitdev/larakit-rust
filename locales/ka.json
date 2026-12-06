@@ -330,5 +330,7 @@
   "auth.currentWrong": "ეს თქვენი მიმდინარე პაროლი არ არის.",
   "auth.passwordSaved": "თქვენი პაროლი შეიცვალა.",
   "auth.showPassword": "პაროლის ჩვენება",
-  "auth.hidePassword": "პაროლის დამალვა"
+  "auth.hidePassword": "პაროლის დამალვა",
+  "page.serverError": "სერვერზე რაღაც შეცდომა მოხდა. გთხოვთ, სცადოთ ხელახლა.",
+  "page.sessionExpired": "თქვენი სესია ამოიწურა. გადატვირთეთ გვერდი და სცადეთ ხელახლა."
 }

@@ -330,5 +330,7 @@
   "auth.currentWrong": "現在のパスワードが正しくありません。",
   "auth.passwordSaved": "パスワードを変更しました。",
   "auth.showPassword": "パスワードを表示",
-  "auth.hidePassword": "パスワードを非表示"
+  "auth.hidePassword": "パスワードを非表示",
+  "page.serverError": "サーバーで問題が発生しました。もう一度お試しください。",
+  "page.sessionExpired": "セッションの有効期限が切れました。ページを再読み込みして、もう一度お試しください。"
 }

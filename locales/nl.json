@@ -330,5 +330,7 @@
   "auth.currentWrong": "Dit is niet je huidige wachtwoord.",
   "auth.passwordSaved": "Je wachtwoord is gewijzigd.",
   "auth.showPassword": "Wachtwoord tonen",
-  "auth.hidePassword": "Wachtwoord verbergen"
+  "auth.hidePassword": "Wachtwoord verbergen",
+  "page.serverError": "Er is iets misgegaan op de server. Probeer het opnieuw.",
+  "page.sessionExpired": "Je sessie is verlopen. Laad de pagina opnieuw en probeer het nog eens."
 }

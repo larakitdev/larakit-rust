@@ -330,5 +330,7 @@
   "auth.currentWrong": "यह आपका मौजूदा पासवर्ड नहीं है।",
   "auth.passwordSaved": "आपका पासवर्ड बदल गया है।",
   "auth.showPassword": "पासवर्ड दिखाएँ",
-  "auth.hidePassword": "पासवर्ड छिपाएँ"
+  "auth.hidePassword": "पासवर्ड छिपाएँ",
+  "page.serverError": "सर्वर पर कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।",
+  "page.sessionExpired": "आपका सत्र समाप्त हो गया है। पेज को फिर से लोड करें और दोबारा प्रयास करें।"
 }

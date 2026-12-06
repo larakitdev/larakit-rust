@@ -330,5 +330,7 @@
   "auth.currentWrong": "Esta não é a sua palavra-passe atual.",
   "auth.passwordSaved": "A sua palavra-passe foi alterada.",
   "auth.showPassword": "Mostrar a palavra-passe",
-  "auth.hidePassword": "Ocultar a palavra-passe"
+  "auth.hidePassword": "Ocultar a palavra-passe",
+  "page.serverError": "Ocorreu um erro no servidor. Tente novamente.",
+  "page.sessionExpired": "A sua sessão expirou. Recarregue a página e tente novamente."
 }

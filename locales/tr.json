@@ -330,5 +330,7 @@
   "auth.currentWrong": "Bu, mevcut parolanız değil.",
   "auth.passwordSaved": "Parolanız değiştirildi.",
   "auth.showPassword": "Parolayı göster",
-  "auth.hidePassword": "Parolayı gizle"
+  "auth.hidePassword": "Parolayı gizle",
+  "page.serverError": "Sunucuda bir şeyler ters gitti. Lütfen tekrar deneyin.",
+  "page.sessionExpired": "Oturumunuzun süresi doldu. Sayfayı yenileyip tekrar deneyin."
 }

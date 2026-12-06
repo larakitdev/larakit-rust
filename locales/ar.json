@@ -330,5 +330,7 @@
   "auth.currentWrong": "هذه ليست كلمة مرورك الحالية.",
   "auth.passwordSaved": "تم تغيير كلمة المرور.",
   "auth.showPassword": "إظهار كلمة المرور",
-  "auth.hidePassword": "إخفاء كلمة المرور"
+  "auth.hidePassword": "إخفاء كلمة المرور",
+  "page.serverError": "حدث خطأ ما في الخادم. يرجى المحاولة مرة أخرى.",
+  "page.sessionExpired": "انتهت صلاحية جلستك. أعد تحميل الصفحة وحاول مرة أخرى."
 }

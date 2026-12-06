@@ -330,5 +330,7 @@
   "auth.currentWrong": "Toto není vaše současné heslo.",
   "auth.passwordSaved": "Heslo bylo změněno.",
   "auth.showPassword": "Zobrazit heslo",
-  "auth.hidePassword": "Skrýt heslo"
+  "auth.hidePassword": "Skrýt heslo",
+  "page.serverError": "Na serveru se něco pokazilo. Zkuste to prosím znovu.",
+  "page.sessionExpired": "Vaše relace vypršela. Načtěte stránku znovu a zkuste to znovu."
 }
