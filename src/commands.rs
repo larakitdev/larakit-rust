@@ -18,6 +18,8 @@ pub(crate) struct Setup {
     pub(crate) csp: String,
     /// The application's React components that the screens name with `.component(...)`.
     pub(crate) components: Vec<String>,
+    /// The components of the panel's pages, with each page's name.
+    pub(crate) pages: Vec<(String, String)>,
     /// The plugins that draw in the browser.
     pub(crate) plugins: Vec<PluginUi>,
 }
@@ -161,35 +163,46 @@ enum Finding {
 /// Where the application keeps the React components that `.component(...)` names.
 const COMPONENTS: &str = "resources/js/larakit/components";
 
-/// Whether every component that a screen names is a file of the application.
-fn components(names: &[String], dir: &std::path::Path) -> Vec<Finding> {
-    if names.is_empty() {
+/// Whether every component that a screen or a page names is a file of the application. A page's
+/// component draws all of the page: without its file the page is empty.
+fn components(names: &[String], pages: &[(String, String)], dir: &std::path::Path) -> Vec<Finding> {
+    if names.is_empty() && pages.is_empty() {
         return Vec::new();
     }
-    let missing: Vec<String> = names
+    let lacks = |name: &str| {
+        !["tsx", "jsx", "ts", "js"]
+            .iter()
+            .any(|ext| dir.join(format!("{name}.{ext}")).is_file())
+    };
+    let missing: Vec<Finding> = names
         .iter()
-        .filter(|name| {
-            !["tsx", "jsx", "ts", "js"]
-                .iter()
-                .any(|ext| dir.join(format!("{name}.{ext}")).is_file())
+        .filter(|name| lacks(name))
+        .map(|name| {
+            Finding::Problem(format!(
+                "{}/{name}.tsx is missing, which a screen names with .component(...).",
+                dir.display()
+            ))
         })
-        .map(|name| format!("{}/{name}.tsx", dir.display()))
+        .chain(
+            pages
+                .iter()
+                .filter(|(name, _)| lacks(name))
+                .map(|(name, page)| {
+                    Finding::Problem(format!(
+                        "{}/{name}.tsx is missing, which draws the {page}.",
+                        dir.display()
+                    ))
+                }),
+        )
         .collect();
     if missing.is_empty() {
-        let said = match names.len() {
+        let said = match names.len() + pages.len() {
             1 => "The component that a screen names is in".to_owned(),
             n => format!("The {n} components that the screens name are in"),
         };
         return vec![Finding::Ok(format!("{said} {}.", dir.display()))];
     }
     missing
-        .into_iter()
-        .map(|file| {
-            Finding::Problem(format!(
-                "{file} is missing, which a screen names with .component(...)."
-            ))
-        })
-        .collect()
 }
 
 /// Whether the application has a copy of the ui of every plugin that draws with one, at
@@ -383,6 +396,7 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
 
     out.extend(components(
         &setup.components,
+        &setup.pages,
         std::path::Path::new(COMPONENTS),
     ));
     out.extend(plugin_copies(&setup.plugins, std::path::Path::new(".")));
@@ -490,16 +504,29 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("larakit-components-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let names = ["Team".to_owned(), "teams/More".to_owned()];
-        let found = components(&names, &dir);
+        let found = components(&names, &[], &dir);
         assert_eq!(found.len(), 2);
         assert!(matches!(&found[0], Finding::Problem(m) if m.contains("Team.tsx is missing")));
 
         std::fs::create_dir_all(dir.join("teams")).unwrap();
         std::fs::write(dir.join("Team.tsx"), "export default () => null").unwrap();
         std::fs::write(dir.join("teams/More.jsx"), "export default () => null").unwrap();
-        let found = components(&names, &dir);
+        let found = components(&names, &[], &dir);
         assert!(matches!(&found[..], [Finding::Ok(m)] if m.contains("2 components")));
-        assert!(components(&[], &dir).is_empty());
+        assert!(components(&[], &[], &dir).is_empty());
+
+        // A page's component draws all of the page.
+        let page = [("pages/Test".to_owned(), "page test".to_owned())];
+        let found = components(&[], &page, &dir);
+        assert!(
+            matches!(&found[..], [Finding::Problem(m)] if m.contains("pages/Test.tsx is missing, which draws the page test."))
+        );
+        std::fs::create_dir_all(dir.join("pages")).unwrap();
+        std::fs::write(dir.join("pages/Test.tsx"), "export default () => null").unwrap();
+        assert!(matches!(
+            &components(&[], &page, &dir)[..],
+            [Finding::Ok(_)]
+        ));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -32,8 +32,10 @@ pub(crate) struct PageForm {
 /// A page of its own in the menu.
 ///
 /// A page added with [`Panel::page`](crate::Panel::page) shows a heading, a description, buttons
-/// and widgets, and needs no browser code. A plugin's page loads data with [`Page::load`] and the
-/// plugin's component draws it.
+/// and widgets, and needs no browser code. A page with [`Page::component`] is drawn by the
+/// application's own React component instead, with the data that [`Page::load`] gives, and runs
+/// the page's actions and [`Page::calls`] from the browser. A plugin's page loads data with
+/// [`Page::load`] and the plugin's component draws it.
 #[derive(Clone)]
 pub struct Page {
     pub(crate) name: &'static str,
@@ -46,6 +48,8 @@ pub struct Page {
     allow: Arc<dyn Fn(&Request) -> bool + Send + Sync>,
     pub(crate) load: Option<Load>,
     pub(crate) form: Option<PageForm>,
+    pub(crate) component: &'static str,
+    pub(crate) calls: Arc<Vec<Action<()>>>,
     pub(crate) gate: Gate,
     pub(crate) permission: String,
 }
@@ -65,6 +69,8 @@ impl Page {
             allow: Arc::new(|_| true),
             load: None,
             form: None,
+            component: "",
+            calls: Arc::new(Vec::new()),
             gate: None,
             permission: String::new(),
         }
@@ -108,8 +114,33 @@ impl Page {
         self
     }
 
-    /// Runs each time a plugin's page is opened, and the plugin's component shows its answer, a
-    /// JSON object. Only a plugin's page loads data: a page of the panel shows its widgets.
+    /// Draws the page's body with the application's own React component:
+    /// `.component("pages/Report")` is `resources/js/larakit/components/pages/Report.tsx`. Larakit
+    /// draws the menu, the heading, the description and the buttons of [`Page::actions`]; the
+    /// component gets the answer of [`Page::load`] as `data`, and `run`, which runs an action or a
+    /// call of the page. A page with a component has no widgets or form.
+    pub fn component(mut self, name: &'static str) -> Self {
+        self.component = name;
+        self
+    }
+
+    /// What the page's component runs on the server with `run(name, payload)`, which are not
+    /// buttons: [`Action::call`] makes one, and any `Action<()>` will do. Their permissions are
+    /// `page.{page}.action.{name}`, as the buttons'.
+    pub fn calls(mut self, calls: impl IntoIterator<Item = Action<()>>) -> Self {
+        self.calls = Arc::new(calls.into_iter().collect());
+        self
+    }
+
+    /// The page's buttons and calls, which run at the page's `actions/{name}`.
+    fn runnable(&self) -> impl Iterator<Item = &Action<()>> {
+        self.actions.iter().chain(self.calls.iter())
+    }
+
+    /// Runs each time the page is opened, and the page's component gets its answer, a JSON
+    /// object, as `data`: the application's component that [`Page::component`] names, or a
+    /// plugin's. A page without a component shows its widgets instead, and can't load data. A
+    /// partial reload of `data` runs it again.
     pub fn load<F>(self, load: impl Fn() -> F + Send + Sync + 'static) -> Self
     where
         F: Future<Output = laravel::Result<Value>> + Send + 'static,
@@ -268,14 +299,23 @@ impl Page {
         allows(&self.gate, request, &self.permission) && (self.allow)(request)
     }
 
+    /// What the page's load answers, for its component: an empty object without one.
     pub(crate) async fn data(&self, request: &Request) -> laravel::Result<Value> {
         if !self.allowed(request) {
             return Err(laravel::abort(403));
         }
         match &self.load {
-            Some(load) => load(request).await,
-            None => Err(laravel::abort(404)),
+            Some(load) => match load(request).await? {
+                Value::Null => Ok(json!({})),
+                data => Ok(data),
+            },
+            None => Ok(json!({})),
         }
+    }
+
+    /// Whether a component draws the page, which then comes with its data.
+    pub(crate) fn drawn(&self) -> bool {
+        !self.component.is_empty() || self.load.is_some()
     }
 
     /// Checks a page of the panel.
@@ -283,9 +323,22 @@ impl Page {
         if self.label.is_empty() {
             return Err(format!("larakit: the page {} has no label", self.name));
         }
-        if self.load.is_some() {
+        if !self.component.is_empty() {
+            crate::custom::check(&format!("page {}", self.name), self.component, None, "")?;
+            if !self.widgets.is_empty() || self.form.is_some() {
+                return Err(format!(
+                    "larakit: the page {} has a component, which draws all of it, so it can't have widgets or a form",
+                    self.name
+                ));
+            }
+        } else if self.load.is_some() {
             return Err(format!(
-                "larakit: the page {} loads data, which only a plugin's page can show; use widgets",
+                "larakit: the page {} loads data, which only a page with a component can show; name it with component, or use widgets",
+                self.name
+            ));
+        } else if !self.calls.is_empty() {
+            return Err(format!(
+                "larakit: the page {} has calls, which only a page with a component runs; name it with component",
                 self.name
             ));
         }
@@ -298,21 +351,7 @@ impl Page {
             }
             w.check(installed)?;
         }
-        for (i, a) in self.actions.iter().enumerate() {
-            if a.name.is_empty() || self.actions[..i].iter().any(|b| b.name == a.name) {
-                return Err(format!(
-                    "larakit: the page {} has two actions named {:?}",
-                    self.name, a.name
-                ));
-            }
-            a.meta.check("action")?;
-            if let Some(form) = &a.form {
-                (form.check)()?;
-                for kind in &form.kinds {
-                    installed.check("field", kind)?;
-                }
-            }
-        }
+        self.check_actions(installed)?;
         if let Some(form) = &self.form {
             if form.fields.is_empty() {
                 return Err(format!(
@@ -361,20 +400,39 @@ impl Page {
         Ok(())
     }
 
+    /// Checks the page's buttons and calls, whose names are one list.
+    pub(crate) fn check_actions(&self, installed: &Installed) -> Result<(), String> {
+        let all: Vec<&Action<()>> = self.runnable().collect();
+        for (i, a) in all.iter().enumerate() {
+            if a.name.is_empty() || all[..i].iter().any(|b| b.name == a.name) {
+                return Err(format!(
+                    "larakit: the page {} has two actions named {}",
+                    self.name, a.name
+                ));
+            }
+            a.meta.check("action")?;
+            if let Some(form) = &a.form {
+                (form.check)()?;
+                for kind in &form.kinds {
+                    installed.check("field", kind)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The component types the page uses, which the panel checks.
     pub(crate) fn types(&self) -> Vec<(&'static str, &'static str)> {
         let widgets = self.widgets.iter().flat_map(Widget::types);
         let actions = self
-            .actions
-            .iter()
+            .runnable()
             .flat_map(|a| a.form.iter().flat_map(|f| f.kinds.iter()));
         widgets.chain(actions.map(|k| ("field", *k))).collect()
     }
 
     pub(crate) fn icons(&self) -> impl Iterator<Item = &'static str> + '_ {
         let action_icons = self
-            .actions
-            .iter()
+            .runnable()
             .flat_map(|a| a.form.iter().flat_map(|f| f.icons.iter().copied()));
         let form_icons = self.form.iter().flat_map(|form| {
             form.fields
@@ -384,7 +442,7 @@ impl Page {
         });
         let widget_icons = self.widgets.iter().flat_map(Widget::icons);
         std::iter::once(self.icon)
-            .chain(self.actions.iter().map(|a| a.icon))
+            .chain(self.runnable().map(|a| a.icon))
             .chain(action_icons)
             .chain(form_icons)
             .chain(widget_icons)
@@ -412,8 +470,7 @@ impl Page {
         label: &'static str,
     ) -> Vec<Permission> {
         let actions = self
-            .actions
-            .iter()
+            .runnable()
             .map(|a| Permission::new(format!("{name}.action.{}", a.name), a.label, group));
         let save = self
             .form
@@ -425,9 +482,9 @@ impl Page {
             .collect()
     }
 
-    pub(crate) fn define(&self, request: &Request) -> Value {
-        let actions: Vec<_> = self
-            .actions
+    /// The page's buttons that the visitor may run.
+    pub(crate) fn buttons(&self, request: &Request) -> Vec<Value> {
+        self.actions
             .iter()
             .filter(|a| {
                 allows(
@@ -437,7 +494,11 @@ impl Page {
                 ) && a.allowed(request, &())
             })
             .map(|a| a.define(request))
-            .collect();
+            .collect()
+    }
+
+    pub(crate) fn define(&self, request: &Request) -> Value {
+        let actions = self.buttons(request);
         let widgets: Vec<_> = self
             .widgets
             .iter()
@@ -446,6 +507,9 @@ impl Page {
             .collect();
         let mut v = json!({ "name": self.name, "label": self.label, "icon": self.icon, "group": self.group,
             "description": self.description, "actions": actions, "widgets": widgets });
+        if !self.component.is_empty() {
+            v["component"] = self.component.into();
+        }
         if let Some(form) = &self.form {
             let fields: Vec<_> = form
                 .fields
@@ -485,6 +549,12 @@ impl Page {
                 async move { page.save(request).await.map(Json) }
             });
         }
+        self.action_routes(route, &base);
+    }
+
+    /// Where the page's buttons and calls run: `{base}/actions/{name}`. A plugin's page has them
+    /// at `{p}/api/{plugin}/{page}`.
+    pub(crate) fn action_routes(&self, route: &mut Router, base: &str) {
         let page = self.clone();
         crate::action::action_routes(
             route,
@@ -516,12 +586,14 @@ impl Page {
         if !self.allowed(&request) {
             return Err(laravel::abort(403));
         }
-        let exists = self.actions.iter().any(|a| a.name == name);
+        let Some(action) = self.runnable().find(|a| a.name == name) else {
+            return Err(laravel::abort(404));
+        };
         let permission = format!("{}.action.{name}", self.permission);
-        if exists && !allows(&self.gate, &request, &permission) {
+        if !allows(&self.gate, &request, &permission) {
             return Err(laravel::abort(403));
         }
-        let answer = crate::action::answer(&self.actions, name, request, ()).await?;
+        let answer = crate::action::run_action(action, request, ()).await?;
         Ok(answer.or_said(|message| json!({ "message": message })))
     }
 }

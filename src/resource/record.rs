@@ -62,6 +62,12 @@ impl<M: Model> Resource<M> {
                     p.name, self.name
                 ));
             }
+            if !p.component.is_empty() {
+                return Err(format!(
+                    "larakit: the record page {} of {} has a component, which only a page of the panel has",
+                    p.name, self.name
+                ));
+            }
             // The panel checks the types of the components with the screen's.
             p.check(&Installed::any())?;
         }

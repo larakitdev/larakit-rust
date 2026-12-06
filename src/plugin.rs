@@ -244,9 +244,9 @@ impl Plugin {
             if page.load.is_none() {
                 return fail(format!("the page {name} has no load"));
             }
-            if !page.widgets.is_empty() || !page.actions.is_empty() || page.form.is_some() {
+            if !page.widgets.is_empty() || page.form.is_some() || !page.component.is_empty() {
                 return fail(format!(
-                    "the page {name} has widgets, actions or a form, which are for a page of the panel"
+                    "the page {name} has widgets, a form or a component, which are for a page of the panel; the plugin's ui draws it"
                 ));
             }
         }
@@ -312,7 +312,15 @@ impl Installed {
             "column" => &["text", "badge", "boolean", "image", "color"],
             "field" => crate::resource::FIELD_TYPES,
             _ => &[
-                "stats", "bar", "line", "column", "doughnut", "pie", "area", "list",
+                "stats",
+                "bar",
+                "line",
+                "column",
+                "doughnut",
+                "pie",
+                "area",
+                "list",
+                "component",
             ],
         };
         if self.any || built_in.contains(&kind) || self.types.contains(&format!("{place} {kind}")) {

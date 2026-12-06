@@ -44,10 +44,10 @@ pub use dashboard::{
     Point, Series, Stat, Widget, area_chart, area_chart_with_request, area_series,
     area_series_with_request, bar_chart, bar_chart_with_request, bar_series,
     bar_series_with_request, column_chart, column_chart_with_request, column_series,
-    column_series_with_request, custom_widget, custom_widget_with_request, doughnut_chart,
-    doughnut_chart_with_request, line_chart, line_chart_with_request, line_series,
-    line_series_with_request, list, list_with_request, pie_chart, pie_chart_with_request, stats,
-    stats_with_request, widget_filter,
+    column_series_with_request, component_widget, component_widget_with_request, custom_widget,
+    custom_widget_with_request, doughnut_chart, doughnut_chart_with_request, line_chart,
+    line_chart_with_request, line_series, line_series_with_request, list, list_with_request,
+    pie_chart, pie_chart_with_request, stats, stats_with_request, widget_filter,
 };
 pub use data::{DataResource, json_column};
 pub use dates::{DateRange, dates};
@@ -454,7 +454,7 @@ impl Panel {
         for (plugin, manifest) in self.plugins.iter().zip(&ids) {
             for page in &plugin.pages {
                 let name = format!("page.{}/{}", manifest.id, page.name);
-                list.push(Permission::new(name, page.label, "Pages"));
+                list.extend(page.permissions_as(name, "Pages", page.label));
             }
         }
         for w in self.all_widgets() {
@@ -724,6 +724,14 @@ impl Panel {
                 bar::check_icon(&self.icons, icon)?;
             }
         }
+        for plugin in &self.plugins {
+            for page in &plugin.pages {
+                page.check_actions(&installed)?;
+                for icon in page.icons() {
+                    bar::check_icon(&self.icons, icon)?;
+                }
+            }
+        }
         Ok(())
     }
 
@@ -810,6 +818,19 @@ impl ServiceProvider for Panel {
                 .iter()
                 .flat_map(|s| s.components())
                 .chain(self.parts.values().map(|c| (*c).to_owned()))
+                .collect(),
+            pages: self
+                .pages
+                .iter()
+                .filter(|p| !p.component.is_empty())
+                .map(|p| (p.component.to_owned(), format!("page {}", p.name)))
+                .chain(
+                    self.all_widgets()
+                        .iter()
+                        .chain(self.pages.iter().flat_map(|p| p.widgets.iter()))
+                        .filter(|w| !w.component().is_empty())
+                        .map(|w| (w.component().to_owned(), format!("widget {}", w.name))),
+                )
                 .collect(),
             plugins: self
                 .plugins
@@ -1027,6 +1048,7 @@ impl ServiceProvider for Panel {
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
                 let listed = own.clone();
                 let plugin_pages = pages.clone();
+                let plugin_page_actions = pages.clone();
                 let logout_href = logout_href.clone();
                 let has_roles = roles_screen.is_some();
                 let panel_locale = locale.clone();
@@ -1146,6 +1168,10 @@ impl ServiceProvider for Panel {
                 }
                 for page in own.iter() {
                     page.routes(route, &path);
+                }
+                // A plugin's page runs its buttons and calls at {p}/api/{plugin}/{page}/actions/{name}.
+                for (id, page) in &plugin_page_actions {
+                    page.action_routes(route, &format!("{path}/api/{id}/{}", page.name));
                 }
                 for (routes, prefix) in plugin_routes {
                     routes(route, &prefix);
