@@ -290,6 +290,124 @@ where
     }
 }
 
+/// Who signs people in to the panel, for [`Panel::auth`](crate::Panel::auth): Larakit's own pages
+/// ([`auth`]), or the application's own sign-in ([`app_auth`]).
+#[derive(Clone)]
+pub struct SignIn(pub(crate) Kind);
+
+#[derive(Clone)]
+pub(crate) enum Kind {
+    Pages(AuthPages),
+    App(AppSignIn),
+}
+
+impl From<AuthPages> for SignIn {
+    fn from(pages: AuthPages) -> Self {
+        Self(Kind::Pages(pages))
+    }
+}
+
+impl From<AppSignIn> for SignIn {
+    fn from(app: AppSignIn) -> Self {
+        Self(Kind::App(app))
+    }
+}
+
+impl SignIn {
+    /// Larakit's own pages, or `None` for the application's sign-in.
+    pub(crate) fn pages(&self) -> Option<&AuthPages> {
+        match &self.0 {
+            Kind::Pages(pages) => Some(pages),
+            Kind::App(_) => None,
+        }
+    }
+
+    /// Where guests sign in.
+    pub(crate) fn login_path(&self, panel: &str) -> String {
+        match &self.0 {
+            Kind::Pages(pages) => pages.login_path(panel),
+            Kind::App(app) => app.login.clone(),
+        }
+    }
+
+    /// Where "Log out" in the user menu posts to, if anywhere.
+    pub(crate) fn logout_path(&self, panel: &str) -> Option<String> {
+        match &self.0 {
+            Kind::Pages(_) => Some(format!("{panel}/logout")),
+            Kind::App(app) => app.logout.clone(),
+        }
+    }
+
+    pub(crate) fn check(&self, panel: &str) -> Result<(), String> {
+        match &self.0 {
+            Kind::Pages(pages) => pages.check(panel),
+            Kind::App(app) => app.check(panel),
+        }
+    }
+}
+
+/// The application's own sign-in, for a panel that has none of its own. Make it with [`app_auth`].
+#[derive(Clone)]
+pub struct AppSignIn {
+    login: String,
+    logout: Option<String>,
+}
+
+/// Sends the panel's guests to the application's own sign-in page, such as `/login`, in place of
+/// Larakit's:
+///
+/// ```ignore
+/// Panel::new("Admin", "/admin", |r| larakit::user_id(r).is_some())
+///     .auth(larakit::app_auth("/login").logout("/logout"))
+/// ```
+///
+/// A guest who opens a page of the panel goes there, and the session keeps the page as the intended
+/// URL, so that a sign-in which ends with `Redirect::intended(...)` lands back on it. The panel's JSON
+/// requests answer 401 with where to sign in. Larakit adds no sign-in, password reset or profile pages
+/// of its own, so the user menu shows who is signed in only with [`Panel::user`](crate::Panel::user).
+pub fn app_auth(path: impl Into<String>) -> AppSignIn {
+    AppSignIn {
+        login: path.into(),
+        logout: None,
+    }
+}
+
+impl AppSignIn {
+    /// Puts "Log out" at the end of the user menu: a POST, with the CSRF token, to the application's
+    /// own sign-out route, such as `/logout`, whose answer the browser follows. Without it the menu
+    /// has no "Log out".
+    #[must_use]
+    pub fn logout(mut self, path: impl Into<String>) -> Self {
+        self.logout = Some(path.into());
+        self
+    }
+
+    fn check(&self, panel: &str) -> Result<(), String> {
+        let login = &self.login;
+        let page = crate::bar::good_path(login)
+            || login.starts_with("https://")
+            || login.starts_with("http://");
+        if !page || login == panel || login.contains([' ', '"', '\'', '<', '>']) {
+            return Err(format!(
+                "larakit: the sign-in page {login:?} must be a path such as /login, other than the panel's, or a URL"
+            ));
+        }
+        if let Some(logout) = &self.logout
+            && (!crate::bar::good_path(logout)
+                || logout == panel
+                || logout.contains(|c: char| !(c.is_ascii_alphanumeric() || c == '/' || c == '-')))
+        {
+            return Err(format!(
+                "larakit: the sign-out route {logout:?} must be a path such as /logout, other than the panel's"
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Where the session keeps the page a guest tried to open, as the framework's own sign-in does.
+pub(crate) const INTENDED: &str = "url.intended";
+
 /// The panel's own pages for signing in, resetting a forgotten password and changing one's
 /// profile. Make them with [`auth`].
 #[derive(Clone)]
@@ -509,7 +627,7 @@ fn body<T: FromInput>(request: &Request, field: &str) -> laravel::Result<T> {
 }
 
 #[derive(Deserialize, Validate)]
-struct SignIn {
+struct SignInBody {
     #[serde(default)]
     email: Option<String>,
     #[serde(default)]
@@ -557,7 +675,8 @@ struct NewPassword {
 impl AuthPages {
     pub(crate) async fn sign_in(&self, home: &str, request: Request) -> laravel::Result<Response> {
         let words = words::of(&request);
-        let input: SignIn = body(&request, "email")?;
+        let input: SignInBody = body(&request, "email")?;
+        let session = request.session().ok().cloned();
         let email = input.email.unwrap_or_default().trim().to_owned();
         if email.is_empty() {
             return Err(invalid("email", words.say("auth.emailRequired", &[])));
@@ -584,7 +703,12 @@ impl AuthPages {
             return Err(invalid("email", words.say("auth.failed", &[])));
         }
         rate_limit::clear(&key).await?;
-        Ok(Json(json!({ "redirect": home })).into_response())
+        // Back to the page the guest tried to open, which the session then forgets.
+        let to = session
+            .and_then(|s| s.pull::<String>(INTENDED))
+            .filter(|url| !url.is_empty())
+            .unwrap_or_else(|| home.to_owned());
+        Ok(Json(json!({ "redirect": to })).into_response())
     }
 
     pub(crate) async fn forgot(&self, panel: &str, request: Request) -> laravel::Result<Response> {

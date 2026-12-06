@@ -58,7 +58,7 @@ fn database() -> String {
 fn headers_app(name: &str, csp: &str) -> Application {
     let panel = match name {
         "plain" | "csp" | "errorPage" => app::panel(|_| true),
-        "closed" => app::panel(|_| false).login("/login"),
+        "closed" => app::panel(|_| false).auth(larakit::app_auth("/login")),
         "guest" => app::panel_of(|r| larakit::user_id(r).is_some(), false)
             .auth(larakit::auth::<members::Member>().path("/sign-in")),
         other => panic!("headers.json names the app {other:?}"),

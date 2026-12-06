@@ -986,7 +986,7 @@ fn with_csp() -> Application {
 }
 
 fn signed_out() -> Application {
-    app::configure_with(app::panel(|_| false).login("/login"))
+    app::configure_with(app::panel(|_| false).auth(larakit::app_auth("/login")))
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database())
         .refresh_database()
@@ -3485,14 +3485,28 @@ async fn without_password_reset(app: Application) {
 }
 
 #[test]
-fn auth_takes_the_place_of_login() {
+fn the_sign_in_page_is_checked() {
     let panel = || Panel::new("x", "/admin", |_| true);
-    let problem = panel()
-        .login("/login")
-        .auth(larakit::auth::<members::Member>())
-        .check()
-        .unwrap_err();
-    assert!(problem.contains("login"), "{problem}");
+    for bad in [
+        larakit::app_auth(""),
+        larakit::app_auth("/admin"),
+        larakit::app_auth("login"),
+        larakit::app_auth("//evil.example/login"),
+        larakit::app_auth("/login").logout("logout"),
+        larakit::app_auth("/login").logout("/admin"),
+    ] {
+        assert!(panel().auth(bad).check().is_err());
+    }
+    for good in [
+        "/login",
+        "/admin/sign-in",
+        "https://accounts.example.com/login?app=shop",
+    ] {
+        let checked = panel()
+            .auth(larakit::app_auth(good).logout("/logout"))
+            .check();
+        assert!(checked.is_ok(), "{good}: {checked:?}");
+    }
     assert!(
         panel()
             .auth(larakit::auth::<members::Member>().path("/admin"))
