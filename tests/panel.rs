@@ -1,12 +1,26 @@
 #[path = "../tests/testapp/app.rs"]
 mod app;
+#[path = "support/schema.rs"]
+mod schema;
 
 use larakit::{
     Panel, Point, Series, Stat, Theme, Widget, bar_chart, bar_series, column_chart, dates,
     doughnut_chart, line_series, list, stats, text,
 };
+use laravel::inertia;
 use laravel::testing::prelude::*;
 use serde_json::Value;
+
+struct Pages;
+
+impl inertia::Middleware for Pages {}
+
+/// Inertia's middleware in the web group, as a new Laravel app has it, so cases can visit the pages too.
+fn with_inertia(middleware: &mut laravel::http::MiddlewareConfig) {
+    middleware.web(|web| {
+        web.append(inertia::middleware(Pages));
+    });
+}
 
 /// The test database. Everything in it is deleted.
 fn database() -> String {
@@ -15,6 +29,7 @@ fn database() -> String {
 
 fn create() -> Application {
     app::configure(|_| true)
+        .with_middleware(|middleware, _| with_inertia(middleware))
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database())
         .refresh_database()
@@ -81,6 +96,7 @@ fn with_role_screen() -> Application {
             .roles(roles)
             .roles_screen(),
     )
+    .with_middleware(|middleware, _| with_inertia(middleware))
     .for_testing(env!("CARGO_MANIFEST_DIR"))
     .with_env("DATABASE_URL", database())
     .refresh_database()
@@ -151,7 +167,14 @@ async fn run_cases_keeping(app: &Application, file: &str, keep: bool) {
             "DELETE" => app.delete(&url),
             other => panic!("{other}"),
         };
-        let mut request = request.header("accept", "application/json");
+        // An Inertia case is sent as Inertia's client sends it, and `location` is where its answer redirects.
+        let inertia = case["inertia"] == Value::Bool(true);
+        let mut request = match inertia {
+            true => request
+                .header("x-inertia", "true")
+                .header("accept", "text/html, application/xhtml+xml"),
+            false => request.header("accept", "application/json"),
+        };
         for (name, value) in &jar {
             request = request.cookie(name, value);
         }
@@ -178,6 +201,27 @@ async fn run_cases_keeping(app: &Application, file: &str, keep: bool) {
         if u64::from(status) != case["status"].as_u64().unwrap() {
             problems.push(format!("{name}: status {status}, want {}", case["status"]));
             continue;
+        }
+        if let Some(want) = case["location"].as_str() {
+            let want = format!("/admin{}", fill(want));
+            let got = response
+                .headers()
+                .get("location")
+                .and_then(|l| l.to_str().ok())
+                .unwrap_or_default()
+                .trim_start_matches("http://localhost")
+                .to_owned();
+            if got != want {
+                problems.push(format!("{name}: goes to {got:?}, want {want:?}"));
+            }
+        }
+        if let Some(reference) = case["schema"].as_str() {
+            let body: Value = response.json();
+            if let Err(e) = schema::conforms(reference, &body) {
+                problems.push(format!(
+                    "{name}: the answer doesn't follow {reference}: {e}"
+                ));
+            }
         }
         let expect = case["expect"].as_object().unwrap();
         if expect.is_empty() && case["save"].is_null() {

@@ -28,6 +28,7 @@ ammonia = "4"
 [dev-dependencies]
 laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql", "minijinja"] }
 brotli-decompressor = "5"
+boon = "0.6.1"
 
 [[example]]
 name = "testapp"

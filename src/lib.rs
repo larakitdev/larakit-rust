@@ -153,18 +153,36 @@ struct Guard {
     locale: locale::LocaleConfig,
 }
 
-/// The policy of the panel's page: only its own scripts, and nothing may frame it.
-/// The parts of the panel's layout that [`Panel::part`] can give to the application's own component.
-pub const LAYOUT_PARTS: [&str; 7] = [
+/// The parts of the panel's layout that [`Panel::part`] can give to the application's own component:
+/// the brand and every part a plugin can replace ([`PARTS`]). Part of the protocol
+/// (`protocol/conformance/parts.json`).
+pub const LAYOUT_PARTS: [&str; 23] = [
     "brand",
     "nav",
     "topbar",
+    "tenantSwitcher",
     "header",
+    "breadcrumb",
+    "table",
+    "cell",
+    "badge",
     "empty",
     "pagination",
+    "filters",
+    "form",
+    "field",
+    "button",
+    "section",
+    "tabs",
+    "modal",
+    "dashboard",
+    "widget",
+    "stat",
     "toast",
+    "loading",
 ];
 
+/// The policy of the panel's page: only its own scripts, and nothing may frame it.
 pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 impl Guard {

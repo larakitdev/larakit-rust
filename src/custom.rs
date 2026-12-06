@@ -110,7 +110,7 @@ pub(crate) use custom_methods;
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use crate::action::Action;
     use crate::resource::{text, text_input};
@@ -182,5 +182,38 @@ mod tests {
         assert!(err.contains("there is no part \"sidebar\""), "{err}");
         let err = panel().part("brand", "../Brand").check().unwrap_err();
         assert!(err.contains("part brand: the component"), "{err}");
+    }
+
+    /// The layout's parts are those of protocol/conformance/parts.json, which panel.schema.json lists too, and a
+    /// panel with each set of parts starts, or doesn't, with the words Go uses.
+    #[test]
+    fn layout_parts_conform() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../protocol/");
+        let Ok(raw) = std::fs::read_to_string(format!("{root}conformance/parts.json")) else {
+            return; // The protocol files are in the Larakit repository.
+        };
+        let file: Value = serde_json::from_str(&raw).unwrap();
+        let parts: Vec<&str> = file["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p.as_str().unwrap())
+            .collect();
+        assert_eq!(crate::LAYOUT_PARTS.as_slice(), parts.as_slice());
+        let schema: Value = serde_json::from_str(
+            &std::fs::read_to_string(format!("{root}panel.schema.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(schema["$defs"]["layoutPart"]["enum"], file["parts"]);
+
+        for case in file["cases"].as_array().unwrap() {
+            let mut panel = crate::Panel::new("Admin", "/admin", |_| true);
+            for (part, component) in case["parts"].as_object().unwrap() {
+                let leak = |s: &str| -> &'static str { Box::leak(s.to_owned().into_boxed_str()) };
+                panel = panel.part(leak(part), leak(component.as_str().unwrap()));
+            }
+            let got = panel.check().err();
+            assert_eq!(got.as_deref(), case["error"].as_str(), "{}", case["name"]);
+        }
     }
 }

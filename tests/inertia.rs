@@ -1,6 +1,8 @@
 //! The screens as Inertia pages at their own addresses, the same as go/inertia_test.go.
 #[path = "../tests/testapp/app.rs"]
 mod app;
+#[path = "support/schema.rs"]
+mod schema;
 
 use laravel::inertia;
 use laravel::testing::prelude::*;
@@ -327,6 +329,11 @@ async fn pages_conformance(app: Application) {
         let res = request.await;
         res.assert_ok();
         let page = res.json();
+        if let Err(e) = schema::conforms("pages.schema.json", &page) {
+            problems.push(format!(
+                "{name}: the page doesn't follow pages.schema.json: {e}"
+            ));
+        }
         if held.is_empty() {
             held = once_keys(&page).join(",");
         }
@@ -402,5 +409,27 @@ fn first_difference(want: &Value, got: &Value, at: &str) -> Option<String> {
             .find_map(|(i, (wv, gv))| first_difference(wv, gv, &format!("{at}.{i}"))),
         _ if want == got => None,
         _ => Some(at.to_owned()),
+    }
+}
+
+/// The same page is the same bytes on every request, so a cache or an ETag can rely on it, as in Go.
+#[laravel::test(app = create)]
+async fn pages_are_the_same_bytes(app: Application) {
+    for path in ["/admin/posts?perPage=50", "/admin/posts/2/edit"] {
+        let get = || {
+            app.get(path)
+                .header("x-inertia", "true")
+                .header("accept", ACCEPT)
+        };
+        let first = get().await;
+        first.assert_ok();
+        let first = first.text();
+        for _ in 0..5 {
+            assert_eq!(
+                get().await.text(),
+                first,
+                "{path}: the page differs from one request to the next"
+            );
+        }
     }
 }

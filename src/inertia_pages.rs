@@ -150,10 +150,25 @@ async fn list_page<M: Model>(
     // The panel and the screen change only with a deploy, a permission or the language, so a partial reload of
     // the table leaves them out, and a visit to another page sends them only to a browser that doesn't hold them.
     let wanted = asked(&request);
+    // A roles field lists the roles, which are read from the database first, as for the panel's definition.
+    let request = match wanted("screen")
+        && s.roles_field()
+        && request
+            .extension::<crate::RolesScreen>()
+            .is_some_and(|r| r.can_update(&request))
+    {
+        true => {
+            let choices = crate::rolesfield::choices(&request).await;
+            let mut request = request.into_http();
+            request.extensions_mut().insert(choices);
+            Request::from_http(request)
+        }
+        false => request,
+    };
     let screen = wanted("screen").then(|| s.define(&request));
     let query = list_query(&request);
     let larakit = match wanted("larakit") {
-        true => Some(panel(request).await?),
+        true => Some(panel_prop(path, panel(request).await?)),
         false => None,
     };
     let mut props = inertia::Props::new();
@@ -168,6 +183,87 @@ async fn list_page<M: Model>(
     props.insert("query", query);
     props.insert("modal", modal);
     Ok(inertia::render(INDEX_PAGE, props).into_response())
+}
+
+/// The version of the props of Larakit's Inertia pages, as `larakit.protocol` on every page. The JSON endpoints,
+/// such as `{p}/api/panel`, keep protocol 1.
+const PROTOCOL: u32 = 2;
+
+/// What the `larakit` prop keeps of the panel's definition: what draws the layout around a page.
+const PANEL_KEYS: [&str; 20] = [
+    "name",
+    "logo",
+    "logoDark",
+    "icons",
+    "locale",
+    "dir",
+    "messages",
+    "dates",
+    "theme",
+    "layout",
+    "parts",
+    "user",
+    "userMenu",
+    "links",
+    "notifications",
+    "profile",
+    "topbarActions",
+    "preview",
+    "hooks",
+    "tenancy",
+];
+
+/// The panel as every Inertia page carries it: the layout, who is signed in, the texts and the menu. The
+/// definition of a screen goes only with its own page, as `screen`, so the first visit doesn't carry every
+/// screen's columns, fields and filters.
+fn panel_prop(path: &str, mut def: Value) -> Value {
+    let mut out = Map::new();
+    out.insert("protocol".into(), json!(PROTOCOL));
+    for key in PANEL_KEYS {
+        if let Some(v) = def.get_mut(key) {
+            out.insert(key.into(), v.take());
+        }
+    }
+    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).unwrap_or("").to_owned();
+    let item = |name: &str, label: String, icon: String, group: String| json!({ "name": name, "label": label, "icon": icon, "group": group, "href": format!("{path}/{name}") });
+    let mut menu = Vec::new();
+    if def["dashboard"].as_array().is_some_and(|w| !w.is_empty()) {
+        let label = match out.get("messages").map(|m| text(m, "nav.dashboard")) {
+            Some(label) if !label.is_empty() => label,
+            _ => "Dashboard".into(),
+        };
+        let mut home = item("dashboard", label, "home".into(), String::new());
+        home["href"] = json!(path);
+        menu.push(home);
+    }
+    for s in def["resources"].as_array().into_iter().flatten() {
+        let mut it = item(
+            &text(s, "name"),
+            text(s, "label"),
+            text(s, "icon"),
+            text(s, "group"),
+        );
+        for flag in ["badge", "globalSearch"] {
+            if s[flag] == json!(true) {
+                it[flag] = json!(true);
+            }
+        }
+        menu.push(it);
+    }
+    for page in def["pages"].as_array().into_iter().flatten() {
+        let name = match text(page, "type") {
+            name if name.is_empty() => text(page, "name"),
+            name => name,
+        };
+        menu.push(item(
+            &name,
+            text(page, "label"),
+            text(page, "icon"),
+            text(page, "group"),
+        ));
+    }
+    out.insert("menu".into(), Value::Array(menu));
+    Value::Object(out)
 }
 
 /// A prop the browser keeps across visits. Its key is a fingerprint of what it says, so a browser that holds
