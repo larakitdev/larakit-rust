@@ -892,6 +892,38 @@ fn plugins_are_checked() {
     assert!(bad(panel().screen(edit)).contains("other than edit and new"));
     let formed = posts().record_pages([form(vec![text()])]);
     assert!(bad(panel().screen(formed)).contains("only a page of the panel"));
+    // A resource's own pages can each be drawn by the application's component, named like a part's.
+    let own = posts()
+        .page_component("list", "posts/List")
+        .page_component("edit", "posts/Edit");
+    assert!(
+        panel()
+            .screen(own)
+            .check()
+            .err()
+            .is_none_or(|e| !e.contains("page"))
+    );
+    for (page, component, problem) in [
+        (
+            "index",
+            "posts/List",
+            "posts: there is no page \"index\" of a resource; there are list, create, edit, view",
+        ),
+        ("edit", "", "posts: page edit: name its component"),
+        (
+            "edit",
+            "../Edit",
+            "posts: page edit: the component \"../Edit\" is not a path under resources/js/larakit/components",
+        ),
+        (
+            "view",
+            "posts/View",
+            "posts: page view: the resource has no view page; make it viewable",
+        ),
+    ] {
+        let got = bad(panel().screen(posts().page_component(page, component)));
+        assert!(got.contains(problem), "{got}");
+    }
     assert!(bad(panel().screen(app::posts())).contains("no installed plugin has the column"));
     let widget = larakit::custom_widget("stars/stars", "a", "", || async { Ok(Value::Null) });
     assert!(bad(panel().plugin(app::stars()).dashboard([widget])).contains("widget type"));

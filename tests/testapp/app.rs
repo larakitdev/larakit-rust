@@ -207,6 +207,7 @@ pub fn posts() -> Resource<Post> {
     .default_per_page(25)
     .empty("No posts found", "Try another search or fewer filters.")
     .viewable()
+    .page_component("edit", "posts/Edit")
     .form(
         items![tabs([
             tab(
