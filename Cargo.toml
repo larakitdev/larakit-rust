@@ -1,6 +1,6 @@
 [package]
 name = "larakit"
-version = "0.4.5"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -9,7 +9,7 @@ repository = "https://github.com/larakitdev/larakit"
 readme = "README.md"
 keywords = ["laravel", "admin", "panel", "dashboard", "crud"]
 categories = ["web-programming"]
-include = ["src/**", "assets/**", "locales/**", "migrations/**", "packed/**", "build.rs", "README.md", "LICENSE"]
+include = ["src/**", "locales/**", "migrations/**", "build.rs", "README.md", "LICENSE"]
 
 # The database layer needs a driver to build. Applications choose theirs; docs.rs uses SQLite.
 [package.metadata.docs.rs]
