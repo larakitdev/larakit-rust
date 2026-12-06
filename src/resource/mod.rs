@@ -513,6 +513,7 @@ pub struct Resource<M: Model> {
     table: Map<String, Value>,
     buttons: Vec<(&'static str, Button)>,
     viewable: bool,
+    page_components: Vec<(&'static str, &'static str)>,
     global: bool,
     delete: Option<Remove<M>>,
     may_delete: Option<RecordRule<M>>,
@@ -570,6 +571,7 @@ impl<M: Model> Resource<M> {
             table: Map::new(),
             buttons: Vec::new(),
             viewable: false,
+            page_components: Vec::new(),
             global: false,
             delete: None,
             may_delete: None,
@@ -746,6 +748,47 @@ impl<M: Model> Resource<M> {
     pub fn viewable(mut self) -> Self {
         self.viewable = true;
         self
+    }
+
+    /// Draws one of the resource's own pages, `list`, `create`, `edit` or `view`, with the application's own React
+    /// component, such as `.page_component("edit", "orders/Edit")` for
+    /// `resources/js/larakit/components/orders/Edit.tsx`. The component gets everything Larakit's page gets and
+    /// `Default`, Larakit's own page, to wrap. Saving, validation, permissions and tenancy stay with the resource's
+    /// routes. A custom create, edit or view page is always a page of its own, also when the panel's forms open as a
+    /// dialog or a drawer over the list.
+    pub fn page_component(mut self, page: &'static str, component: &'static str) -> Self {
+        self.page_components.retain(|(p, _)| *p != page);
+        self.page_components.push((page, component));
+        self
+    }
+
+    /// Says what is wrong with the components that draw the resource's own pages.
+    fn check_page_components(&self) -> Result<(), String> {
+        let mut own = self.page_components.clone();
+        own.sort();
+        for (page, component) in own {
+            if !RESOURCE_PAGES.contains(&page) {
+                return Err(format!(
+                    "larakit: {}: there is no page {page:?} of a resource; there are {}",
+                    self.name,
+                    RESOURCE_PAGES.join(", ")
+                ));
+            }
+            if component.is_empty() {
+                return Err(format!(
+                    "larakit: {}: page {page}: name its component",
+                    self.name
+                ));
+            }
+            crate::custom::check(&format!("{}: page {page}", self.name), component, None, "")?;
+            if page == "view" && !self.viewable {
+                return Err(format!(
+                    "larakit: {}: page view: the resource has no view page; make it viewable",
+                    self.name
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Lets the panel's search box find the screen's records, by its searchable columns. The
@@ -965,6 +1008,9 @@ impl<M: Model> Resource<M> {
     }
 }
 
+/// A resource's own pages, which `.page_component(...)` can give to the application's own component.
+pub const RESOURCE_PAGES: [&str; 4] = ["list", "create", "edit", "view"];
+
 /// A resource in a panel.
 pub trait Screen: Send + Sync + 'static {
     fn name(&self) -> &'static str;
@@ -976,6 +1022,10 @@ pub trait Screen: Send + Sync + 'static {
     fn define(&self, request: &Request) -> Value;
     /// The application's React components that the screen names, such as `OrderSection`.
     fn components(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// The components that draw the screen's own pages, by page, such as `("edit", "orders/Edit")`.
+    fn own_pages(&self) -> Vec<(&'static str, &'static str)> {
         Vec::new()
     }
     /// Whether the form has a roles field, which needs the Roles screen.
@@ -1024,6 +1074,7 @@ impl<M: Model> Screen for Resource<M> {
     fn check(&self) -> Result<(), String> {
         let _ = self.kept.set(self.kept());
         let _ = self.auto_delete();
+        self.check_page_components()?;
         self.check_pages()?;
         for c in &self.columns {
             c.check()?;
@@ -1266,6 +1317,12 @@ impl<M: Model> Screen for Resource<M> {
             .collect()
     }
 
+    fn own_pages(&self) -> Vec<(&'static str, &'static str)> {
+        let mut out = self.page_components.clone();
+        out.sort_by_key(|(page, _)| RESOURCE_PAGES.iter().position(|p| p == page));
+        out
+    }
+
     fn components(&self) -> Vec<String> {
         let parts = self
             .columns
@@ -1420,6 +1477,14 @@ impl<M: Model> Screen for Resource<M> {
         }
         if !self.infolist_entries.is_empty() {
             v["infolist"] = self.define_infolist(request);
+        }
+        if !self.page_components.is_empty() {
+            v["pageComponents"] = self
+                .page_components
+                .iter()
+                .map(|(page, component)| ((*page).to_owned(), json!(component)))
+                .collect::<Map<String, Value>>()
+                .into();
         }
         if !self.relations.is_empty() {
             let rels: Vec<Value> = self

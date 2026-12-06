@@ -78,9 +78,9 @@ use plugin::{Installed, segment};
 pub use plugin::{Plugin, Preset};
 pub use relation_manager::{RelationManager, has_many, parent_record, relation_manager};
 pub use resource::{
-    Button, Column, ColumnName, Field, GroupBy, ImportColumn, Resource, Screen, Summary, Tab,
-    badge, boolean, color, contains, custom, custom_field, file_upload, image, record, rich_editor,
-    text, text_input, textarea,
+    Button, Column, ColumnName, Field, GroupBy, ImportColumn, RESOURCE_PAGES, Resource, Screen,
+    Summary, Tab, badge, boolean, color, contains, custom, custom_field, file_upload, image,
+    record, rich_editor, text, text_input, textarea,
 };
 pub use roles::{
     Role, Roles, delete_role, delete_role_for_tenant, get_role_for_tenant, give_role,
@@ -824,6 +824,11 @@ impl ServiceProvider for Panel {
                 .iter()
                 .filter(|p| !p.component.is_empty())
                 .map(|p| (p.component.to_owned(), format!("page {}", p.name)))
+                .chain(self.screens.iter().flat_map(|s| {
+                    s.own_pages()
+                        .into_iter()
+                        .map(|(page, c)| (c.to_owned(), format!("{page} page of {}", s.name())))
+                }))
                 .chain(
                     self.all_widgets()
                         .iter()
