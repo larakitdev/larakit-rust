@@ -155,9 +155,9 @@ struct Guard {
 }
 
 /// The parts of the panel's layout that [`Panel::part`] can give to the application's own component:
-/// the brand and every part a plugin can replace ([`PARTS`]). Part of the protocol
-/// (`protocol/conformance/parts.json`).
-pub const LAYOUT_PARTS: [&str; 23] = [
+/// the brand, every part a plugin can replace ([`PARTS`]), and `error`, the body of `larakit/Error` (a page of
+/// the panel that is forbidden, not found or failed). Part of the protocol (`protocol/conformance/parts.json`).
+pub const LAYOUT_PARTS: [&str; 24] = [
     "brand",
     "nav",
     "topbar",
@@ -181,6 +181,7 @@ pub const LAYOUT_PARTS: [&str; 23] = [
     "stat",
     "toast",
     "loading",
+    "error",
 ];
 
 /// The policy of the panel's page: only its own scripts, and nothing may frame it.
