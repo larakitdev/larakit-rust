@@ -419,8 +419,11 @@ impl<M> Entry<M> {
         if l.contains_key("bulleted") && !["text", "badge"].contains(&self.kind) {
             return fail("only a text or badge entry can be bulleted");
         }
-        if (!self.true_icon.is_empty() || !self.false_icon.is_empty()) && self.kind != "boolean" {
-            return fail("only a boolean entry has a true or false icon");
+        if (!self.true_icon.is_empty() || !self.false_icon.is_empty())
+            && self.kind != "boolean"
+            && self.kind != "icon"
+        {
+            return fail("only a boolean or icon entry has a true or false icon");
         }
         for color in self
             .colors

@@ -51,8 +51,8 @@ fn infolist_entry_checks() {
                 .into(),
         ),
         (
-            "true icon on an icon",
-            icon_entry("status", "Status", |p: &Post| p.status.clone())
+            "true icon on a badge",
+            badge_entry("status", "Status", |p: &Post| p.status.clone())
                 .true_icon("check")
                 .into(),
         ),
@@ -146,6 +146,18 @@ fn infolist_entry_checks() {
     ];
     let panel = Panel::new("x", "/admin", |_| true)
         .screen(Resource::new("posts", "Posts", Post::query).infolist(accepted));
+    panel.check().unwrap();
+
+    // A true-or-false value drawn as an icon, such as a truck for express shipping.
+    let icon_for_bool: Vec<InfolistItem<Post>> = vec![
+        icon_entry("featured", "Featured", |p: &Post| p.featured)
+            .true_icon("star")
+            .false_icon("x")
+            .labels([("true", "Featured")])
+            .into(),
+    ];
+    let panel = Panel::new("x", "/admin", |_| true)
+        .screen(Resource::new("posts", "Posts", Post::query).infolist(icon_for_bool));
     panel.check().unwrap();
 }
 
