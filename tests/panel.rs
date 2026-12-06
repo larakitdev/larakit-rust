@@ -3707,6 +3707,22 @@ async fn make_user_takes_options(app: Application) {
 }
 
 #[laravel::test(app = with_auth)]
+async fn make_user_takes_the_password_from_the_environment(app: Application) {
+    // larakit install hands the password over this way: an option shows in the process list.
+    // SAFETY: the tests run on one thread (AGENTS.md), and no other test reads this variable.
+    unsafe { std::env::set_var("LARAKIT_USER_PASSWORD", "from-the-env") };
+    let made = app
+        .command("larakit:user --name Di --email di@example.com")
+        .await;
+    unsafe { std::env::remove_var("LARAKIT_USER_PASSWORD") };
+    made.assert_successful();
+    app.post("/admin/api/auth/login")
+        .json(serde_json::json!({ "email": "di@example.com", "password": "from-the-env" }))
+        .await
+        .assert_status(200);
+}
+
+#[laravel::test(app = with_auth)]
 async fn make_user_checks_the_answers(app: Application) {
     seed_members().await;
     for (line, problem) in [

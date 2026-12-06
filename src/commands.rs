@@ -31,6 +31,9 @@ pub(crate) struct PluginUi {
     pub(crate) ui: bool,
 }
 
+/// Where `larakit:user` takes the password from when `--password` is left out.
+const USER_PASSWORD_ENV: &str = "LARAKIT_USER_PASSWORD";
+
 /// Add someone who signs in to the panel with an email and a password.
 #[derive(clap::Parser)]
 #[command(name = "larakit:user")]
@@ -41,7 +44,8 @@ pub(crate) struct MakeUser {
     /// The user's email; asked when left out.
     #[arg(long)]
     email: Option<String>,
-    /// The user's password; asked, hidden, when left out.
+    /// The user's password; read from LARAKIT_USER_PASSWORD, or asked, hidden, when left out. A flag shows in the
+    /// process list, the environment doesn't.
     #[arg(long)]
     password: Option<String>,
 }
@@ -106,7 +110,12 @@ impl MakeUser {
                     .await?
             }
         };
-        let password = match self.password {
+        // Programs that make users, such as larakit install, hand the password over in the environment: unlike a
+        // flag, it doesn't show in the process list.
+        let from_env = std::env::var(USER_PASSWORD_ENV)
+            .ok()
+            .filter(|v| !v.is_empty());
+        let password = match self.password.or(from_env) {
             Some(password) => password,
             None => {
                 console
@@ -537,7 +546,9 @@ mod tests {
                 );
             }
         };
-        says(&["1 The plugin Stars has no copy of its ui at resources/js/larakit/plugins/stars. Copy its ui folder there, with its larakit.json beside it: npx larakit plugin update stars"]);
+        says(&[
+            "1 The plugin Stars has no copy of its ui at resources/js/larakit/plugins/stars. Copy its ui folder there, with its larakit.json beside it: npx larakit plugin update stars",
+        ]);
         write(
             "resources/js/larakit/plugins/stars/index.tsx",
             "export default function stars() {}\n",
