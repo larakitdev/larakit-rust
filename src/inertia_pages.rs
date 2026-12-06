@@ -18,141 +18,338 @@ use crate::resource::{Resource, Screen};
 pub(crate) type Definition =
     Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Value>> + Send + Sync>;
 
-/// The Inertia page component of a screen's list.
+/// The Inertia page component of a screen's list, with a record's form or view as a modal over it.
 pub const INDEX_PAGE: &str = "larakit/Resource/Index";
 
-impl<M: Model> Resource<M> {
-    pub(crate) fn page_routes(
-        self: Arc<Self>,
-        route: &mut Router,
-        prefix: &str,
-        panel: Definition,
-    ) {
-        let base = format!("{prefix}/{}", self.name);
-        let list = base.clone();
-        let path: Arc<str> = prefix.into();
+/// A future of a screen's handler that borrows the screen and the request.
+pub(crate) type Fut<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
 
-        let (s, p, at) = (self.clone(), panel.clone(), path.clone());
-        route.get(&base, move |request: Request| {
-            let (s, p, at) = (s.clone(), p.clone(), at.clone());
-            async move {
-                s.seen(&request)?;
-                list_page(s, p, &at, request, Value::Null).await
+/// A screen that has a list, which the Inertia pages draw. A screen with a form also opens a record's form and
+/// view over its list; one with actions runs them from a row.
+pub(crate) trait ListScreen: Send + Sync + 'static {
+    fn key(&self) -> &'static str;
+    fn seen(&self, request: &Request) -> laravel::Result<()>;
+    fn describe(&self, request: &Request) -> Value;
+    fn list<'a>(&'a self, request: &'a Request) -> Fut<'a, laravel::Result<Value>>;
+    /// Whether a field of the form lists the roles, which are read from the database first.
+    fn lists_roles(&self) -> bool {
+        false
+    }
+    /// Whether a row's actions run here.
+    fn acts(&self) -> bool {
+        false
+    }
+    /// Runs a row's action, with the message to show.
+    fn act(
+        &self,
+        request: Request,
+        id: String,
+        action: String,
+    ) -> Fut<'_, laravel::Result<String>> {
+        let _ = (request, id, action);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+    /// Whether the screen has a form.
+    fn forms(&self) -> bool {
+        false
+    }
+    fn may_create(&self, request: &Request) -> bool {
+        let _ = request;
+        false
+    }
+    fn record<'a>(&'a self, request: &'a Request, id: &'a str) -> Fut<'a, laravel::Result<Value>> {
+        let _ = (request, id);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+    fn create(&self, request: Request) -> Fut<'_, laravel::Result<Response>> {
+        let _ = request;
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+    fn update(&self, id: String, request: Request) -> Fut<'_, laravel::Result<Response>> {
+        let _ = (id, request);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+    /// The pages each record has, such as `/admin/posts/7/history`.
+    fn record_pages(&self) -> Arc<Vec<crate::page::Page>> {
+        Arc::new(Vec::new())
+    }
+}
+
+impl<M: Model> ListScreen for Resource<M> {
+    fn key(&self) -> &'static str {
+        self.name
+    }
+    fn seen(&self, request: &Request) -> laravel::Result<()> {
+        Resource::seen(self, request)
+    }
+    fn describe(&self, request: &Request) -> Value {
+        Screen::define(self, request)
+    }
+    fn list<'a>(&'a self, request: &'a Request) -> Fut<'a, laravel::Result<Value>> {
+        Box::pin(self.index(request))
+    }
+    fn lists_roles(&self) -> bool {
+        Screen::roles_field(self)
+    }
+    fn acts(&self) -> bool {
+        true
+    }
+    fn act(
+        &self,
+        request: Request,
+        id: String,
+        action: String,
+    ) -> Fut<'_, laravel::Result<String>> {
+        Box::pin(async move {
+            let model = self.found(&request, &id).await?;
+            let Some(found) = self.all_actions().find(|a| a.name == action) else {
+                return Err(laravel::abort(404));
+            };
+            if !self.allows(&request, &format!("action.{action}")) {
+                return Err(laravel::abort(403));
             }
-        });
+            let words = crate::words::of(&request);
+            let message = run_action(found, request, model).await?;
+            Ok(match words.word(&message) {
+                said if said.is_empty() => words.say("form.done", &[]),
+                said => said,
+            })
+        })
+    }
+    fn forms(&self) -> bool {
+        true
+    }
+    fn may_create(&self, request: &Request) -> bool {
+        self.can_create(request)
+    }
+    fn record<'a>(&'a self, request: &'a Request, id: &'a str) -> Fut<'a, laravel::Result<Value>> {
+        Box::pin(self.show(request, id))
+    }
+    fn create(&self, request: Request) -> Fut<'_, laravel::Result<Response>> {
+        Box::pin(self.store(request))
+    }
+    fn update(&self, id: String, request: Request) -> Fut<'_, laravel::Result<Response>> {
+        Box::pin(async move { self.edit(&id, request).await })
+    }
+    fn record_pages(&self) -> Arc<Vec<crate::page::Page>> {
+        self.pages()
+    }
+}
 
-        let (s, p, at) = (self.clone(), panel.clone(), path.clone());
-        route.get(&format!("{base}/create"), move |request: Request| {
-            let (s, p, at) = (s.clone(), p.clone(), at.clone());
-            async move {
-                s.seen(&request)?;
-                if !s.can_create(&request) {
-                    return Err(laravel::abort(403));
-                }
-                list_page(s, p, &at, request, json!({ "mode": "create" })).await
-            }
-        });
+/// Registers a screen's Inertia pages: its list, and a record's form, view and pages over it.
+pub(crate) fn page_routes(
+    s: Arc<dyn ListScreen>,
+    route: &mut Router,
+    prefix: &str,
+    panel: Definition,
+) {
+    let base = format!("{prefix}/{}", s.key());
+    let list = base.clone();
+    let path: Arc<str> = prefix.into();
 
-        let (s, p, at) = (self.clone(), panel, path);
-        route.get(
-            &format!("{base}/{{id}}/edit"),
-            move |Params(id): Params<String>, request: Request| {
-                let (s, p, at) = (s.clone(), p.clone(), at.clone());
-                async move {
-                    s.seen(&request)?;
-                    let record = s.show(&request, &id).await?;
-                    list_page(
-                        s,
-                        p,
-                        &at,
-                        request,
-                        json!({ "mode": "edit", "record": record }),
-                    )
-                    .await
-                }
-            },
-        );
+    let (sc, p, at) = (s.clone(), panel.clone(), path.clone());
+    route.get(&base, move |request: Request| {
+        let (s, p, at) = (sc.clone(), p.clone(), at.clone());
+        async move {
+            s.seen(&request)?;
+            list_page(s, p, &at, request, Value::Null).await
+        }
+    });
 
-        let (s, at) = (self.clone(), list.clone());
-        route.post(&base, move |request: Request| {
-            let (s, at) = (s.clone(), at.clone());
-            async move {
-                s.seen(&request)?;
-                let (back, message) = (
-                    list_url(&at, &request),
-                    crate::words::say(&request, "table.created"),
-                );
-                let res = s.store(request).await?;
-                saved(&res, back, message)
-            }
-        });
-
-        let (s, at) = (self.clone(), list.clone());
-        route.put(
-            &format!("{base}/{{id}}"),
-            move |Params(id): Params<String>, request: Request| {
-                let (s, at) = (s.clone(), at.clone());
-                async move {
-                    s.seen(&request)?;
-                    let (back, message) = (
-                        list_url(&at, &request),
-                        crate::words::say(&request, "form.saved"),
-                    );
-                    let changed = crate::words::say(&request, "server.changed");
-                    let res = s.edit(&id, request).await?;
-                    if res.status().as_u16() == 409 {
-                        // Someone else saved the record since the form was opened.
-                        flash("danger", changed)?;
-                        return Ok(Redirect::back().status(303).into_response());
-                    }
-                    saved(&res, back, message)
-                }
-            },
-        );
-
-        let (s, at) = (self, list);
+    if s.acts() {
+        let (sc, at) = (s.clone(), list.clone());
         route.post(
             &format!("{base}/{{id}}/actions/{{action}}"),
             move |Params((id, action)): Params<(String, String)>, request: Request| {
-                let (s, at) = (s.clone(), at.clone());
+                let (s, at) = (sc.clone(), at.clone());
                 async move {
                     s.seen(&request)?;
-                    let model = s.found(&request, &id).await?;
-                    let Some(found) = s.all_actions().find(|a| a.name == action) else {
-                        return Err(laravel::abort(404));
-                    };
-                    if !s.allows(&request, &format!("action.{action}")) {
-                        return Err(laravel::abort(403));
-                    }
-                    let (words, back) = (crate::words::of(&request), list_url(&at, &request));
-                    let message = run_action(found, request, model).await?;
-                    let message = match words.word(&message) {
-                        said if said.is_empty() => words.say("form.done", &[]),
-                        said => said,
-                    };
+                    let back = list_url(&at, &request);
+                    let message = s.act(request, id, action).await?;
                     flash("success", message)?;
-                    Ok(Redirect::to(back).status(303).into_response())
+                    Ok::<_, laravel::Error>(Redirect::to(back).status(303).into_response())
                 }
             },
         );
     }
+
+    if !s.forms() {
+        return;
+    }
+
+    let (sc, p, at) = (s.clone(), panel.clone(), path.clone());
+    route.get(&format!("{base}/create"), move |request: Request| {
+        let (s, p, at) = (sc.clone(), p.clone(), at.clone());
+        async move {
+            s.seen(&request)?;
+            if !s.may_create(&request) {
+                return Err(laravel::abort(403));
+            }
+            list_page(s, p, &at, request, json!({ "mode": "create" })).await
+        }
+    });
+
+    let (sc, p, at, own) = (s.clone(), panel.clone(), path.clone(), list.clone());
+    route.get(
+        &format!("{base}/{{id}}"),
+        move |Params(id): Params<String>, request: Request| {
+            let (s, p, at, own) = (sc.clone(), p.clone(), at.clone(), own.clone());
+            async move {
+                s.seen(&request)?;
+                if s.describe(&request)["view"] != json!(true) {
+                    // Without a view, a record's address is its form.
+                    let mut to = format!("{own}/{}/edit", segment_escape(&id));
+                    if let Some(query) = request.uri().query().filter(|q| !q.is_empty()) {
+                        to = format!("{to}?{query}");
+                    }
+                    return Ok(Redirect::to(to).into_response());
+                }
+                let record = s.record(&request, &id).await?;
+                list_page(
+                    s,
+                    p,
+                    &at,
+                    request,
+                    json!({ "mode": "view", "record": record }),
+                )
+                .await
+            }
+        },
+    );
+
+    let (sc, p, at) = (s.clone(), panel.clone(), path.clone());
+    route.get(
+        &format!("{base}/{{id}}/edit"),
+        move |Params(id): Params<String>, request: Request| {
+            let (s, p, at) = (sc.clone(), p.clone(), at.clone());
+            async move {
+                s.seen(&request)?;
+                let record = s.record(&request, &id).await?;
+                list_page(
+                    s,
+                    p,
+                    &at,
+                    request,
+                    json!({ "mode": "edit", "record": record }),
+                )
+                .await
+            }
+        },
+    );
+
+    for page in s.record_pages().iter() {
+        let name = page.name;
+        let (sc, p, at, own) = (s.clone(), panel.clone(), path.clone(), list.clone());
+        route.get(
+            &format!("{base}/{{id}}/{name}"),
+            move |Params(id): Params<String>, request: Request| {
+                let (s, p, at, own) = (sc.clone(), p.clone(), at.clone(), own.clone());
+                async move {
+                    s.seen(&request)?;
+                    let pages = s.record_pages();
+                    let Some(page) = pages.iter().find(|pg| pg.name == name) else {
+                        return Err(laravel::abort(404));
+                    };
+                    if !page.allowed(&request) {
+                        return Err(laravel::abort(403));
+                    }
+                    s.record(&request, &id).await?;
+                    let label = s.describe(&request)["label"].clone();
+                    let mut props = inertia::Props::new();
+                    props.insert("page", page.define(&request));
+                    props.insert(
+                        "at",
+                        format!("{}/{}/pages/{name}", s.key(), segment_escape(&id)),
+                    );
+                    props.insert("back", json!({ "href": own, "label": label }));
+                    props.insert("record", id);
+                    render(&p, &at, PANEL_PAGE, props, request, None).await
+                }
+            },
+        );
+    }
+
+    let (sc, at) = (s.clone(), list.clone());
+    route.post(&base, move |request: Request| {
+        let (s, at) = (sc.clone(), at.clone());
+        async move {
+            s.seen(&request)?;
+            let (back, message) = (
+                list_url(&at, &request),
+                crate::words::say(&request, "table.created"),
+            );
+            let res = s.create(request).await?;
+            saved(&res, back, message)
+        }
+    });
+
+    let (sc, at) = (s, list);
+    route.put(
+        &format!("{base}/{{id}}"),
+        move |Params(id): Params<String>, request: Request| {
+            let (s, at) = (sc.clone(), at.clone());
+            async move {
+                s.seen(&request)?;
+                let (back, message) = (
+                    list_url(&at, &request),
+                    crate::words::say(&request, "form.saved"),
+                );
+                let changed = crate::words::say(&request, "server.changed");
+                let res = s.update(id, request).await?;
+                if res.status().as_u16() == 409 {
+                    // Someone else saved the record since the form was opened.
+                    flash("danger", changed)?;
+                    return Ok(Redirect::back().status(303).into_response());
+                }
+                saved(&res, back, message)
+            }
+        },
+    );
+}
+
+/// A path segment, escaped for an address.
+fn segment_escape(segment: &str) -> String {
+    form_urlencoded::byte_serialize(segment.as_bytes())
+        .collect::<String>()
+        .replace('+', "%20")
+}
+
+/// One of the panel's Inertia pages, with the panel as the `larakit` prop. `def` is the panel's definition when
+/// the handler has it already.
+pub(crate) async fn render(
+    panel: &Definition,
+    path: &str,
+    component: &str,
+    mut props: inertia::Props,
+    request: Request,
+    def: Option<Value>,
+) -> laravel::Result<Response> {
+    if asked(&request, component)("larakit") {
+        let def = match def {
+            Some(def) => def,
+            None => panel(request).await?,
+        };
+        props.insert("larakit", once("larakit", panel_prop(path, def)));
+    }
+    props.insert("path", path);
+    Ok(inertia::render(component, props).into_response())
 }
 
 /// The list of a screen, with the form open over it when `modal` is given.
-async fn list_page<M: Model>(
-    s: Arc<Resource<M>>,
+async fn list_page(
+    s: Arc<dyn ListScreen>,
     panel: Definition,
     path: &str,
     request: Request,
     modal: Value,
 ) -> laravel::Result<Response> {
-    let table = s.index(&request).await?;
+    let table = s.list(&request).await?;
     // The panel and the screen change only with a deploy, a permission or the language, so a partial reload of
     // the table leaves them out, and a visit to another page sends them only to a browser that doesn't hold them.
-    let wanted = asked(&request);
+    let wanted = asked(&request, INDEX_PAGE);
     // A roles field lists the roles, which are read from the database first, as for the panel's definition.
     let request = match wanted("screen")
-        && s.roles_field()
+        && s.lists_roles()
         && request
             .extension::<crate::RolesScreen>()
             .is_some_and(|r| r.can_update(&request))
@@ -165,7 +362,7 @@ async fn list_page<M: Model>(
         }
         false => request,
     };
-    let screen = wanted("screen").then(|| s.define(&request));
+    let screen = wanted("screen").then(|| s.describe(&request));
     let query = list_query(&request);
     let larakit = match wanted("larakit") {
         true => Some(panel_prop(path, panel(request).await?)),
@@ -276,9 +473,9 @@ fn once(name: &str, value: Value) -> inertia::Prop {
 }
 
 /// Whether a prop is asked for: a partial reload names the props it wants.
-fn asked(request: &Request) -> impl Fn(&str) -> bool + use<> {
+fn asked(request: &Request, component: &str) -> impl Fn(&str) -> bool + use<> {
     let only: Option<Vec<String>> = (request.header("x-inertia-partial-component")
-        == Some(INDEX_PAGE))
+        == Some(component))
     .then(|| request.header("x-inertia-partial-data"))
     .flatten()
     .map(|list| list.split(',').map(|k| k.trim().to_owned()).collect());
@@ -328,6 +525,250 @@ fn list_query(request: &Request) -> Value {
     Value::Object(out)
 }
 
-fn flash(kind: &str, message: String) -> laravel::Result<()> {
+pub(crate) fn flash(kind: &str, message: String) -> laravel::Result<()> {
     inertia::flash("larakit", json!({ "type": kind, "message": message }))
+}
+
+/// The Inertia page components of the panel besides a screen's list, which the application's thin files under
+/// `resources/js/pages/larakit/` draw with `@larakit/react`.
+pub const DASHBOARD_PAGE: &str = "larakit/Dashboard";
+/// A page of the panel, a plugin's page or a page of a record.
+pub const PANEL_PAGE: &str = "larakit/Page";
+/// The profile of who is signed in.
+pub const PROFILE_PAGE: &str = "larakit/Profile";
+/// A 403, 404 or 500 inside the panel, drawn with the panel's menu.
+pub const ERROR_PAGE: &str = "larakit/Error";
+/// Larakit's own pages for guests.
+pub const LOGIN_PAGE: &str = "larakit/Auth/Login";
+pub const FORGOT_PASSWORD_PAGE: &str = "larakit/Auth/ForgotPassword";
+pub const RESET_PASSWORD_PAGE: &str = "larakit/Auth/ResetPassword";
+
+/// A page of a guest: the sign-in form, or the forms of a forgotten password.
+pub(crate) fn auth_page(kind: &str, info: Value, request: &Request) -> Response {
+    let mut props = inertia::Props::new();
+    props.insert("auth", info);
+    let component = match kind {
+        "forgot" => FORGOT_PASSWORD_PAGE,
+        "reset" => {
+            let token = request.uri().path().rsplit('/').next().unwrap_or("");
+            let token = percent_decode(token);
+            let email = form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes())
+                .find(|(k, _)| k == "email")
+                .map(|(_, v)| v.into_owned())
+                .unwrap_or_default();
+            props.insert("token", token);
+            props.insert("email", email);
+            RESET_PASSWORD_PAGE
+        }
+        _ => LOGIN_PAGE,
+    };
+    inertia::render(component, props).into_response()
+}
+
+/// A path segment as it was before the browser escaped it.
+fn percent_decode(segment: &str) -> String {
+    form_urlencoded::parse(format!("x={}", segment.replace('+', "%2B")).as_bytes())
+        .next()
+        .map(|(_, v)| v.into_owned())
+        .unwrap_or_default()
+}
+
+/// Draws a 403, 404 or 500 of a page in the panel as the panel's own page, with its menu. The JSON endpoints answer
+/// as before, and a failure in debug mode keeps Laravel's page.
+#[derive(Clone)]
+pub(crate) struct ErrorPages {
+    pub(crate) path: Arc<str>,
+    pub(crate) panel: Option<Definition>,
+}
+
+impl laravel::http::Middleware for ErrorPages {
+    async fn handle(
+        &self,
+        request: Request,
+        next: laravel::http::Next,
+    ) -> laravel::Result<Response> {
+        let skip = request.expects_json()
+            || request.path().starts_with(&format!("{}/api/", self.path))
+            || !matches!(
+                *request.method(),
+                laravel::http::Method::GET | laravel::http::Method::HEAD
+            );
+        // The page is drawn with the request as the handler had it: who is signed in, the roles, the language.
+        let (request, again) = match skip {
+            true => (request, None),
+            false => {
+                let (request, copy) = split(request);
+                (request, Some(copy))
+            }
+        };
+        let response = next.run(request).await;
+        let status = response.status().as_u16();
+        let (Some(request), Some(panel)) = (again, &self.panel) else {
+            return Ok(response);
+        };
+        if response
+            .extensions()
+            .get::<laravel_http::errors::Handled>()
+            .is_none()
+            || !(status == 403 || status == 404 || status >= 500)
+            || (status >= 500 && laravel::config().app.debug)
+        {
+            return Ok(response);
+        }
+        let status = status.min(500);
+        let mut props = inertia::Props::new();
+        props.insert("status", status);
+        let page = render(panel, &self.path, ERROR_PAGE, props, request, None).await?;
+        Ok(page.with_status(status))
+    }
+}
+
+/// The request, and a copy of it without its body, which a page drawn after the handler needs.
+fn split(request: Request) -> (Request, Request) {
+    let (parts, body) = request.into_http().into_parts();
+    let mut copy = http::Request::new(Default::default());
+    *copy.method_mut() = parts.method.clone();
+    *copy.uri_mut() = parts.uri.clone();
+    *copy.headers_mut() = parts.headers.clone();
+    *copy.extensions_mut() = parts.extensions.clone();
+    (
+        Request::from_http(http::Request::from_parts(parts, body)),
+        Request::from_http(copy),
+    )
+}
+
+/// The panel's own Inertia pages: its start, its pages, the plugins' pages, the profile, and the switch of the
+/// role whose eyes the panel is seen through.
+pub(crate) fn panel_routes(
+    route: &mut Router,
+    path: &str,
+    panel: Definition,
+    own: &Arc<Vec<crate::page::Page>>,
+    plugins: &[(String, crate::page::Page)],
+    profile: bool,
+    roles: Option<crate::RolesScreen>,
+) {
+    let at: Arc<str> = path.into();
+
+    let (p, home) = (panel.clone(), at.clone());
+    route.get(path, move |request: Request| {
+        let (p, home) = (p.clone(), home.clone());
+        async move {
+            let (request, copy) = split(request);
+            let def = p(copy).await?;
+            let widgets = def["dashboard"].as_array().cloned().unwrap_or_default();
+            if widgets.is_empty() {
+                let menu = panel_prop(&home, def.clone());
+                if let Some(first) = menu["menu"].as_array().and_then(|m| m.first()) {
+                    return Ok(
+                        Redirect::to(first["href"].as_str().unwrap_or(&home)).into_response()
+                    );
+                }
+            }
+            let mut props = inertia::Props::new();
+            props.insert("dashboard", Value::Array(widgets));
+            render(&p, &home, DASHBOARD_PAGE, props, request, Some(def)).await
+        }
+    });
+
+    if profile {
+        let (p, home) = (panel.clone(), at.clone());
+        route.get(&format!("{path}/profile"), move |request: Request| {
+            let (p, home) = (p.clone(), home.clone());
+            async move {
+                render(
+                    &p,
+                    &home,
+                    PROFILE_PAGE,
+                    inertia::Props::new(),
+                    request,
+                    None,
+                )
+                .await
+            }
+        });
+    }
+
+    let screen = roles.clone();
+    route.post(&format!("{path}/preview"), move |request: Request| {
+        let screen = screen.clone();
+        async move {
+            #[derive(serde::Deserialize, laravel::validation::Validate)]
+            struct Body {
+                role: String,
+            }
+            let Some(screen) = screen else {
+                return Err(laravel::abort(404));
+            };
+            let Ok(body) = request.json::<Body>() else {
+                return Err(laravel::abort(422));
+            };
+            if let Err(answer) = screen.preview(&request, &body.role).await {
+                return answer;
+            }
+            if let Some(session) = request.extension::<laravel::session::Session>() {
+                session.put(crate::roles::PREVIEW_KEY, &body.role);
+            }
+            Ok(laravel::http::Json(json!({ "role": body.role })).into_response())
+        }
+    });
+    route.delete(&format!("{path}/preview"), |request: Request| async move {
+        if let Some(session) = request.extension::<laravel::session::Session>() {
+            session.forget(crate::roles::PREVIEW_KEY);
+        }
+        Ok::<_, laravel::Error>(().into_response().with_status(204))
+    });
+
+    for page in own.iter() {
+        let name = page.name;
+        let (p, home, pages) = (panel.clone(), at.clone(), own.clone());
+        route.get(&format!("{path}/{name}"), move |request: Request| {
+            let (p, home, pages) = (p.clone(), home.clone(), pages.clone());
+            async move {
+                let Some(page) = pages.iter().find(|pg| pg.name == name) else {
+                    return Err(laravel::abort(404));
+                };
+                if !page.allowed(&request) {
+                    return Err(laravel::abort(403));
+                }
+                let mut props = inertia::Props::new();
+                props.insert("page", page.define(&request));
+                props.insert("at", name);
+                render(&p, &home, PANEL_PAGE, props, request, None).await
+            }
+        });
+    }
+
+    for (id, page) in plugins {
+        let name = format!("{id}/{}", page.name);
+        let shown =
+            json!({ "type": name, "label": page.label, "icon": page.icon, "group": page.group });
+        for address in [format!("{path}/{name}"), format!("{path}/{name}/{{*rest}}")] {
+            let (p, home, page, shown, name) = (
+                panel.clone(),
+                at.clone(),
+                page.clone(),
+                shown.clone(),
+                name.clone(),
+            );
+            route.get(&address, move |request: Request| {
+                let (p, home, page, shown, name) = (
+                    p.clone(),
+                    home.clone(),
+                    page.clone(),
+                    shown.clone(),
+                    name.clone(),
+                );
+                async move {
+                    if !page.allowed(&request) {
+                        return Err(laravel::abort(403));
+                    }
+                    let mut props = inertia::Props::new();
+                    props.insert("page", shown);
+                    props.insert("at", format!("plugins/{name}"));
+                    render(&p, &home, PANEL_PAGE, props, request, None).await
+                }
+            });
+        }
+    }
 }

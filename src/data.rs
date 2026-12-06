@@ -809,6 +809,15 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
         )]
     }
 
+    fn pages(
+        self: Arc<Self>,
+        route: &mut Router,
+        prefix: &str,
+        panel: crate::inertia_pages::Definition,
+    ) {
+        crate::inertia_pages::page_routes(self, route, prefix, panel);
+    }
+
     fn routes(self: Arc<Self>, route: &mut Router, prefix: &str) {
         let base = format!("{prefix}/api/{}", self.name);
         let list = self.clone();
@@ -882,5 +891,23 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
         _request: &'a Request,
     ) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<u64>> + Send + 'a>> {
         Box::pin(async { Ok(0) })
+    }
+}
+
+impl<R: Send + Sync + 'static> crate::inertia_pages::ListScreen for DataResource<R> {
+    fn key(&self) -> &'static str {
+        self.name
+    }
+    fn seen(&self, request: &Request) -> laravel::Result<()> {
+        DataResource::seen(self, request)
+    }
+    fn describe(&self, request: &Request) -> Value {
+        Screen::define(self, request)
+    }
+    fn list<'a>(
+        &'a self,
+        request: &'a Request,
+    ) -> crate::inertia_pages::Fut<'a, laravel::Result<Value>> {
+        Box::pin(self.index(request))
     }
 }

@@ -327,7 +327,7 @@ async fn pages_conformance(app: Application) {
             }
         }
         let res = request.await;
-        res.assert_ok();
+        res.assert_status(case["status"].as_u64().unwrap_or(200) as u16);
         let page = res.json();
         if let Err(e) = schema::conforms("pages.schema.json", &page) {
             problems.push(format!(
@@ -346,7 +346,7 @@ async fn pages_conformance(app: Application) {
 }
 
 /// Replaces what differs from one run to the next: times, a record's version, the hash of an asset and the
-/// fingerprint in a once prop's key.
+/// fingerprint in a once prop's key. The application's head is left out.
 fn mask_page(value: Value, key: &str) -> Value {
     let is_hex = |s: &str, len: usize| s.len() == len && s.bytes().all(|b| b.is_ascii_hexdigit());
     match value {
@@ -359,7 +359,11 @@ fn mask_page(value: Value, key: &str) -> Value {
                         }
                         _ => k,
                     };
-                    let item = mask_page(item, &k);
+                    // The head is the application's own shared prop, and its title follows the framework.
+                    let item = match key == "props" && k == "head" {
+                        true => json!("*"),
+                        false => mask_page(item, &k),
+                    };
                     (k, item)
                 })
                 .collect(),

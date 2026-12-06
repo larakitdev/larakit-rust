@@ -1500,6 +1500,6 @@ impl<M: Model> Screen for Resource<M> {
         prefix: &str,
         panel: crate::inertia_pages::Definition,
     ) {
-        self.page_routes(route, prefix, panel);
+        crate::inertia_pages::page_routes(self, route, prefix, panel);
     }
 }

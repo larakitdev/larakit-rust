@@ -1791,6 +1791,7 @@ dependencies = [
  "brotli-decompressor",
  "flate2",
  "form_urlencoded",
+ "http",
  "laravel-rust",
  "laravel-rust-http",
  "serde",
