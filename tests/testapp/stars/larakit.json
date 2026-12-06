@@ -1,9 +1,10 @@
 {
   "id": "stars",
   "name": "Stars",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "protocol": 1,
   "languages": ["go", "rust"],
+  "npm": "@larakit/plugin-stars",
   "script": "plugin.js",
   "style": "plugin.css",
   "columns": ["stars"],
@@ -11,5 +12,6 @@
   "widgets": ["average"],
   "pages": ["ratings"],
   "bars": ["ratings"],
+  "replaces": ["empty"],
   "permissions": ["Reads the ratings of posts"]
 }

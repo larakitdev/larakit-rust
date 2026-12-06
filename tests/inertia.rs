@@ -411,6 +411,8 @@ fn first_difference(want: &Value, got: &Value, at: &str) -> Option<String> {
             .zip(g)
             .enumerate()
             .find_map(|(i, (wv, gv))| first_difference(wv, gv, &format!("{at}.{i}"))),
+        // A JSON number is its value: Go writes the float 2 as 2, Rust as 2.0.
+        (Value::Number(w), Value::Number(g)) if w.as_f64() == g.as_f64() => None,
         _ if want == got => None,
         _ => Some(at.to_owned()),
     }

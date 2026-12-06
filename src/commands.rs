@@ -18,6 +18,16 @@ pub(crate) struct Setup {
     pub(crate) csp: String,
     /// The application's React components that the screens name with `.component(...)`.
     pub(crate) components: Vec<String>,
+    /// The plugins that draw in the browser.
+    pub(crate) plugins: Vec<PluginPackage>,
+}
+
+/// A plugin that draws in the browser, as its `larakit.json` says: with an npm package, or (`npm` empty) with a
+/// plain script that only the embedded UI loads.
+pub(crate) struct PluginPackage {
+    pub(crate) name: String,
+    pub(crate) version: String,
+    pub(crate) npm: String,
 }
 
 /// Add someone who signs in to the panel with an email and a password.
@@ -174,6 +184,111 @@ fn components(names: &[String], dir: &std::path::Path) -> Vec<Finding> {
         .collect()
 }
 
+/// Whether the application has the npm package of every plugin that draws with one: in `package.json`, imported by
+/// a file under `resources/js` (where `app.tsx` passes it to `larakit({ plugins })`), and installed in the version of
+/// the plugin's crate. Whether the import really reaches `larakit({ plugins })` is seen only in the browser: a
+/// plugin's page then says what is missing.
+fn plugin_packages(all: &[PluginPackage], root: &std::path::Path) -> Vec<Finding> {
+    let mut out: Vec<Finding> = all
+        .iter()
+        .filter(|m| m.npm.is_empty())
+        .map(|m| Finding::Warning(format!(
+            "The plugin {} draws with a plain script, which only the embedded UI loads: nothing of it shows on the panel's pages. Give it an npm package (npm in its larakit.json).",
+            m.name
+        )))
+        .collect();
+    let plugins: Vec<&PluginPackage> = all.iter().filter(|m| !m.npm.is_empty()).collect();
+    if plugins.is_empty() {
+        return out;
+    }
+    let Ok(raw) = std::fs::read_to_string(root.join("package.json")) else {
+        out.push(Finding::Warning(
+            "There is no package.json, so the npm packages of the plugins can't be checked.".into(),
+        ));
+        return out;
+    };
+    let app: serde_json::Value = match serde_json::from_str(&raw) {
+        Ok(app) => app,
+        Err(e) => {
+            out.push(Finding::Problem(format!("package.json can't be read: {e}")));
+            return out;
+        }
+    };
+    let sources = frontend_sources(&root.join("resources/js"));
+    let warned = out.len();
+    for m in &plugins {
+        let npm = &m.npm;
+        if app["dependencies"].get(npm).is_none() && app["devDependencies"].get(npm).is_none() {
+            out.push(Finding::Problem(format!(
+                "The plugin {} draws with the npm package {npm}, which package.json doesn't have. Run npm install {npm}.",
+                m.name
+            )));
+            continue;
+        }
+        if !sources
+            .iter()
+            .any(|s| s.contains(&format!("'{npm}'")) || s.contains(&format!("\"{npm}\"")))
+        {
+            out.push(Finding::Problem(format!(
+                "No file in resources/js imports {npm}: pass the plugin {} to larakit({{ plugins: [...] }}) in app.tsx.",
+                m.name
+            )));
+            continue;
+        }
+        let Ok(installed) =
+            std::fs::read_to_string(root.join("node_modules").join(npm).join("package.json"))
+        else {
+            out.push(Finding::Warning(format!(
+                "{npm} is not installed in node_modules. Run npm install."
+            )));
+            continue;
+        };
+        let version = serde_json::from_str::<serde_json::Value>(&installed)
+            .ok()
+            .and_then(|p| p["version"].as_str().map(str::to_owned));
+        if let Some(version) = version.filter(|v| *v != m.version) {
+            out.push(Finding::Warning(format!(
+                "{npm} is version {version} in node_modules, the plugin {} is {}. Install the same version of both.",
+                m.name, m.version
+            )));
+        }
+    }
+    if out.len() == warned {
+        out.push(Finding::Ok(match plugins.len() {
+            1 => "The npm package of the plugin is installed and imported.".into(),
+            n => format!("The npm packages of the {n} plugins are installed and imported."),
+        }));
+    }
+    out
+}
+
+/// The TypeScript and JavaScript files under `dir`, at most 2 MB in all.
+fn frontend_sources(dir: &std::path::Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let (mut size, mut dirs) = (0, vec![dir.to_path_buf()]);
+    while let Some(dir) = dirs.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if size <= 2 << 20
+                && path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| matches!(e, "ts" | "tsx" | "js" | "jsx" | "mts" | "mjs"))
+                && let Ok(text) = std::fs::read_to_string(&path)
+            {
+                size += text.len();
+                out.push(text);
+            }
+        }
+    }
+    out
+}
+
 fn plural(n: u64, one: &str, many: &str) -> String {
     if n == 1 {
         format!("1 {one}")
@@ -269,6 +384,7 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
         &setup.components,
         std::path::Path::new(COMPONENTS),
     ));
+    out.extend(plugin_packages(&setup.plugins, std::path::Path::new(".")));
 
     let conn = match db::default_connection() {
         Ok(conn) => conn,
@@ -383,6 +499,76 @@ mod tests {
         let found = components(&names, &dir);
         assert!(matches!(&found[..], [Finding::Ok(m)] if m.contains("2 components")));
         assert!(components(&[], &dir).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// `larakit:doctor` finds a plugin whose npm package the application doesn't have, doesn't import or has in
+    /// another version.
+    #[test]
+    fn doctor_finds_plugin_packages() {
+        let dir = std::env::temp_dir().join(format!("larakit-plugins-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let plugins = [PluginPackage {
+            name: "Stars".into(),
+            version: "1.2.0".into(),
+            npm: "@acme/stars".into(),
+        }];
+        let write = |path: &str, body: &str| {
+            let path = dir.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, body).unwrap();
+        };
+        let says = |ok: fn(&Finding) -> bool, words: &str| {
+            let found = plugin_packages(&plugins, &dir);
+            let message = match &found[..] {
+                [Finding::Ok(m) | Finding::Warning(m) | Finding::Problem(m)] => m.clone(),
+                _ => panic!("{} findings", found.len()),
+            };
+            assert!(ok(&found[0]) && message.contains(words), "{message}");
+        };
+        let warning = |f: &Finding| matches!(f, Finding::Warning(_));
+        let problem = |f: &Finding| matches!(f, Finding::Problem(_));
+        says(warning, "There is no package.json");
+        write("package.json", r#"{"dependencies":{"react":"^19"}}"#);
+        says(
+            problem,
+            "package.json doesn't have. Run npm install @acme/stars.",
+        );
+        write(
+            "package.json",
+            r#"{"devDependencies":{"@acme/stars":"^1.2.0"}}"#,
+        );
+        says(problem, "No file in resources/js imports @acme/stars");
+        write(
+            "resources/js/app.tsx",
+            "import { larakit } from '@larakit/react';\nimport stars from '@acme/stars';\nlarakit({ plugins: [stars()] });\n",
+        );
+        says(warning, "not installed in node_modules");
+        write(
+            "node_modules/@acme/stars/package.json",
+            r#"{"version":"1.1.0"}"#,
+        );
+        says(
+            warning,
+            "is version 1.1.0 in node_modules, the plugin Stars is 1.2.0",
+        );
+        write(
+            "node_modules/@acme/stars/package.json",
+            r#"{"version":"1.2.0"}"#,
+        );
+        says(
+            |f| matches!(f, Finding::Ok(_)),
+            "The npm package of the plugin is installed and imported.",
+        );
+        assert!(plugin_packages(&[], &dir).is_empty());
+        let plain = [PluginPackage {
+            name: "Themes".into(),
+            version: "1".into(),
+            npm: String::new(),
+        }];
+        assert!(matches!(&plugin_packages(&plain, &dir)[..],
+            [Finding::Warning(m)] if m.contains("The plugin Themes draws with a plain script")));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

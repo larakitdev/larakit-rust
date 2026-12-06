@@ -932,8 +932,16 @@ fn plugins_are_checked() {
             r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"a.js"}"#,
         ),
         (
-            "no script",
+            "no npm package",
             r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"fields":["a"]}"#,
+        ),
+        (
+            "not an npm package name",
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"npm":"Stars Plugin","fields":["a"]}"#,
+        ),
+        (
+            "not an npm package name",
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"npm":"@/stars","fields":["a"]}"#,
         ),
     ] {
         let got = bad(with(manifest));
@@ -1032,10 +1040,15 @@ fn plugins_are_checked() {
         r#"{"id":"y","name":"y","version":"1","protocol":1,"languages":["rust"],"script":"plugin.js","replaces":["nav"]}"#,
     )
     .files(laravel::embed!("tests/testapp/stars/assets"));
+    // Plugins may replace the same part: the application's larakit({ plugins }) says which one draws it.
     let both = panel().plugin(replacing(r#"["nav"]"#)).plugin(other);
-    assert!(bad(both).contains("both replace nav"));
+    assert_eq!(both.check(), Ok(()));
+    let npm = Plugin::new(
+        r#"{"id":"z","name":"z","version":"1","protocol":1,"languages":["rust"],"npm":"@acme/z","replaces":["nav"],"hooks":["topbar.end"]}"#,
+    );
+    assert_eq!(npm.check(), Ok(()));
     let no_code = r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"replaces":["nav"]}"#;
-    assert!(bad(with(no_code)).contains("no script"));
+    assert!(bad(with(no_code)).contains("no npm package"));
     for layout in [
         larakit::Layout {
             nav: "bottom".into(),
@@ -2598,9 +2611,7 @@ async fn optimistic_lock_version_is_deterministic_sha256(app: Application) {
 #[test]
 fn action_ask_and_page_form_are_checked_at_panel_check() {
     use larakit::action::Action;
-    use larakit::{
-        Choice, Page, hidden_field, nothing, select, select_from, text_input, textarea,
-    };
+    use larakit::{Choice, Page, hidden_field, nothing, select, select_from, text_input, textarea};
 
     // Constructing Action::ask with hidden or file fields must not panic.
     let make_row = |fields: Vec<larakit::Field<()>>| {
