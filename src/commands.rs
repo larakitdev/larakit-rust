@@ -19,15 +19,16 @@ pub(crate) struct Setup {
     /// The application's React components that the screens name with `.component(...)`.
     pub(crate) components: Vec<String>,
     /// The plugins that draw in the browser.
-    pub(crate) plugins: Vec<PluginPackage>,
+    pub(crate) plugins: Vec<PluginUi>,
 }
 
-/// A plugin that draws in the browser, as its `larakit.json` says: with an npm package, or (`npm` empty) with a
+/// A plugin that draws in the browser, as its `larakit.json` says: with a `ui` folder, or (`ui` false) with a
 /// plain script that only the embedded UI loads.
-pub(crate) struct PluginPackage {
+pub(crate) struct PluginUi {
+    pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) version: String,
-    pub(crate) npm: String,
+    pub(crate) ui: bool,
 }
 
 /// Add someone who signs in to the panel with an email and a password.
@@ -184,86 +185,84 @@ fn components(names: &[String], dir: &std::path::Path) -> Vec<Finding> {
         .collect()
 }
 
-/// Whether the application has the npm package of every plugin that draws with one: in `package.json`, imported by
-/// a file under `resources/js` (where `app.tsx` passes it to `larakit({ plugins })`), and installed in the version of
-/// the plugin's crate. Whether the import really reaches `larakit({ plugins })` is seen only in the browser: a
-/// plugin's page then says what is missing.
-fn plugin_packages(all: &[PluginPackage], root: &std::path::Path) -> Vec<Finding> {
+/// Whether the application has a copy of the ui of every plugin that draws with one, at
+/// `resources/js/larakit/plugins/{id}`, of the plugin's version, and imports it (where `app.tsx` passes it to
+/// `larakit({ plugins })`). The copy's version is that of the `larakit.json` copied beside it. Whether the import
+/// really reaches `larakit({ plugins })` is seen only in the browser: a plugin's page then says what is missing. A
+/// copy that was changed by hand, or a ui changed without a new version, is not seen.
+fn plugin_copies(all: &[PluginUi], root: &std::path::Path) -> Vec<Finding> {
     let mut out: Vec<Finding> = all
         .iter()
-        .filter(|m| m.npm.is_empty())
+        .filter(|m| !m.ui)
         .map(|m| Finding::Warning(format!(
-            "The plugin {} draws with a plain script, which only the embedded UI loads: nothing of it shows on the panel's pages. Give it an npm package (npm in its larakit.json).",
+            "The plugin {} draws with a plain script, which only the embedded UI loads: nothing of it shows on the panel's pages. Give it a ui folder (ui in its larakit.json).",
             m.name
         )))
         .collect();
-    let plugins: Vec<&PluginPackage> = all.iter().filter(|m| !m.npm.is_empty()).collect();
+    let plugins: Vec<&PluginUi> = all.iter().filter(|m| m.ui).collect();
     if plugins.is_empty() {
         return out;
     }
-    let Ok(raw) = std::fs::read_to_string(root.join("package.json")) else {
-        out.push(Finding::Warning(
-            "There is no package.json, so the npm packages of the plugins can't be checked.".into(),
-        ));
-        return out;
-    };
-    let app: serde_json::Value = match serde_json::from_str(&raw) {
-        Ok(app) => app,
-        Err(e) => {
-            out.push(Finding::Problem(format!("package.json can't be read: {e}")));
-            return out;
-        }
-    };
-    let sources = frontend_sources(&root.join("resources/js"));
+    let js = root.join("resources/js");
+    let copies = js.join("larakit/plugins");
+    let sources = frontend_sources(&js, &copies);
     let warned = out.len();
     for m in &plugins {
-        let npm = &m.npm;
-        if app["dependencies"].get(npm).is_none() && app["devDependencies"].get(npm).is_none() {
-            out.push(Finding::Problem(format!(
-                "The plugin {} draws with the npm package {npm}, which package.json doesn't have. Run npm install {npm}.",
-                m.name
-            )));
-            continue;
-        }
-        if !sources
-            .iter()
-            .any(|s| s.contains(&format!("'{npm}'")) || s.contains(&format!("\"{npm}\"")))
-        {
-            out.push(Finding::Problem(format!(
-                "No file in resources/js imports {npm}: pass the plugin {} to larakit({{ plugins: [...] }}) in app.tsx.",
-                m.name
-            )));
-            continue;
-        }
-        let Ok(installed) =
-            std::fs::read_to_string(root.join("node_modules").join(npm).join("package.json"))
-        else {
+        let (id, name) = (&m.id, &m.name);
+        let at = format!("resources/js/larakit/plugins/{id}");
+        let Ok(raw) = std::fs::read_to_string(copies.join(id).join("larakit.json")) else {
             out.push(Finding::Warning(format!(
-                "{npm} is not installed in node_modules. Run npm install."
+                "The plugin {name} has no copy of its ui at {at}. Copy its ui folder there, with its larakit.json beside it."
             )));
             continue;
         };
-        let version = serde_json::from_str::<serde_json::Value>(&installed)
-            .ok()
-            .and_then(|p| p["version"].as_str().map(str::to_owned));
-        if let Some(version) = version.filter(|v| *v != m.version) {
+        let copied: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+        if copied["id"].as_str() != Some(id.as_str()) {
             out.push(Finding::Warning(format!(
-                "{npm} is version {version} in node_modules, the plugin {} is {}. Install the same version of both.",
-                m.name, m.version
+                "{at}/larakit.json is not the plugin {name}'s. Copy its ui folder there again, with its larakit.json beside it."
+            )));
+            continue;
+        }
+        let version = copied["version"].as_str().unwrap_or_default();
+        if version != m.version {
+            out.push(Finding::Warning(format!(
+                "The copy of the plugin {name}'s ui at {at} is version {version}, the plugin is {}. Copy its ui folder there again.",
+                m.version
+            )));
+        }
+        if !sources.iter().any(|s| imports(s, id)) {
+            out.push(Finding::Problem(format!(
+                "No file in resources/js imports ./larakit/plugins/{id}: pass the plugin {name} to larakit({{ plugins: [...] }}) in app.tsx."
             )));
         }
     }
     if out.len() == warned {
         out.push(Finding::Ok(match plugins.len() {
-            1 => "The npm package of the plugin is installed and imported.".into(),
-            n => format!("The npm packages of the {n} plugins are installed and imported."),
+            1 => "The ui of the plugin is copied and imported.".into(),
+            n => format!("The ui of the {n} plugins is copied and imported."),
         }));
     }
     out
 }
 
-/// The TypeScript and JavaScript files under `dir`, at most 2 MB in all.
-fn frontend_sources(dir: &std::path::Path) -> Vec<String> {
+/// Whether `source` names the copy of a plugin's ui in quotes: `larakit/plugins/{id}`, or its `index` with or
+/// without `.ts`, `.tsx`, `.js` or `.jsx`.
+fn imports(source: &str, id: &str) -> bool {
+    let at = format!("larakit/plugins/{id}");
+    source.match_indices(&at).any(|(i, _)| {
+        let mut rest = &source[i + at.len()..];
+        if let Some(after) = rest.strip_prefix("/index") {
+            rest = [".tsx", ".ts", ".jsx", ".js"]
+                .iter()
+                .find_map(|ext| after.strip_prefix(ext))
+                .unwrap_or(after);
+        }
+        rest.starts_with(['\'', '"'])
+    })
+}
+
+/// The TypeScript and JavaScript files under `dir` but not under `skip`, at most 2 MB in all.
+fn frontend_sources(dir: &std::path::Path, skip: &std::path::Path) -> Vec<String> {
     let mut out = Vec::new();
     let (mut size, mut dirs) = (0, vec![dir.to_path_buf()]);
     while let Some(dir) = dirs.pop() {
@@ -273,7 +272,9 @@ fn frontend_sources(dir: &std::path::Path) -> Vec<String> {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                dirs.push(path);
+                if path != skip {
+                    dirs.push(path);
+                }
             } else if size <= 2 << 20
                 && path
                     .extension()
@@ -384,7 +385,7 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
         &setup.components,
         std::path::Path::new(COMPONENTS),
     ));
-    out.extend(plugin_packages(&setup.plugins, std::path::Path::new(".")));
+    out.extend(plugin_copies(&setup.plugins, std::path::Path::new(".")));
 
     let conn = match db::default_connection() {
         Ok(conn) => conn,
@@ -502,72 +503,91 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// `larakit:doctor` finds a plugin whose npm package the application doesn't have, doesn't import or has in
-    /// another version.
+    /// `larakit:doctor` finds a plugin whose ui the application hasn't copied, has copied in another version or
+    /// doesn't import.
     #[test]
-    fn doctor_finds_plugin_packages() {
+    fn doctor_finds_plugin_copies() {
         let dir = std::env::temp_dir().join(format!("larakit-plugins-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let plugins = [PluginPackage {
+        let plugins = [PluginUi {
+            id: "stars".into(),
             name: "Stars".into(),
             version: "1.2.0".into(),
-            npm: "@acme/stars".into(),
+            ui: true,
         }];
         let write = |path: &str, body: &str| {
             let path = dir.join(path);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, body).unwrap();
         };
-        let says = |ok: fn(&Finding) -> bool, words: &str| {
-            let found = plugin_packages(&plugins, &dir);
-            let message = match &found[..] {
-                [Finding::Ok(m) | Finding::Warning(m) | Finding::Problem(m)] => m.clone(),
-                _ => panic!("{} findings", found.len()),
-            };
-            assert!(ok(&found[0]) && message.contains(words), "{message}");
+        // Each is "0 ", "1 " or "2 " (ok, warning, problem) and words of the message.
+        let says = |want: &[&str]| {
+            let found = plugin_copies(&plugins, &dir);
+            assert_eq!(found.len(), want.len(), "{want:?}");
+            for (f, w) in found.iter().zip(want) {
+                let (level, message) = match f {
+                    Finding::Ok(m) => ("0", m),
+                    Finding::Warning(m) => ("1", m),
+                    Finding::Problem(m) => ("2", m),
+                };
+                assert!(
+                    level == &w[..1] && message.contains(&w[2..]),
+                    "{w}: {message}"
+                );
+            }
         };
-        let warning = |f: &Finding| matches!(f, Finding::Warning(_));
-        let problem = |f: &Finding| matches!(f, Finding::Problem(_));
-        says(warning, "There is no package.json");
-        write("package.json", r#"{"dependencies":{"react":"^19"}}"#);
-        says(
-            problem,
-            "package.json doesn't have. Run npm install @acme/stars.",
-        );
+        says(&["1 The plugin Stars has no copy of its ui at resources/js/larakit/plugins/stars."]);
         write(
-            "package.json",
-            r#"{"devDependencies":{"@acme/stars":"^1.2.0"}}"#,
+            "resources/js/larakit/plugins/stars/index.tsx",
+            "export default function stars() {}\n",
         );
-        says(problem, "No file in resources/js imports @acme/stars");
+        says(&["1 The plugin Stars has no copy of its ui"]);
+        write(
+            "resources/js/larakit/plugins/stars/larakit.json",
+            r#"{"id":"other","version":"1.2.0"}"#,
+        );
+        says(&["1 resources/js/larakit/plugins/stars/larakit.json is not the plugin Stars's."]);
+        write(
+            "resources/js/larakit/plugins/stars/larakit.json",
+            r#"{"id":"stars","version":"1.1.0"}"#,
+        );
+        // The copy's own files don't count as importing it.
+        write(
+            "resources/js/larakit/plugins/stars/more.tsx",
+            "import x from '../../plugins/stars';\n",
+        );
+        says(&[
+            "1 is version 1.1.0, the plugin is 1.2.0",
+            "2 No file in resources/js imports ./larakit/plugins/stars",
+        ]);
+        write(
+            "resources/js/larakit/plugins/stars/larakit.json",
+            r#"{"id":"stars","version":"1.2.0"}"#,
+        );
         write(
             "resources/js/app.tsx",
-            "import { larakit } from '@larakit/react';\nimport stars from '@acme/stars';\nlarakit({ plugins: [stars()] });\n",
+            "import { larakit } from '@larakit/react';\nimport stars from './larakit/plugins/stars';\nlarakit({ plugins: [stars()] });\n",
         );
-        says(warning, "not installed in node_modules");
+        says(&["0 The ui of the plugin is copied and imported."]);
         write(
-            "node_modules/@acme/stars/package.json",
-            r#"{"version":"1.1.0"}"#,
+            "resources/js/app.tsx",
+            "import stars from \"./larakit/plugins/stars/index.tsx\";\n",
         );
-        says(
-            warning,
-            "is version 1.1.0 in node_modules, the plugin Stars is 1.2.0",
-        );
+        says(&["0 The ui of the plugin is copied and imported."]);
         write(
-            "node_modules/@acme/stars/package.json",
-            r#"{"version":"1.2.0"}"#,
+            "resources/js/app.tsx",
+            "import stars from './larakit/plugins/starsx';\n",
         );
-        says(
-            |f| matches!(f, Finding::Ok(_)),
-            "The npm package of the plugin is installed and imported.",
-        );
-        assert!(plugin_packages(&[], &dir).is_empty());
-        let plain = [PluginPackage {
+        says(&["2 No file in resources/js imports ./larakit/plugins/stars"]);
+        assert!(plugin_copies(&[], &dir).is_empty());
+        let plain = [PluginUi {
+            id: "themes".into(),
             name: "Themes".into(),
             version: "1".into(),
-            npm: String::new(),
+            ui: false,
         }];
-        assert!(matches!(&plugin_packages(&plain, &dir)[..],
+        assert!(matches!(&plugin_copies(&plain, &dir)[..],
             [Finding::Warning(m)] if m.contains("The plugin Themes draws with a plain script")));
         std::fs::remove_dir_all(&dir).unwrap();
     }

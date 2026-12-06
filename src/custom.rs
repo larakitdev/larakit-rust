@@ -221,7 +221,7 @@ mod tests {
                 let id = format!("p{}", i + 1);
                 let manifest = serde_json::json!({
                     "id": id, "name": format!("P{}", i + 1), "version": "1", "protocol": 1,
-                    "languages": ["go", "rust"], "npm": format!("@acme/{id}"), "replaces": parts,
+                    "languages": ["go", "rust"], "ui": "ui", "replaces": parts,
                 })
                 .to_string();
                 panel = panel.plugin(crate::Plugin::new(Box::leak(manifest.into_boxed_str())));

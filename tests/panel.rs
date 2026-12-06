@@ -932,16 +932,20 @@ fn plugins_are_checked() {
             r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"script":"a.js"}"#,
         ),
         (
-            "no npm package",
+            "but no ui",
             r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"fields":["a"]}"#,
         ),
         (
-            "not an npm package name",
-            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"npm":"Stars Plugin","fields":["a"]}"#,
+            "is not a folder below larakit.json",
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"../ui","fields":["a"]}"#,
         ),
         (
-            "not an npm package name",
-            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"npm":"@/stars","fields":["a"]}"#,
+            "is not a folder below larakit.json",
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"/ui","fields":["a"]}"#,
+        ),
+        (
+            "is not a folder below larakit.json",
+            r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"ui":"web/../../x","fields":["a"]}"#,
         ),
     ] {
         let got = bad(with(manifest));
@@ -1043,12 +1047,12 @@ fn plugins_are_checked() {
     // Plugins may replace the same part: the application's larakit({ plugins }) says which one draws it.
     let both = panel().plugin(replacing(r#"["nav"]"#)).plugin(other);
     assert_eq!(both.check(), Ok(()));
-    let npm = Plugin::new(
-        r#"{"id":"z","name":"z","version":"1","protocol":1,"languages":["rust"],"npm":"@acme/z","replaces":["nav"],"hooks":["topbar.end"]}"#,
+    let ui = Plugin::new(
+        r#"{"id":"z","name":"z","version":"1","protocol":1,"languages":["rust"],"ui":"web/ui","replaces":["nav"],"hooks":["topbar.end"]}"#,
     );
-    assert_eq!(npm.check(), Ok(()));
+    assert_eq!(ui.check(), Ok(()));
     let no_code = r#"{"id":"x","name":"x","version":"1","protocol":1,"languages":["rust"],"replaces":["nav"]}"#;
-    assert!(bad(with(no_code)).contains("no npm package"));
+    assert!(bad(with(no_code)).contains("has no ui"));
     for layout in [
         larakit::Layout {
             nav: "bottom".into(),

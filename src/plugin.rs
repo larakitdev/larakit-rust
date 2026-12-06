@@ -16,8 +16,9 @@ type Boot = Arc<dyn Fn(&mut Registrar) + Send + Sync>;
 
 /// Adds to a panel.
 ///
-/// A plugin is a Rust crate and, when it draws anything in the browser, an npm package that `larakit.json` names
-/// with `npm`. The application installs both and passes the npm package to `larakit({ plugins })` in `app.tsx`.
+/// A plugin is a Rust crate. What it draws in the browser is React code in a folder of the crate that
+/// `larakit.json` names with `ui`. The application copies that folder to `resources/js/larakit/plugins/{id}`, with
+/// `larakit.json` beside it, and passes it to `larakit({ plugins })` in `app.tsx`; its Vite builds it with the rest.
 ///
 /// A plugin is ordinary code: it can do whatever the application can. Install only
 /// plugins you trust. The permissions in a manifest inform people, they don't limit code.
@@ -53,7 +54,7 @@ pub(crate) struct Manifest {
     #[serde(default)]
     languages: Vec<String>,
     #[serde(default)]
-    pub npm: String,
+    pub ui: String,
     #[serde(default)]
     pub script: String,
     #[serde(default)]
@@ -80,23 +81,17 @@ pub(crate) fn segment(s: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// A name that npm takes for a new package: lowercase, with or without a scope.
-fn npm_name(s: &str) -> bool {
-    let name_ok = |n: &str| {
-        n.chars()
-            .next()
-            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-            && n.chars().all(|c| {
-                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '~' | '-')
-            })
-    };
-    s.len() <= 214
-        && match s.strip_prefix('@') {
-            Some(scoped) => scoped
-                .split_once('/')
-                .is_some_and(|(scope, name)| name_ok(scope) && name_ok(name)),
-            None => name_ok(s),
-        }
+/// A folder below the plugin's `larakit.json`, such as `ui` or `web/ui`: no `..`, no leading `/`.
+fn ui_folder(s: &str) -> bool {
+    s.len() <= 200
+        && s.split('/').all(|part| {
+            part.chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        })
 }
 
 fn file_name(s: &str) -> bool {
@@ -121,7 +116,7 @@ impl Plugin {
     }
 
     /// Sets the directory with the script and style that the manifest names for the embedded UI. A plugin that
-    /// draws with its npm package needs none.
+    /// draws with its ui folder needs none.
     pub fn files(mut self, files: Embedded) -> Self {
         self.files = Some(files);
         self
@@ -214,14 +209,14 @@ impl Plugin {
                 Some(_) => {}
             }
         }
-        if !m.npm.is_empty() && !npm_name(&m.npm) {
+        if !m.ui.is_empty() && !ui_folder(&m.ui) {
             return fail(format!(
-                "{:?} is not an npm package name, such as @larakit/plugin-stars",
-                m.npm
+                "ui {:?} is not a folder below larakit.json, such as ui",
+                m.ui
             ));
         }
-        // What the plugin draws comes with its npm package (or, until the embedded UI goes, its script).
-        let drawn = !m.npm.is_empty() || !m.script.is_empty();
+        // What the plugin draws comes with its ui folder (or, until the embedded UI goes, its script).
+        let drawn = !m.ui.is_empty() || !m.script.is_empty();
         let components: Vec<&String> = m
             .columns
             .iter()
@@ -232,12 +227,11 @@ impl Plugin {
             .collect();
         if !components.is_empty() && !drawn {
             return fail(
-                "larakit.json has columns, fields, widgets, pages or bars, but no npm package"
-                    .into(),
+                "larakit.json has columns, fields, widgets, pages or bars, but no ui".into(),
             );
         }
         if !m.replaces.is_empty() && !drawn {
-            return fail("larakit.json replaces parts, but has no npm package".into());
+            return fail("larakit.json replaces parts, but has no ui".into());
         }
         for (i, part) in m.replaces.iter().enumerate() {
             if !crate::PARTS.contains(&part.as_str()) {
@@ -248,7 +242,7 @@ impl Plugin {
             }
         }
         if !m.hooks.is_empty() && !drawn {
-            return fail("larakit.json has hooks, but no npm package".into());
+            return fail("larakit.json has hooks, but no ui".into());
         }
         for (i, hook) in m.hooks.iter().enumerate() {
             if !crate::hooks::HOOKS.contains(&hook.as_str()) {
