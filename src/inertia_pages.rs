@@ -718,6 +718,16 @@ pub(crate) fn panel_routes(
         }
         Ok::<_, laravel::Error>(().into_response().with_status(204))
     });
+    route.post(&format!("{path}/tenant"), |request: Request| async move {
+        #[derive(serde::Deserialize, laravel::validation::Validate)]
+        struct Body {
+            tenant: String,
+        }
+        let Ok(body) = request.json::<Body>() else {
+            return Err(laravel::abort(422));
+        };
+        crate::tenancy::choose(&request, &body.tenant)
+    });
 
     for page in own.iter() {
         let name = page.name;

@@ -131,6 +131,44 @@ async fn preview_conformance(app: Application) {
     run_cases_keeping(&app, "../protocol/conformance/preview.json", true).await;
 }
 
+/// Tenants for the visitor in X-User: bob sees only Beta Labs, everyone else Acme Corp and Beta Labs.
+fn with_tenants() -> Application {
+    let tenants = |request: laravel::http::Request| async move {
+        let beta = larakit::Tenant::new("beta", "Beta Labs");
+        Ok(match request.header("x-user") {
+            Some("bob") => vec![beta],
+            _ => vec![larakit::Tenant::new("acme", "Acme Corp"), beta],
+        })
+    };
+    // Acme has the drafts, Beta the published posts.
+    let posts = app::posts().globally_searchable().query(|request, q| {
+        let status = match larakit::tenant_id(request) {
+            Some("acme") => "draft",
+            Some("beta") => "published",
+            _ => "",
+        };
+        q.filter(app::Post::status.eq(status))
+    });
+    app::configure_with(
+        Panel::new("Larakit", "/admin", |_| true)
+            .plugin(app::stars())
+            .tenancy(tenants)
+            .screen(posts),
+    )
+    .with_middleware(|middleware, _| with_inertia(middleware))
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+/// The tenant chosen with the switcher is kept in the session: pages, records, the JSON endpoints and the search
+/// all show it, and a record of another tenant is not found.
+#[laravel::test(app = with_tenants)]
+async fn tenant_conformance(app: Application) {
+    run_cases_keeping(&app, "../protocol/conformance/tenant.json", true).await;
+}
+
 /// What someone might do to get more than they were given.
 #[laravel::test(app = with_role_screen)]
 async fn attacks(app: Application) {
@@ -1108,11 +1146,13 @@ async fn every_address_asks_can(app: Application) {
         })
         // A plugin's own requests check for themselves.
         .filter(|r| !r.uri.starts_with("/admin/api/plugins/") || r.uri.contains("/pages/"))
-        // The shell, the switch of the previewed role and the catch-alls ask for themselves.
+        // The shell, the switch of the previewed role, the choice of tenant (tenant.json) and the catch-alls ask
+        // for themselves.
         .filter(|r| {
             ![
                 "/admin/embedded",
                 "/admin/preview",
+                "/admin/tenant",
                 "/admin/{*rest}",
                 "/admin/api/{*rest}",
             ]
