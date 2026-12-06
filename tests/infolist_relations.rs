@@ -97,21 +97,27 @@ fn child_posts_resource() -> Resource<app::Post> {
                 Ok(post)
             },
         )
-        .actions([Action::ask(
-            "rename",
-            "Rename",
-            [text_input("title", "Title", nothing).required()],
-            |mut post: app::Post, input: RenameInput| async move {
-                update!(post { title: input.title }).await?;
-                Ok("Renamed.".to_owned())
-            },
-        )
-        .modal_eyebrow("Post Action")
-        .modal_description("Update the post title.")
-        .slide_over()
-        .modal_width("lg")
-        .modal_submit_label("Apply")
-        .modal_cancel_label("Nevermind")])
+        .actions([
+            Action::ask(
+                "rename",
+                "Rename",
+                [text_input("title", "Title", nothing).required()],
+                |mut post: app::Post, input: RenameInput| async move {
+                    update!(post { title: input.title }).await?;
+                    Ok("Renamed.".to_owned())
+                },
+            )
+            .modal_eyebrow("Post Action")
+            .modal_description("Update the post title.")
+            .slide_over()
+            .modal_width("lg")
+            .modal_submit_label("Apply")
+            .modal_cancel_label("Nevermind"),
+            Action::new("whose", "Whose", |_: app::Post| async {
+                // The parent record, inside a request of the child.
+                Ok(larakit::parent_record::<app::User>()?.name)
+            }),
+        ])
         .bulk_actions([
             Bulk::new("publish", "Publish", |items: Vec<app::Post>| async move {
                 let n = items.len();
@@ -165,8 +171,7 @@ fn users_with_infolist_and_relations() -> Resource<app::User> {
                                 .true_icon("check")
                                 .false_icon("x"),
                             icon_entry("badge_icon", "Badge", |_: &app::User| "star")
-                                .tone("warning")
-                                .size(24),
+                                .tone("warning"),
                             image_entry("avatar", "Avatar", |_: &app::User| "/img/a.png")
                                 .round()
                                 .size(48),
@@ -533,6 +538,16 @@ async fn relation_manager_crud_and_cross_parent_isolation(app: Application) {
         .assert_status(201)
         .json();
     let c1_id = created1["id"].as_str().unwrap().to_owned();
+    let whose: Value = app
+        .post(format!(
+            "/admin/api/users/{}/relations/posts/{c1_id}/actions/whose",
+            u1.id
+        ))
+        .json(json!({}))
+        .await
+        .assert_status(200)
+        .json();
+    assert_eq!(whose["message"], "Ada");
 
     let created1b: Value = app
         .post(format!("/admin/api/users/{}/relations/posts", u1.id))

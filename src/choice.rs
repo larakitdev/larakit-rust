@@ -396,7 +396,8 @@ impl<M> Field<M> {
         self
     }
 
-    /// Decides who may add an option. The default is everyone in the panel.
+    /// Decides who may add an option. Only someone who may fill in the field, on the create or the edit form, can
+    /// ever add one; the default lets all of them.
     pub fn allow_creating(
         mut self,
         check: impl Fn(&Request) -> bool + Send + Sync + 'static,

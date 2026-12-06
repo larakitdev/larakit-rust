@@ -1,4 +1,4 @@
-//! Pages of each record, such as its history: `#/posts/7/history`.
+//! Pages of each record, such as its history: `/admin/posts/7/history`.
 
 use std::any::Any;
 use std::sync::Arc;
@@ -28,7 +28,7 @@ pub fn record<M: Clone + 'static>() -> laravel::Result<M> {
 }
 
 impl<M: Model + Clone + Send + Sync + 'static> Resource<M> {
-    /// Gives each record pages of its own, such as its history: `#/posts/7/history`.
+    /// Gives each record pages of its own, such as its history: `/admin/posts/7/history`.
     /// [`Page::new`] creates them, with widgets and buttons, which read the record with
     /// [`record`](crate::record). They are in the ⋮ menu of each row. Their permissions are
     /// `{screen}.page.{name}` and `{screen}.page.{name}.action.{action}`.

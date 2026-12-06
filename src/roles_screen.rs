@@ -1,4 +1,4 @@
-//! Built-in `#/roles` management screen for database-backed roles and permissions.
+//! Built-in `{panel}/roles` management screen for database-backed roles and permissions.
 use std::future::Future;
 use std::sync::{Arc, OnceLock};
 
@@ -51,7 +51,7 @@ impl Default for RolesScreen {
 }
 
 impl RolesScreen {
-    /// Creates the built-in roles management screen at `#/roles`.
+    /// Creates the built-in roles management screen at `{panel}/roles`.
     pub fn new() -> Self {
         Self {
             name: "roles",

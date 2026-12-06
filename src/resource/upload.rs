@@ -220,6 +220,50 @@ fn active(kind: &str) -> bool {
     )
 }
 
+/// The kind and extension of a file, from its contents. Plain text has no signature in its bytes, so a file the
+/// framework can't name is looked at here: UTF-8 with no NUL byte is text, the same kinds the Go package detects.
+fn detect(file: &UploadedFile) -> (String, String) {
+    if let (Some(kind), Some(extension)) = (file.content_type(), file.extension()) {
+        return (kind.to_owned(), extension.to_owned());
+    }
+    let bytes = std::fs::read(file.path()).unwrap_or_default();
+    let (kind, extension) = text_kind(&bytes, file.client_extension().unwrap_or(""));
+    (kind.to_owned(), extension.to_owned())
+}
+
+/// What a file of text is: JSON when it parses as an object or array, CSV or TSV when it is named so, otherwise
+/// `text/plain`. Anything that isn't text is nothing.
+fn text_kind(bytes: &[u8], named: &str) -> (&'static str, &'static str) {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return ("", "");
+    };
+    if text.trim().is_empty() || text.contains('\0') {
+        return ("", "");
+    }
+    let start = text.trim_start();
+    // Markup is a kind a browser runs: named so, it is taken only by a field that names it exactly.
+    if start.starts_with('<') {
+        let lower = start.to_ascii_lowercase();
+        return if lower.contains("<svg") {
+            ("image/svg+xml", "svg")
+        } else if lower.starts_with("<?xml") && !lower.contains("<html") {
+            ("text/xml", "xml")
+        } else {
+            ("text/html", "html")
+        };
+    }
+    if (start.starts_with('{') || start.starts_with('['))
+        && serde_json::from_str::<Value>(text).is_ok()
+    {
+        return ("application/json", "json");
+    }
+    match named.to_ascii_lowercase().as_str() {
+        "csv" => ("text/csv", "csv"),
+        "tsv" => ("text/tab-separated-values", "tsv"),
+        _ => ("text/plain", "txt"),
+    }
+}
+
 fn accepts(kinds: &[&str], detected: &str, extension: &str) -> bool {
     kinds.iter().any(|want| {
         if let Some(family) = want.strip_suffix("/*") {
@@ -370,10 +414,8 @@ async fn store_file(request: &Request, set: &FileSettings, dir: &str) -> laravel
         );
         return Err(invalid("file", &text));
     }
-    let (kind, extension) = (
-        file.content_type().unwrap_or(""),
-        file.extension().unwrap_or(""),
-    );
+    let (kind, extension) = detect(&file);
+    let (kind, extension) = (kind.as_str(), extension.as_str());
     let exactly = set.accept.iter().any(|k| k.eq_ignore_ascii_case(kind));
     if !set.accept.is_empty() && !accepts(&set.accept, kind, extension) || active(kind) && !exactly
     {
@@ -538,4 +580,42 @@ pub(crate) fn check_action_files(request: &Request, fields: &[Field<()>]) -> lar
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{accepts, text_kind};
+
+    #[test]
+    fn text_files_have_a_kind() {
+        assert_eq!(text_kind(b"just text", "txt"), ("text/plain", "txt"));
+        assert_eq!(text_kind(b"just text", "md"), ("text/plain", "txt"));
+        assert_eq!(text_kind(b"a,b\n1,2\n", "CSV"), ("text/csv", "csv"));
+        assert_eq!(
+            text_kind(b" {\"a\": 1}", "txt"),
+            ("application/json", "json")
+        );
+        assert_eq!(text_kind(b"{not json", "json"), ("text/plain", "txt"));
+        assert_eq!(text_kind(b"a\0b", "txt"), ("", ""));
+        assert_eq!(text_kind(&[0xff, 0xfe, 0x00], "txt"), ("", ""));
+        assert_eq!(text_kind(b"", "txt"), ("", ""));
+        // Markup is never plain text.
+        assert_eq!(
+            text_kind(b"<script>alert(1)</script>", "txt"),
+            ("text/html", "html")
+        );
+        assert_eq!(
+            text_kind(b"<?xml version=\"1.0\"?><svg/>", "txt"),
+            ("image/svg+xml", "svg")
+        );
+        assert_eq!(
+            text_kind(b"<?xml version=\"1.0\"?><a/>", "txt"),
+            ("text/xml", "xml")
+        );
+        assert!(super::active(text_kind(b"<p>hi</p>", "txt").0));
+        // A text file is taken by a field that accepts txt, and not by one for pictures.
+        assert!(accepts(&["txt"], "text/plain", "txt"));
+        assert!(accepts(&["text/*"], "text/plain", "txt"));
+        assert!(!accepts(&["image/*", "png"], "text/plain", "txt"));
+    }
 }
