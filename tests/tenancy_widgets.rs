@@ -5,7 +5,7 @@ use larakit::action::{Action, Bulk};
 use larakit::{
     Choice, Page, Panel, Point, Resource, Role, Roles, Series, Stat, Tenant, area_chart,
     area_series, area_series_with_request, custom_widget_with_request, delete_role_for_tenant,
-    give_role_for_tenant, list_roles, list_with_request, nothing, pie_chart,
+    give_role_for_tenant, list_roles_for_tenant, list_with_request, nothing, pie_chart,
     pie_chart_with_request, roles_of_for_tenant, save_role_for_tenant, select_filter,
     stats_with_request, take_role_for_tenant, tenant, tenant_id, text, text_input, widget_filter,
 };
@@ -371,8 +371,8 @@ async fn tenant_scoped_roles_isolate_permissions(app: Application) {
         roles_of_for_tenant(Some("acme"), "alice").await.unwrap(),
         vec!["editor"]
     );
-    assert_eq!(list_roles(Some("acme")).await.unwrap().len(), 1);
-    assert_eq!(list_roles(Some("beta")).await.unwrap().len(), 1);
+    assert_eq!(list_roles_for_tenant(Some("acme")).await.unwrap().len(), 1);
+    assert_eq!(list_roles_for_tenant(Some("beta")).await.unwrap().len(), 1);
 
     // Under "acme", alice sees posts + widget.summary, NOT page.tenant-info/ctx.
     assert_eq!(
@@ -432,8 +432,13 @@ async fn tenant_scoped_roles_isolate_permissions(app: Application) {
     delete_role_for_tenant(Some("acme"), "editor")
         .await
         .unwrap();
-    assert!(list_roles(Some("acme")).await.unwrap().is_empty());
-    assert_eq!(list_roles(Some("beta")).await.unwrap().len(), 1);
+    assert!(
+        list_roles_for_tenant(Some("acme"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(list_roles_for_tenant(Some("beta")).await.unwrap().len(), 1);
 }
 
 #[laravel::test(app = tenanted_roles_app)]

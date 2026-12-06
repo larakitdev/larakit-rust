@@ -83,9 +83,9 @@ pub use resource::{
     record, rich_editor, text, text_input, textarea,
 };
 pub use roles::{
-    Role, Roles, delete_role, delete_role_for_tenant, get_role_for_tenant, give_role,
-    give_role_for_tenant, list_roles, roles_of, roles_of_for_tenant, save_role,
-    save_role_for_tenant, take_role, take_role_for_tenant,
+    Role, Roles, delete_role, delete_role_for_tenant, get_role, get_role_for_tenant, give_role,
+    give_role_for_tenant, list_roles, list_roles_for_tenant, roles_of, roles_of_for_tenant,
+    save_role, save_role_for_tenant, take_role, take_role_for_tenant,
 };
 pub use roles_screen::RolesScreen;
 pub use rolesfield::roles_field;
@@ -422,13 +422,13 @@ impl Panel {
         self
     }
 
-    /// Enables the built-in `#/roles` management screen for database-backed roles and
+    /// Enables the built-in `{panel}/roles` management screen for database-backed roles and
     /// permissions (opt-in).
     pub fn roles_screen(self) -> Self {
         self.roles_screen_with(RolesScreen::new())
     }
 
-    /// Enables the built-in `#/roles` management screen with a custom [`RolesScreen`] config.
+    /// Enables the built-in `{panel}/roles` management screen with a custom [`RolesScreen`] config.
     pub fn roles_screen_with(mut self, screen: RolesScreen) -> Self {
         self.roles_screen = Some(screen);
         self
@@ -921,6 +921,7 @@ impl ServiceProvider for Panel {
             self.login_path().unwrap_or_else(|| "/".into()),
         );
         let logout_href = self.auth.as_ref().and_then(|a| a.logout_path(&self.path));
+        let profile_href = format!("{}/profile", self.path);
         let (logo, logo_dark, icons) = (self.logo, self.logo_dark, self.icons.clone());
         let parts = json!(self.parts);
         let (layout, days) = (self.layout.clone(), self.dates);
@@ -1055,6 +1056,7 @@ impl ServiceProvider for Panel {
                 let plugin_pages = pages.clone();
                 let plugin_page_actions = pages.clone();
                 let logout_href = logout_href.clone();
+                let profile_href = profile_href.clone();
                 let has_roles = roles_screen.is_some();
                 let panel_locale = locale.clone();
                 let (panel_topbar_actions, panel_hooks, panel_gate) =
@@ -1092,7 +1094,7 @@ impl ServiceProvider for Panel {
                     let mut body = json!({
                         "logo": logo, "logoDark": logo_dark, "icons": icons,
                         "locale": locale, "dir": dir, "messages": messages,
-                        "userMenu": profile.then(|| json!({ "label": messages.get("auth.profile").cloned().unwrap_or_else(|| "Profile".into()), "href": "#/profile", "icon": "user" })).into_iter().chain(Link::define(&user_menu, &request)).chain(logout_href.iter().map(|href| json!({ "label": logout_label, "href": href, "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
+                        "userMenu": profile.then(|| json!({ "label": messages.get("auth.profile").cloned().unwrap_or_else(|| "Profile".into()), "href": profile_href, "icon": "user" })).into_iter().chain(Link::define(&user_menu, &request)).chain(logout_href.iter().map(|href| json!({ "label": logout_label, "href": href, "icon": "logout", "post": true }))).collect::<Vec<_>>(), "links": Link::define(&links, &request),
                         "notifications": notifications.as_ref().filter(|n| n.allowed(&request)).map(Notifications::define),
                         "pages": pages,
                         "plugins": plugins,

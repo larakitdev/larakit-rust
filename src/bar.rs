@@ -175,7 +175,8 @@ pub struct Link {
 }
 
 impl Link {
-    /// `href` is a path such as `/profile`, a panel address such as `#/posts`, or starts with `https://`.
+    /// `href` is a path on this site, such as `/admin/posts`, or starts with `https://`. An address of the 0.4 panel
+    /// such as `#/posts` still works: the panel sends it on to its page.
     pub fn new(label: &'static str, href: &'static str) -> Self {
         Self {
             label,
@@ -267,7 +268,7 @@ impl Link {
     pub(crate) fn check(&self, icons: &Icons) -> Result<(), String> {
         if self.label.is_empty() || !good_href(self.href) {
             return Err(format!(
-                "larakit: the link {:?} needs a label, and an address that starts with /, #/ or https://",
+                "larakit: the link {:?} needs a label, and an address that starts with / or https://",
                 self.label
             ));
         }

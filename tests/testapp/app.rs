@@ -570,7 +570,7 @@ fn notifications() -> Notifications {
         body: "Linus published it.".into(),
         icon: "check".into(),
         color: "success".into(),
-        href: "#/posts".into(),
+        href: "/admin/posts".into(),
         at: now,
         read: false,
     };

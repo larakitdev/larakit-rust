@@ -419,8 +419,20 @@ pub async fn roles_of_for_tenant(tenant: Option<&str>, user: &str) -> laravel::R
         .collect()
 }
 
+/// Lists all roles and their permissions of the active tenant inside a tenanted request, or the global ones.
+pub async fn list_roles() -> laravel::Result<Vec<Role>> {
+    let tenant = current_tenant();
+    list_roles_for_tenant(tenant.as_deref()).await
+}
+
+/// Reads one role and its permissions of the active tenant inside a tenanted request, or a global one.
+pub async fn get_role(name: &str) -> laravel::Result<Option<Role>> {
+    let tenant = current_tenant();
+    get_role_for_tenant(tenant.as_deref(), name).await
+}
+
 /// Lists all roles and their permissions within `tenant` (`None` for global).
-pub async fn list_roles(tenant: Option<&str>) -> laravel::Result<Vec<Role>> {
+pub async fn list_roles_for_tenant(tenant: Option<&str>) -> laravel::Result<Vec<Role>> {
     let role_rows = match normalize_tenant(tenant) {
         Some(t) => {
             db::query!(

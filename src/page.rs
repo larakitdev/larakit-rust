@@ -55,7 +55,7 @@ pub struct Page {
 }
 
 impl Page {
-    /// The page's address is `#/{name}`, or `#/{plugin}/{name}` for a plugin's page, whose name
+    /// The page's address is `{panel}/{name}`, or `{panel}/{plugin}/{name}` for a plugin's page, whose name
     /// is in `pages` of the plugin's `larakit.json`.
     pub fn new(name: &'static str, label: &'static str) -> Self {
         Self {

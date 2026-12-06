@@ -1672,6 +1672,11 @@ async fn unreadable_roles_give_nothing(app: Application) {
         .await
         .unwrap();
     larakit::give_role("7", "editor").await.unwrap();
+    // Outside a tenanted request, the global roles.
+    assert_eq!(larakit::list_roles().await.unwrap().len(), 1);
+    let editor = larakit::get_role("editor").await.unwrap().unwrap();
+    assert_eq!(editor.permissions, ["posts.view"]);
+    assert!(larakit::get_role("nobody").await.unwrap().is_none());
     let status = |r: laravel::testing::TestResponse| r.status().as_u16();
     assert_eq!(
         status(app.get("/admin/api/posts").header("x-user", "7").await),
@@ -3497,7 +3502,11 @@ async fn a_password_is_reset_by_email(app: Application) {
             .json(serde_json::json!({ "email": "ada@example.com", "password": password }))
     };
     sign_in("password").await.assert_status(422);
-    sign_in("new-password").await.assert_status(200);
+    let signed = sign_in("new-password").await;
+    signed.assert_status(200);
+    // The user menu opens the profile at its address.
+    let panel = app.get("/admin/api/panel").with_cookies_from(&signed).await;
+    assert_eq!(panel.json()["userMenu"][0]["href"], "/admin/profile");
     // An unknown email gets the same answer, and no email.
     app.post("/admin/api/auth/forgot")
         .json(serde_json::json!({ "email": "nobody@example.com" }))

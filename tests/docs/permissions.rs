@@ -95,7 +95,7 @@ pub mod b01 {
     }
 }
 
-// docs/permissions.md:417
+// docs/permissions.md:425
 pub mod b02 {
     // src/admin.rs
     use larakit::{Panel, Resource, Roles, RolesScreen, text};
@@ -122,7 +122,7 @@ pub mod b02 {
     }
 }
 
-// docs/permissions.md:548
+// docs/permissions.md:556
 pub mod b03 {
     // src/seeders.rs
     use larakit::Role;
