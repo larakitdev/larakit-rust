@@ -68,7 +68,7 @@ pub use infolist::{
 };
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
-use laravel::http::{IntoResponse, Json, Method, Middleware, Next, Request, Response};
+use laravel::http::{IntoResponse, Json, Method, Middleware, Next, Request, Response, StatusCode};
 use laravel::routing::Params;
 use laravel::view::Html;
 pub use layout::{Layout, PARTS};
@@ -256,8 +256,13 @@ impl Middleware for Guard {
         }
         // The panel seen as a role: its permissions, and nothing saved. A JSON request may say the role; the
         // session keeps the one chosen with "See the panel as this role" (POST {panel}/preview).
-        let previewing = match request.header("x-larakit-as").filter(|_| api) {
-            Some(name) => Some(name.to_owned()),
+        let header = request
+            .header("x-larakit-as")
+            .filter(|_| api)
+            .map(str::to_owned);
+        let kept = header.is_none();
+        let previewing = match header {
+            Some(name) => Some(name),
             // Starting or ending a preview, or choosing a tenant (which ends it), is not a change the preview
             // would refuse.
             None if request.path() == format!("{}/preview", self.page)
@@ -288,6 +293,19 @@ impl Middleware for Guard {
                         };
                         self.apply_headers(&mut response, page, api);
                         return Ok(response);
+                    }
+                }
+                // The role is gone, or the visitor no longer holds all of it: the preview ends by itself, as a
+                // tenant that was taken away does, instead of shutting the visitor out of the panel.
+                Err(Err(gone))
+                    if kept
+                        && matches!(
+                            gone.status(),
+                            StatusCode::FORBIDDEN | StatusCode::NOT_FOUND
+                        ) =>
+                {
+                    if let Some(session) = request.extension::<laravel::session::Session>() {
+                        session.forget(roles::PREVIEW_KEY);
                     }
                 }
                 Err(answer) => {

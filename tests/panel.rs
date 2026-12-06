@@ -125,8 +125,49 @@ async fn role_conformance(app: Application) {
     run_cases(&app, "../protocol/conformance/roles.json").await;
 }
 
-/// A role's preview is kept in the session: started and ended at {p}/preview, it holds for every request between.
-#[laravel::test(app = with_role_screen)]
+/// The role screen, with every kind of address that would save: a relation manager, a topbar action and a render
+/// hook's action besides the screens, pages and plugin of the test app.
+fn with_preview() -> Application {
+    let roles = larakit::Roles::new(|request: Request| async move {
+        Ok(request.header("x-user").map(str::to_owned))
+    })
+    .super_admin(|request: Request| async move { Ok(request.header("x-super") == Some("1")) });
+    let posts = larakit::has_many::<app::User, app::Post, _>(
+        "posts",
+        "Posts",
+        "user_id",
+        app::posts(),
+        |_, _| {},
+    );
+    app::configure_with(
+        app::panel(|_| true)
+            .screen(app::users().relations([posts]))
+            .roles(roles)
+            .roles_screen()
+            .topbar_action(larakit::action::Action::new(
+                "ping",
+                "Ping",
+                |_: ()| async { Ok("pong".to_owned()) },
+            ))
+            .render_hook(
+                "topbar.end",
+                larakit::HookItem::action(larakit::action::Action::new(
+                    "purge",
+                    "Purge",
+                    |_: ()| async { Ok("purged".to_owned()) },
+                )),
+            ),
+    )
+    .with_middleware(|middleware, _| with_inertia(middleware))
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+/// A role's preview is kept in the session: started and ended at {p}/preview, it holds for every request between, and
+/// nothing is saved on any address that would save.
+#[laravel::test(app = with_preview)]
 async fn preview_conformance(app: Application) {
     run_cases_keeping(&app, "../protocol/conformance/preview.json", true).await;
 }
@@ -208,6 +249,7 @@ async fn run_cases_keeping(app: &Application, file: &str, keep: bool) {
             "GET" => app.get(&url),
             "POST" => app.post(&url).json(value(&case["body"])),
             "PUT" => app.put(&url).json(value(&case["body"])),
+            "PATCH" => app.patch(&url).json(value(&case["body"])),
             "DELETE" => app.delete(&url),
             other => panic!("{other}"),
         };
