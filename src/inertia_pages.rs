@@ -468,8 +468,8 @@ fn panel_prop(path: &str, mut def: Value) -> Value {
     Value::Object(out)
 }
 
-/// What the browser needs of the panel's plugins: whether each has a ui that draws it, and the parts, bars and hooks it
-/// draws. The embedded UI's script and style stay in `GET {p}/api/panel`.
+/// What the browser needs of the panel's plugins: whether each has a ui that draws it, and the parts, bars and hooks
+/// it draws.
 fn plugins_prop(def: &Value) -> Value {
     let plugins = def["plugins"]
         .as_array()

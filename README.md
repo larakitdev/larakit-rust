@@ -3,7 +3,7 @@
 # Larakit for Rust
 
 Admin panels for [Laravel Rust](https://laravel.com/rust): tables, forms, actions, dashboards, themes, plugins and
-roles, with a polished React UI built into the crate. Your project needs no Node and no build step.
+roles, drawn by `@larakit/react` as Inertia pages in your application's React frontend.
 
 ![A Larakit dashboard](https://raw.githubusercontent.com/larakitdev/larakit/main/docs/images/dashboard.png)
 

@@ -5,8 +5,6 @@
   "protocol": 1,
   "languages": ["go", "rust"],
   "ui": "ui",
-  "script": "plugin.js",
-  "style": "plugin.css",
   "columns": ["stars"],
   "fields": ["stars"],
   "widgets": ["average"],

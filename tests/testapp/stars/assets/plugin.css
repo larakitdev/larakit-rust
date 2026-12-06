@@ -1,9 +1,0 @@
-.stars { color: var(--lk-primary); accent-color: var(--lk-primary); letter-spacing: 0.1em; }
-input.stars { width: 100%; }
-.stars-big { font-size: 1.5rem; }
-.stars-big span { color: var(--lk-text); }
-.stars-page { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; border: 1px solid var(--lk-border); padding: 1.25rem; }
-.stars-page a { text-decoration: underline; }
-.stars-field { display: flex; align-items: center; gap: 1rem; }
-.stars-field input { flex: 1; min-width: 0; }
-.stars-field output { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }

@@ -792,7 +792,7 @@ fn layout() -> Layout {
     layout
 }
 
-/// Try looks without editing code: `LARAKIT_PRESET=ocean LARAKIT_PRIMARY=#7c3aed LARAKIT_STYLESHEET=/css/panel.css`.
+/// Try looks without editing code: `LARAKIT_PRESET=ocean LARAKIT_PRIMARY=#7c3aed`.
 fn theme() -> Theme {
     let mut theme = Theme::default();
     if let Ok(preset) = std::env::var("LARAKIT_PRESET") {
@@ -800,9 +800,6 @@ fn theme() -> Theme {
     }
     if let Ok(color) = std::env::var("LARAKIT_PRIMARY") {
         theme.tokens.insert("primary".into(), color);
-    }
-    if let Ok(css) = std::env::var("LARAKIT_STYLESHEET") {
-        theme.stylesheets.push(css);
     }
     theme
 }

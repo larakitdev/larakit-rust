@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use laravel::container::Registrar;
-use laravel::embed::Embedded;
 use laravel::routing::Router;
 use serde::Deserialize;
 
@@ -25,7 +24,6 @@ type Boot = Arc<dyn Fn(&mut Registrar) + Send + Sync>;
 #[derive(Clone)]
 pub struct Plugin {
     source: &'static str,
-    pub(crate) files: Option<Embedded>,
     pub(crate) screens: Vec<Arc<dyn Screen>>,
     pub(crate) widgets: Vec<Widget>,
     pub(crate) pages: Vec<Page>,
@@ -55,10 +53,12 @@ pub(crate) struct Manifest {
     languages: Vec<String>,
     #[serde(default)]
     pub ui: String,
-    #[serde(default)]
-    pub script: String,
-    #[serde(default)]
-    pub style: String,
+    /// The plain script and style sheet of a plugin for the embedded UI of Larakit 0.4, which a manifest may still
+    /// name: such a plugin is refused.
+    #[serde(default, rename = "script")]
+    old_script: Option<serde_json::Value>,
+    #[serde(default, rename = "style")]
+    old_style: Option<serde_json::Value>,
     #[serde(default)]
     columns: Vec<String>,
     #[serde(default)]
@@ -94,18 +94,11 @@ fn ui_folder(s: &str) -> bool {
         })
 }
 
-fn file_name(s: &str) -> bool {
-    !s.starts_with('.')
-        && s.chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
-}
-
 impl Plugin {
     /// `manifest` is the plugin's `larakit.json`, see `protocol/plugin.schema.json`.
     pub fn new(manifest: &'static str) -> Self {
         Self {
             source: manifest,
-            files: None,
             screens: Vec::new(),
             widgets: Vec::new(),
             pages: Vec::new(),
@@ -113,13 +106,6 @@ impl Plugin {
             routes: None,
             boot: None,
         }
-    }
-
-    /// Sets the directory with the script and style that the manifest names for the embedded UI. A plugin that
-    /// draws with its ui folder needs none.
-    pub fn files(mut self, files: Embedded) -> Self {
-        self.files = Some(files);
-        self
     }
 
     pub fn screen(mut self, screen: impl Screen) -> Self {
@@ -145,7 +131,7 @@ impl Plugin {
     }
 
     /// Adds requests, which only people allowed in the panel can make. Their paths must start
-    /// with the prefix, which is `{panel}/api/plugins/{id}`. Paths below `{prefix}/pages` are Larakit's.
+    /// with the prefix, which is `{panel}/api/plugins/{id}`.
     pub fn routes(mut self, routes: impl Fn(&mut Router, &str) + Send + Sync + 'static) -> Self {
         self.routes = Some(Arc::new(routes));
         self
@@ -194,20 +180,8 @@ impl Plugin {
         if !m.languages.iter().any(|l| l == "rust") {
             return fail("larakit.json does not list rust as a language".into());
         }
-        for file in [&m.script, &m.style] {
-            if file.is_empty() {
-                continue;
-            }
-            if !file_name(file) {
-                return fail(format!("{file:?} is not a file name"));
-            }
-            match &self.files {
-                None => return fail(format!("larakit.json names {file}, but files is not set")),
-                Some(files) if files.get(file).is_none() => {
-                    return fail(format!("the file {file} is missing"));
-                }
-                Some(_) => {}
-            }
+        if m.old_script.is_some() || m.old_style.is_some() {
+            return fail("larakit.json names a script or style, which only the embedded UI of Larakit 0.4 loaded: draw with a ui folder instead (ui in larakit.json)".into());
         }
         if !m.ui.is_empty() && !ui_folder(&m.ui) {
             return fail(format!(
@@ -215,8 +189,8 @@ impl Plugin {
                 m.ui
             ));
         }
-        // What the plugin draws comes with its ui folder (or, until the embedded UI goes, its script).
-        let drawn = !m.ui.is_empty() || !m.script.is_empty();
+        // What the plugin draws comes with its ui folder.
+        let drawn = !m.ui.is_empty();
         let components: Vec<&String> = m
             .columns
             .iter()
