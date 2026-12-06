@@ -633,7 +633,7 @@ fn validation_catches_invalid_links_hooks_actions_and_plugin_manifests() {
             .plugin(no_script)
             .check()
             .unwrap_err()
-            .contains("no npm package")
+            .contains("but no ui")
     );
 
     let bad_hook = Plugin::new(

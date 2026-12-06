@@ -839,11 +839,12 @@ impl ServiceProvider for Panel {
                 .plugins
                 .iter()
                 .filter_map(|p| p.manifest().ok())
-                .filter(|m| !m.npm.is_empty() || !m.script.is_empty())
-                .map(|m| commands::PluginPackage {
+                .filter(|m| !m.ui.is_empty() || !m.script.is_empty())
+                .map(|m| commands::PluginUi {
+                    id: m.id,
                     name: m.name,
                     version: m.version,
-                    npm: m.npm,
+                    ui: !m.ui.is_empty(),
                 })
                 .collect(),
         });
@@ -1110,14 +1111,12 @@ impl ServiceProvider for Panel {
                             };
                             let mut entry = json!({
                                 "id": m.id, "name": m.name, "version": m.version,
+                                "ui": !m.ui.is_empty(),
                                 "script": url(&m.script), "style": url(&m.style),
                                 "replaces": m.replaces, "bars": m.bars,
                             });
                             if !m.hooks.is_empty() {
                                 entry["hooks"] = json!(m.hooks);
-                            }
-                            if !m.npm.is_empty() {
-                                entry["npm"] = json!(m.npm);
                             }
                             entry
                         })

@@ -468,7 +468,7 @@ fn panel_prop(path: &str, mut def: Value) -> Value {
     Value::Object(out)
 }
 
-/// What the browser needs of the panel's plugins: which npm package draws each, and the parts, bars and hooks it
+/// What the browser needs of the panel's plugins: whether each has a ui that draws it, and the parts, bars and hooks it
 /// draws. The embedded UI's script and style stay in `GET {p}/api/panel`.
 fn plugins_prop(def: &Value) -> Value {
     let plugins = def["plugins"]
@@ -476,15 +476,12 @@ fn plugins_prop(def: &Value) -> Value {
         .into_iter()
         .flatten()
         .map(|plugin| {
-            let mut entry = json!({
+            json!({
                 "id": plugin["id"], "name": plugin["name"], "version": plugin["version"],
+                "ui": plugin["ui"].as_bool().unwrap_or(false),
                 "replaces": plugin["replaces"], "bars": plugin["bars"],
                 "hooks": plugin.get("hooks").cloned().unwrap_or_else(|| json!([])),
-            });
-            if let Some(npm) = plugin.get("npm") {
-                entry["npm"] = npm.clone();
-            }
-            entry
+            })
         });
     Value::Array(plugins.collect())
 }
