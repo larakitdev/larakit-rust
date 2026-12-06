@@ -109,7 +109,11 @@ impl<M: Model> ListScreen for Resource<M> {
                 return Err(laravel::abort(403));
             }
             let words = crate::words::of(&request);
-            let message = run_action(found, request, model).await?;
+            // The Inertia address of an action has no `uploads/{field}`: its message is all it answers.
+            let crate::action::Answer::Said(message) = run_action(found, request, model).await?
+            else {
+                return Err(laravel::abort(404));
+            };
             Ok(match words.word(&message) {
                 said if said.is_empty() => words.say("form.done", &[]),
                 said => said,

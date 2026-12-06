@@ -49,6 +49,7 @@ pub(crate) use summaries::{compute_memory_summaries, compute_summaries};
 pub use tabs::Tab;
 pub(crate) use upload::FileSettings;
 pub use upload::file_upload;
+pub(crate) use upload::{action_field, action_files, check_action_files};
 
 pub(crate) const FIELD_TYPES: &[&str] = &[
     "text",

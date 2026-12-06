@@ -146,6 +146,8 @@ pub(crate) struct ActionForm<M> {
     pub icons: Vec<&'static str>,
     pub run: Asked<M>,
     pub check: FormCheck,
+    /// The form's fields: their files go to the action's address, `uploads/{field}`.
+    pub fields: Arc<Vec<crate::resource::Field<()>>>,
 }
 
 /// A named operation on one model.
@@ -418,19 +420,48 @@ impl<M: 'static> Bulk<M> {
     }
 }
 
-/// Checks authorization and runs a single resolved action: 403 when refused.
+/// What an action's address answers: the action's message once it ran, or, at its
+/// `uploads/{field}` and `files/{field}`, a file of its form.
+pub(crate) enum Answer {
+    Said(String),
+    File(laravel::http::Response),
+}
+
+impl Answer {
+    /// The answer as a response, with the message as `said` puts it.
+    pub(crate) fn or_said(self, said: impl FnOnce(String) -> Value) -> laravel::http::Response {
+        use laravel::http::IntoResponse;
+        match self {
+            Answer::Said(message) => laravel::http::Json(said(message)).into_response(),
+            Answer::File(response) => response,
+        }
+    }
+}
+
+/// Checks authorization and runs a single resolved action: 403 when refused. At the action's
+/// `uploads/{field}` and `files/{field}`, it stores or sends a file of its form instead, with the
+/// same checks.
 pub(crate) async fn run_action<M: 'static>(
     action: &Action<M>,
     request: Request,
     model: M,
-) -> laravel::Result<String> {
+) -> laravel::Result<Answer> {
     if !action.allowed(&request, &model) {
         return Err(laravel::abort(403));
     }
-    match &action.form {
+    if let Some(field) = crate::resource::action_field(&request) {
+        let Some(form) = &action.form else {
+            return Err(laravel::abort(404));
+        };
+        return crate::resource::action_files(action.name, &form.fields, &field, &request)
+            .await
+            .map(Answer::File);
+    }
+    let said = match &action.form {
         Some(form) => (form.run)(model, request).await,
         None => (action.run)(&request, model).await,
-    }
+    };
+    said.map(Answer::Said)
 }
 
 /// Finds the action by name, checks it, and runs it: 404 when there is none, 403 when refused.
@@ -440,6 +471,33 @@ pub async fn execute<M: 'static>(
     request: Request,
     model: M,
 ) -> laravel::Result<String> {
+    match answer(actions, name, request, model).await? {
+        Answer::Said(message) => Ok(message),
+        Answer::File(_) => Err(laravel::abort(404)),
+    }
+}
+
+/// Registers where an action runs, and where the files of its form go and are read back. All
+/// three take the same handler, whose parameters end with the field, `None` where the action
+/// runs; [`run_action`] tells them apart.
+#[track_caller]
+pub(crate) fn action_routes<H, T>(route: &mut laravel::routing::Router, at: &str, handler: H)
+where
+    H: laravel::routing::Handler<T> + Clone,
+    T: 'static,
+{
+    route.post(at, handler.clone());
+    route.post(&format!("{at}/uploads/{{field}}"), handler.clone());
+    route.get(&format!("{at}/files/{{field}}"), handler);
+}
+
+/// Finds the action by name and answers its address, as [`run_action`] does.
+pub(crate) async fn answer<M: 'static>(
+    actions: &[Action<M>],
+    name: &str,
+    request: Request,
+    model: M,
+) -> laravel::Result<Answer> {
     let Some(action) = actions.iter().find(|a| a.name == name) else {
         return Err(laravel::abort(404));
     };
@@ -477,7 +535,7 @@ pub(crate) async fn run_panel_action(
     gate: &crate::permission::Gate,
     permission: &str,
     request: Request,
-) -> laravel::Result<Value> {
+) -> laravel::Result<laravel::http::Response> {
     if !crate::permission::allows(gate, &request, permission) {
         return Err(laravel::abort(403));
     }
@@ -487,6 +545,6 @@ pub(crate) async fn run_panel_action(
     if !extra_allowed {
         return Err(laravel::abort(403));
     }
-    let message = run_action(action, request, ()).await?;
-    Ok(json!({ "message": message }))
+    let answer = run_action(action, request, ()).await?;
+    Ok(answer.or_said(|message| json!({ "message": message })))
 }

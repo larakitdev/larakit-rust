@@ -9,7 +9,7 @@ use laravel::model::Model;
 use laravel::routing::{Params, Router};
 use serde_json::{Value, json};
 
-use crate::action::{BoxFuture, execute, run_action};
+use crate::action::{BoxFuture, run_action};
 use crate::permission::{Gate, Permission};
 use crate::resource::Resource;
 
@@ -222,7 +222,16 @@ impl SplitParent for (String, String) {
     }
 }
 
-impl SplitParent for (String, String, String) {
+/// An action's address, whose last parameter is the field at its `uploads/{field}` and
+/// `files/{field}`; [`crate::action::run_action`] reads it from the route.
+impl SplitParent for (String, String, Option<String>) {
+    type Rest = String;
+    fn split_parent(self) -> (String, String) {
+        (self.0, self.1)
+    }
+}
+
+impl SplitParent for (String, String, String, Option<String>) {
     type Rest = (String, String);
     fn split_parent(self) -> (String, (String, String)) {
         (self.0, (self.1, self.2))
@@ -261,22 +270,6 @@ where
     R: IntoResponse + Send + 'static,
 {
     wrap_rel::<P, C, (String, String), F, Fut, R>(parent, child, attach, handler)
-}
-
-fn wrap2<P, C, F, Fut, R>(
-    parent: &Arc<Resource<P>>,
-    child: &Arc<Resource<C>>,
-    attach: Option<&AttachFn<P>>,
-    handler: F,
-) -> impl Fn(Params<(String, String, String)>, Request) -> RelFut<R> + Clone + Send + Sync + 'static
-where
-    P: Model,
-    C: Model,
-    F: Fn(Arc<Resource<C>>, (String, String), Request) -> Fut + Clone + Send + Sync + 'static,
-    Fut: Future<Output = laravel::Result<R>> + Send + 'static,
-    R: IntoResponse + Send + 'static,
-{
-    wrap_rel::<P, C, (String, String, String), F, Fut, R>(parent, child, attach, handler)
 }
 
 fn wrap_rel<P, C, T, F, Fut, R>(
@@ -374,17 +367,23 @@ impl<P: Model, C: Model> RelationOps<P> for RelationImpl<P, C> {
                 s.run_bulk(&action, req).await.map(Json)
             }),
         );
-        route.post(
+        crate::action::action_routes(
+            route,
             &format!("{rel_base}/actions/{{action}}"),
-            wrap1(&parent, c, None, |s, action, req| async move {
-                let exists = s.headers.iter().any(|a| a.name == action);
-                if exists && !s.allows(&req, &format!("action.{action}")) {
-                    return Err(laravel::abort(403));
-                }
-                execute(&s.headers, &action, req, ())
-                    .await
-                    .map(|message| Json(json!({ "message": message })))
-            }),
+            wrap_rel::<P, C, (String, String, Option<String>), _, _, _>(
+                &parent,
+                c,
+                None,
+                |s, action, req| async move {
+                    let exists = s.headers.iter().any(|a| a.name == action);
+                    if exists && !s.allows(&req, &format!("action.{action}")) {
+                        return Err(laravel::abort(403));
+                    }
+                    crate::action::answer(&s.headers, &action, req, ())
+                        .await
+                        .map(|answer| answer.or_said(|message| json!({ "message": message })))
+                },
+            ),
         );
         route.get(
             &format!("{rel_base}/options/{{field}}"),
@@ -455,20 +454,26 @@ impl<P: Model, C: Model> RelationOps<P> for RelationImpl<P, C> {
                 s.patch_cell(&child_id, req).await
             }),
         );
-        route.post(
+        crate::action::action_routes(
+            route,
             &format!("{rel_base}/{{child}}/actions/{{action}}"),
-            wrap2(&parent, c, None, |s, (child_id, action), req| async move {
-                let model = s.found(&req, &child_id).await?;
-                let Some(found) = s.all_actions().find(|a| a.name == action) else {
-                    return Err(laravel::abort(404));
-                };
-                if !s.allows(&req, &format!("action.{action}")) {
-                    return Err(laravel::abort(403));
-                }
-                run_action(found, req, model)
-                    .await
-                    .map(|message| Json(json!({ "message": message })))
-            }),
+            wrap_rel::<P, C, (String, String, String, Option<String>), _, _, _>(
+                &parent,
+                c,
+                None,
+                |s, (child_id, action), req| async move {
+                    let model = s.found(&req, &child_id).await?;
+                    let Some(found) = s.all_actions().find(|a| a.name == action) else {
+                        return Err(laravel::abort(404));
+                    };
+                    if !s.allows(&req, &format!("action.{action}")) {
+                        return Err(laravel::abort(403));
+                    }
+                    run_action(found, req, model)
+                        .await
+                        .map(|answer| answer.or_said(|message| json!({ "message": message })))
+                },
+            ),
         );
     }
 }

@@ -1044,9 +1044,10 @@ impl ServiceProvider for Panel {
                 });
                 let bar_actions = topbar_actions.clone();
                 let bar_gate = gate.clone();
-                route.post(
+                action::action_routes(
+                    route,
                     &format!("{path}/api/topbar/actions/{{action}}"),
-                    move |Params(name): Params<String>, request: Request| {
+                    move |Params((name, _)): Params<(String, Option<String>)>, request: Request| {
                         let actions = bar_actions.clone();
                         let gate = bar_gate.clone();
                         async move {
@@ -1059,21 +1060,19 @@ impl ServiceProvider for Panel {
                                 request,
                             )
                             .await
-                            .map(Json)
                         }
                     },
                 );
                 let hook_map = hooks.clone();
                 let hook_gate = gate.clone();
-                route.post(
+                action::action_routes(
+                    route,
                     &format!("{path}/api/hooks/actions/{{action}}"),
-                    move |Params(name): Params<String>, request: Request| {
+                    move |Params((name, _)): Params<(String, Option<String>)>, request: Request| {
                         let hooks = hook_map.clone();
                         let gate = hook_gate.clone();
                         async move {
-                            hooks::execute_hook_action(&hooks, &gate, &name, request)
-                                .await
-                                .map(Json)
+                            hooks::execute_hook_action(&hooks, &gate, &name, request).await
                         }
                     },
                 );
