@@ -125,6 +125,12 @@ async fn role_conformance(app: Application) {
     run_cases(&app, "../protocol/conformance/roles.json").await;
 }
 
+/// A role's preview is kept in the session: started and ended at {p}/preview, it holds for every request between.
+#[laravel::test(app = with_role_screen)]
+async fn preview_conformance(app: Application) {
+    run_cases_keeping(&app, "../protocol/conformance/preview.json", true).await;
+}
+
 /// What someone might do to get more than they were given.
 #[laravel::test(app = with_role_screen)]
 async fn attacks(app: Application) {
@@ -340,7 +346,7 @@ fn theme_names_match_the_protocol() {
 
 #[laravel::test(app = create)]
 async fn files_have_versioned_addresses(app: Application) {
-    let page = app.get("/admin").await;
+    let page = app.get("/admin/embedded").await;
     assert_eq!(page.header("cache-control"), Some("no-cache"));
     let html = page.text();
     let found: Vec<&str> = html
@@ -845,7 +851,7 @@ fn plugins_are_checked() {
 
 #[laravel::test(app = create)]
 async fn security_headers(app: Application) {
-    let page = app.get("/admin").await;
+    let page = app.get("/admin/embedded").await;
     let csp = page.headers()["content-security-policy"]
         .to_str()
         .unwrap()
@@ -1102,6 +1108,16 @@ async fn every_address_asks_can(app: Application) {
         })
         // A plugin's own requests check for themselves.
         .filter(|r| !r.uri.starts_with("/admin/api/plugins/") || r.uri.contains("/pages/"))
+        // The shell, the switch of the previewed role and the catch-alls ask for themselves.
+        .filter(|r| {
+            ![
+                "/admin/embedded",
+                "/admin/preview",
+                "/admin/{*rest}",
+                "/admin/api/{*rest}",
+            ]
+            .contains(&r.uri.as_str())
+        })
         .map(|r| (r.methods.clone(), fill(&r.uri)))
         .collect();
     let mut checked = 0;
@@ -1109,7 +1125,7 @@ async fn every_address_asks_can(app: Application) {
     for (methods, path) in routes {
         for method in methods {
             let response = match method.as_str() {
-                "GET" => app.get(&path).await,
+                "GET" => app.get(&path).header("accept", "application/json").await,
                 "POST" => app.post(&path).json(body.clone()).await,
                 "PUT" => app.put(&path).json(body.clone()).await,
                 _ => continue,
@@ -1837,7 +1853,7 @@ async fn locales_are_checked_and_served(app: Application) {
             .is_err()
     );
 
-    let html = app.get("/admin?lang=ar").await.text();
+    let html = app.get("/admin/embedded?lang=ar").await.text();
     assert!(
         html.contains(r#"<html lang="ar" dir="rtl""#),
         "missing RTL html attrs: {html}"
@@ -3165,6 +3181,7 @@ laravel::db::migrations!(fn member_migrations = "tests/auth_migrations");
 /// The test panel with its own sign-in page, for members.
 fn signing_in(pages: larakit::AuthPages) -> Application {
     app::configure_with(app::panel_of(|r| larakit::user_id(r).is_some(), false).auth(pages))
+        .with_middleware(|middleware, _| with_inertia(middleware))
         .with_migrations(member_migrations())
         .with_auth(|auth, _| {
             auth.session::<laravel::model::Users<members::Member>>();
@@ -3207,20 +3224,24 @@ async fn auth_conformance(app: Application) {
 async fn guests_go_to_the_sign_in_page(app: Application) {
     seed_members().await;
     app.get("/admin").await.assert_redirect_to("/admin/login");
-    let page = app.get("/admin/login").await;
-    page.assert_status(200)
-        .assert_see_html(r#"data-auth="login""#)
-        .assert_see_html(r#"data-path="/admin""#)
-        .assert_header_contains("content-security-policy", "frame-ancestors 'none'");
+    app.get("/admin/login")
+        .header("x-inertia", "true")
+        .await
+        .assert_inertia()
+        .component("larakit/Auth/Login")
+        .equals("auth.home", "/admin")
+        .equals("auth.login", "/admin/login");
     let signed = app
         .post("/admin/api/auth/login")
         .json(serde_json::json!({ "email": "ada@example.com", "password": "password" }))
         .await;
     signed.assert_status(200);
     app.get("/admin")
+        .header("x-inertia", "true")
         .with_cookies_from(&signed)
         .await
-        .assert_status(200);
+        .assert_inertia()
+        .component("larakit/Dashboard");
     // Signed in, the sign-in page goes to the panel.
     app.get("/admin/login")
         .with_cookies_from(&signed)
@@ -3241,7 +3262,11 @@ fn with_moved_auth() -> Application {
 #[laravel::test(app = with_moved_auth)]
 async fn the_sign_in_page_can_move(app: Application) {
     app.get("/admin").await.assert_redirect_to("/sign-in");
-    app.get("/sign-in").await.assert_status(200);
+    app.get("/sign-in")
+        .header("x-inertia", "true")
+        .await
+        .assert_inertia()
+        .component("larakit/Auth/Login");
     app.get("/admin/api/panel")
         .header("accept", "application/json")
         .await
@@ -3268,13 +3293,19 @@ async fn a_password_is_reset_by_email(app: Application) {
         path.starts_with("/admin/reset-password/") && path.ends_with("?email=ada%40example.com"),
         "{link}"
     );
-    app.get(&path).await.assert_status(200);
     let token = path
         .trim_start_matches("/admin/reset-password/")
         .split('?')
         .next()
         .unwrap()
         .to_owned();
+    app.get(&path)
+        .header("x-inertia", "true")
+        .await
+        .assert_inertia()
+        .component("larakit/Auth/ResetPassword")
+        .equals("email", "ada@example.com")
+        .equals("token", token.as_str());
     let reset = |password: &str| {
         app.post("/admin/api/auth/reset")
             .header("accept", "application/json")

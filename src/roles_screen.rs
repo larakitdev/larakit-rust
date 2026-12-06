@@ -2,7 +2,7 @@
 use std::future::Future;
 use std::sync::{Arc, OnceLock};
 
-use laravel::http::{IntoResponse, Json, Method, Request, Response};
+use laravel::http::{IntoResponse, Json, Request, Response};
 use laravel::routing::{Params, Router};
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
@@ -177,13 +177,6 @@ impl RolesScreen {
         };
         if !self.holds_all(request, &row.permissions) {
             return Err(Err(laravel::abort(403)));
-        }
-        if !matches!(*request.method(), Method::GET | Method::HEAD) {
-            return Err(Ok(Json(
-                json!({ "message": say(request, "roles.previewOnly") }),
-            )
-            .into_response()
-            .with_status(403)));
         }
         let id = request.extension::<Granted>().and_then(|g| g.id.clone());
         Ok(Granted {
@@ -581,6 +574,15 @@ impl Screen for RolesScreen {
         ]
     }
 
+    fn pages(
+        self: Arc<Self>,
+        route: &mut Router,
+        prefix: &str,
+        panel: crate::inertia_pages::Definition,
+    ) {
+        crate::inertia_pages::page_routes(self, route, prefix, panel);
+    }
+
     fn routes(self: Arc<Self>, route: &mut Router, prefix: &str) {
         let base = format!("{prefix}/api/{}", self.name);
         // Every address of the screen is for those who may see it.
@@ -672,5 +674,63 @@ impl Screen for RolesScreen {
         _request: &'a Request,
     ) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<u64>> + Send + 'a>> {
         Box::pin(async { Ok(0) })
+    }
+}
+
+impl crate::inertia_pages::ListScreen for RolesScreen {
+    fn key(&self) -> &'static str {
+        self.name
+    }
+    fn seen(&self, request: &Request) -> laravel::Result<()> {
+        match self.visible(request) {
+            true => Ok(()),
+            false => Err(laravel::abort(403)),
+        }
+    }
+    fn describe(&self, request: &Request) -> Value {
+        Screen::define(self, request)
+    }
+    fn list<'a>(
+        &'a self,
+        request: &'a Request,
+    ) -> crate::inertia_pages::Fut<'a, laravel::Result<Value>> {
+        Box::pin(self.index(request))
+    }
+    fn acts(&self) -> bool {
+        true
+    }
+    fn act(
+        &self,
+        request: Request,
+        id: String,
+        action: String,
+    ) -> crate::inertia_pages::Fut<'_, laravel::Result<String>> {
+        Box::pin(async move {
+            let said = RolesScreen::act(self, &request, &id, &action).await?;
+            Ok(said["message"].as_str().unwrap_or_default().to_owned())
+        })
+    }
+    fn forms(&self) -> bool {
+        true
+    }
+    fn may_create(&self, request: &Request) -> bool {
+        self.may(request, "create")
+    }
+    fn record<'a>(
+        &'a self,
+        request: &'a Request,
+        id: &'a str,
+    ) -> crate::inertia_pages::Fut<'a, laravel::Result<Value>> {
+        Box::pin(self.show(request, id))
+    }
+    fn create(&self, request: Request) -> crate::inertia_pages::Fut<'_, laravel::Result<Response>> {
+        Box::pin(self.store(request))
+    }
+    fn update(
+        &self,
+        id: String,
+        request: Request,
+    ) -> crate::inertia_pages::Fut<'_, laravel::Result<Response>> {
+        Box::pin(async move { RolesScreen::update(self, &id, request).await })
     }
 }

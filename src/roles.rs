@@ -560,3 +560,8 @@ pub(crate) async fn permissions_of(id: i64) -> laravel::Result<Vec<String>> {
         .map(|row| row.try_get::<String>("permission"))
         .collect()
 }
+
+/// Where the session keeps the role whose eyes the panel is seen through. The Roles screen's "See the panel as this
+/// role" puts it there (`POST {panel}/preview`), so a reload, a new tab or a plain link sees the panel the same way;
+/// ending the preview (`DELETE {panel}/preview`) takes it away.
+pub(crate) const PREVIEW_KEY: &str = "larakit.preview";

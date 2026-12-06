@@ -67,7 +67,7 @@ pub use infolist::{
 };
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
-use laravel::http::{IntoResponse, Json, Middleware, Next, Request, Response};
+use laravel::http::{IntoResponse, Json, Method, Middleware, Next, Request, Response};
 use laravel::routing::Params;
 use laravel::view::Html;
 pub use layout::{Layout, PARTS};
@@ -215,8 +215,8 @@ impl Middleware for Guard {
             .insert(words::Words(Some(Arc::new(messages))));
         let (api, page) = (
             request.path().starts_with(&*self.api),
-            // The router takes "/admin/" for "/admin", so the page keeps its policy there too.
-            request.path().trim_end_matches('/') == &*self.page,
+            // The embedded panel's page keeps its policy until it is removed.
+            request.path().trim_end_matches('/') == format!("{}/embedded", self.page),
         );
         if !(self.access)(&request) {
             // Signed in, but `access` says no: the sign-in page would only send them back.
@@ -253,18 +253,35 @@ impl Middleware for Guard {
         if let Some(screen) = &self.roles_screen {
             request.extensions_mut().insert(screen.clone());
         }
-        // The panel seen as a role: its permissions, and nothing saved.
-        if let (true, Some(_), Some(name)) = (
-            api,
-            &self.roles,
-            request.header("x-larakit-as").map(str::to_owned),
-        ) {
+        // The panel seen as a role: its permissions, and nothing saved. A JSON request may say the role; the
+        // session keeps the one chosen with "See the panel as this role" (POST {panel}/preview).
+        let previewing = match request.header("x-larakit-as").filter(|_| api) {
+            Some(name) => Some(name.to_owned()),
+            None if request.path() == format!("{}/preview", self.page) => None,
+            None => request
+                .extension::<laravel::session::Session>()
+                .and_then(|s| s.get::<String>(roles::PREVIEW_KEY)),
+        };
+        if let (Some(_), Some(name)) = (&self.roles, previewing) {
             let Some(screen) = &self.roles_screen else {
                 return Err(laravel::abort(403));
             };
             match screen.preview(&request, &name).await {
                 Ok(as_role) => {
                     request.extensions_mut().insert(as_role);
+                    if !matches!(*request.method(), Method::GET | Method::HEAD) {
+                        let message = words::say(&request, "roles.previewOnly");
+                        let mut response = if api {
+                            Json(json!({ "message": message }))
+                                .into_response()
+                                .with_status(403)
+                        } else {
+                            inertia_pages::flash("danger", message)?;
+                            laravel::http::Redirect::back().status(303).into_response()
+                        };
+                        self.apply_headers(&mut response, page, api);
+                        return Ok(response);
+                    }
                 }
                 Err(answer) => {
                     let mut response = answer?;
@@ -962,8 +979,6 @@ impl ServiceProvider for Panel {
                     theme: serde_json::to_value(&auth_theme).unwrap_or_default(),
                     logo,
                     logo_dark,
-                    favicon: favicon.clone(),
-                    delay: layout.loading_delay,
                     locale: auth_locale.clone(),
                 });
             }
@@ -977,11 +992,14 @@ impl ServiceProvider for Panel {
                     }
                 });
             }
+            // An address under the API that no handler answers is not found, for a guest too.
+            route.any(&format!("{path}/api/{{*rest}}"), |_: Request| async { Err::<Response, _>(laravel::abort(404)) });
             route.middleware(guard).group(|route| {
                 let title = name.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
                 let root = path.clone();
                 let (shell_locale, delay) = (locale.clone(), layout.loading_delay);
-                route.get(&path, move |request: Request| {
+                // The embedded panel stays at an address of its own until it is removed (0.5).
+                route.get(&format!("{path}/embedded"), move |request: Request| {
                     let (title, path, icon) = (title.clone(), root.clone(), favicon.clone());
                     let (_, lang, dir, _) = shell_locale.resolve(Some(&request));
                     async move {
@@ -1076,6 +1094,7 @@ impl ServiceProvider for Panel {
                 );
                 let (name, theme, layout, all) = (name.clone(), theme.clone(), layout.clone(), screens.clone());
                 let listed = own.clone();
+                let plugin_pages = pages.clone();
                 let (signs_out, base) = (logout.is_some(), path.clone());
                 let has_roles = roles_screen.is_some();
                 let panel_locale = locale.clone();
@@ -1187,9 +1206,8 @@ impl ServiceProvider for Panel {
                 if let Some(pages) = auth_pages.as_ref().filter(|a| !a.no_profile) {
                     profile_routes(route, pages, &path);
                 }
-                for screen in screens {
+                for screen in &screens {
                     screen.clone().routes(route, &path);
-                    screen.pages(route, &path, define.clone());
                 }
                 for page in own.iter() {
                     page.routes(route, &path);
@@ -1197,6 +1215,16 @@ impl ServiceProvider for Panel {
                 for (routes, prefix) in plugin_routes {
                     routes(route, &prefix);
                 }
+                // The Inertia pages, whose 403, 404 and 500 are the panel's own page.
+                let errors = inertia_pages::ErrorPages { path: path.as_str().into(), panel: Some(define.clone()) };
+                route.middleware(errors).group(|route| {
+                    inertia_pages::panel_routes(route, &path, define.clone(), &own, &plugin_pages, auth_pages.as_ref().is_some_and(|a| !a.no_profile), roles_screen.clone());
+                    for screen in &screens {
+                        screen.clone().pages(route, &path, define.clone());
+                    }
+                    // Any other address in the panel is not found.
+                    route.any(&format!("{path}/{{*rest}}"), |_: Request| async { Err::<Response, _>(laravel::abort(404)) });
+                });
             });
         });
     }
@@ -1219,8 +1247,6 @@ struct AuthLook {
     theme: serde_json::Value,
     logo: &'static str,
     logo_dark: &'static str,
-    favicon: String,
-    delay: u32,
     locale: locale::LocaleConfig,
 }
 
@@ -1236,78 +1262,68 @@ fn auth_routes(
     let speak = auth::Speak(look.locale.clone());
     let path = path.to_owned();
     route.middleware(speak).group(|route| {
+        let reset = !pages.no_reset;
+        let info = {
+            let (look, home, login) = (look.clone(), path.clone(), login.clone());
+            Arc::new(move |request: &Request| {
+                let (locale, _, dir, messages) = look.locale.resolve(Some(request));
+                json!({
+                    "protocol": 1, "name": look.name, "logo": look.logo, "logoDark": look.logo_dark,
+                    "theme": look.theme, "locale": locale, "dir": dir, "messages": messages,
+                    "login": login, "home": home, "reset": reset,
+                })
+            })
+        };
         let page = |kind: &'static str| {
-            let (look, home) = (look.clone(), path.clone());
+            let (info, home) = (info.clone(), path.clone());
             move |request: Request| {
-                let (look, home) = (look.clone(), home.clone());
+                let (info, home) = (info.clone(), home.clone());
                 async move {
                     if kind == "login" && AuthPages::signed_in(&request).await {
                         return laravel::http::Redirect::to(&home).into_response();
                     }
-                    let (_, lang, dir, messages) = look.locale.resolve(Some(&request));
-                    let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
-                    let title = format!(
-                        "{} · {}",
-                        escape(messages.get(match kind { "forgot" => "auth.forgotTitle", "reset" => "auth.resetTitle", _ => "auth.signIn" }).map_or("Sign in", String::as_str)),
-                        escape(&look.name)
-                    );
-                    let (style, script) = (asset("larakit", "style.css"), asset("larakit", "app.js"));
-                    let mut response = Html::raw(format!(
-                        r#"<!doctype html><html lang="{lang}" dir="{dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>{icon}<link rel="stylesheet" href="{style}"></head><body><div id="larakit" data-path="{home}" data-auth="{kind}" data-loading-delay="{delay}"></div><script type="module" src="{script}"></script></body></html>"#,
-                        icon = look.favicon,
-                        delay = look.delay,
-                    ))
-                    .into_response();
-                    let headers = response.headers_mut();
-                    for (name, value) in [
-                        ("cache-control", "no-store"),
-                        ("content-security-policy", CSP),
-                        ("x-frame-options", "DENY"),
-                        ("referrer-policy", "same-origin"),
-                        ("x-content-type-options", "nosniff"),
-                    ] {
-                        if let Ok(value) = value.parse() {
-                            headers.insert(name, value);
-                        }
-                    }
-                    response
+                    inertia_pages::auth_page(kind, info(&request), &request)
+                        .with_header("cache-control", "no-store")
                 }
             }
         };
         route.get(&login, page("login"));
-        let (defined, home, reset) = (look.clone(), path.clone(), !pages.no_reset);
-        let signed = login.clone();
+        let defined = info.clone();
         route.get(&format!("{path}/api/auth"), move |request: Request| {
-            let (look, home, login) = (defined.clone(), home.clone(), signed.clone());
+            let info = defined.clone();
             async move {
-                let (locale, _, dir, messages) = look.locale.resolve(Some(&request));
-                Json(json!({
-                    "protocol": 1, "name": look.name, "logo": look.logo, "logoDark": look.logo_dark,
-                    "theme": look.theme, "locale": locale, "dir": dir, "messages": messages,
-                    "login": login, "home": home, "reset": reset,
-                }))
-                .into_response()
-                .with_header("cache-control", "no-store")
+                Json(info(&request))
+                    .into_response()
+                    .with_header("cache-control", "no-store")
             }
         });
         let (signs, home) = (pages.clone(), path.clone());
-        route.post(&format!("{path}/api/auth/login"), move |request: Request| {
-            let (pages, home) = (signs.clone(), home.clone());
-            async move { pages.sign_in(&home, request).await }
-        });
+        route.post(
+            &format!("{path}/api/auth/login"),
+            move |request: Request| {
+                let (pages, home) = (signs.clone(), home.clone());
+                async move { pages.sign_in(&home, request).await }
+            },
+        );
         if !pages.no_reset {
             route.get(&format!("{path}/forgot-password"), page("forgot"));
             route.get(&format!("{path}/reset-password/{{token}}"), page("reset"));
             let (asks, home) = (pages.clone(), path.clone());
-            route.post(&format!("{path}/api/auth/forgot"), move |request: Request| {
-                let (pages, home) = (asks.clone(), home.clone());
-                async move { pages.forgot(&home, request).await }
-            });
+            route.post(
+                &format!("{path}/api/auth/forgot"),
+                move |request: Request| {
+                    let (pages, home) = (asks.clone(), home.clone());
+                    async move { pages.forgot(&home, request).await }
+                },
+            );
             let (resets, home) = (pages.clone(), path.clone());
-            route.post(&format!("{path}/api/auth/reset"), move |request: Request| {
-                let (pages, home) = (resets.clone(), home.clone());
-                async move { pages.reset(&home, request).await.map(Json) }
-            });
+            route.post(
+                &format!("{path}/api/auth/reset"),
+                move |request: Request| {
+                    let (pages, home) = (resets.clone(), home.clone());
+                    async move { pages.reset(&home, request).await.map(Json) }
+                },
+            );
         }
     });
 }
