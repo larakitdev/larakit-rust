@@ -36,3 +36,12 @@ boon = "0.6.1"
 [[example]]
 name = "testapp"
 path = "tests/testapp/run.rs"
+
+# Tests and clippy build everything with full debug info, which grew target/ to tens of GB across runs.
+# Line tables keep file:line in panics and backtraces at a fraction of the size.
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies are not debugged here: no debug info for them at all.
+[profile.dev.package."*"]
+debug = false
