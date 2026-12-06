@@ -252,7 +252,7 @@ impl<M> Entry<M> {
         self.set("tooltip", text)
     }
 
-    /// Maps values to badge or icon tones.
+    /// Maps values to tones, on a badge, an icon or a true-or-false entry (`"true"`, `"false"`).
     pub fn colors(
         mut self,
         colors: impl IntoIterator<Item = (&'static str, &'static str)>,
@@ -261,7 +261,7 @@ impl<M> Entry<M> {
         self
     }
 
-    /// Maps raw values to display labels.
+    /// Maps raw values to display labels, on a badge, an icon or a true-or-false entry.
     pub fn labels(
         mut self,
         labels: impl IntoIterator<Item = (&'static str, &'static str)>,
@@ -275,7 +275,7 @@ impl<M> Entry<M> {
         self.set("round", true)
     }
 
-    /// Sets the image or icon size in pixels.
+    /// Sets the height of an image in pixels.
     pub fn size(self, pixels: u32) -> Self {
         self.set("size", pixels)
     }
@@ -291,9 +291,9 @@ impl<M> Entry<M> {
         self.set("iconColor", color)
     }
 
-    /// Sets the tone color of the entry.
+    /// Sets the color of a badge or an icon entry.
     pub fn tone(self, color: &'static str) -> Self {
-        self.set("tone", color)
+        self.set("color", color)
     }
 
     /// How many columns of the surrounding grid the entry spans (1 to 12).
@@ -311,7 +311,7 @@ impl<M> Entry<M> {
         self.set("columns", n)
     }
 
-    /// Renders a list of text values as bullet points.
+    /// Renders a list of values of a text or badge entry as bullet points.
     pub fn bulleted(self) -> Self {
         self.set("bulleted", true)
     }
@@ -401,30 +401,33 @@ impl<M> Entry<M> {
         if self.kind != "image" && l.contains_key("round") {
             return fail("only an image entry can be round");
         }
-        if !["image", "icon"].contains(&self.kind) && l.contains_key("size") {
-            return fail("only an image or icon entry can have a size");
+        if self.kind != "image" && l.contains_key("size") {
+            return fail("only an image entry can have a size");
         }
         if l.contains_key("format") && !["text", "badge"].contains(&self.kind) {
             return fail("only a text or badge entry has a format");
         }
-        if !self.colors.is_empty() && !["badge", "icon"].contains(&self.kind) {
-            return fail("only a badge or icon entry has colors");
+        if !self.colors.is_empty() && !["badge", "icon", "boolean"].contains(&self.kind) {
+            return fail("only a badge, icon, or boolean entry has colors");
         }
-        if !self.labels.is_empty() && !["badge", "boolean"].contains(&self.kind) {
-            return fail("only a badge or boolean entry has labels");
+        if !self.labels.is_empty() && !["badge", "icon", "boolean"].contains(&self.kind) {
+            return fail("only a badge, icon, or boolean entry has labels");
         }
-        if l.contains_key("bulleted") && self.kind != "text" {
-            return fail("only a text entry can be bulleted");
+        if l.contains_key("color") && !["badge", "icon"].contains(&self.kind) {
+            return fail("only a badge or icon entry has a tone");
+        }
+        if l.contains_key("bulleted") && !["text", "badge"].contains(&self.kind) {
+            return fail("only a text or badge entry can be bulleted");
         }
         if (!self.true_icon.is_empty() || !self.false_icon.is_empty()) && self.kind != "boolean" {
-            return fail("only a boolean entry has true_icon or false_icon");
+            return fail("only a boolean entry has a true or false icon");
         }
         for color in self
             .colors
             .values()
             .copied()
             .chain(l.get("iconColor").and_then(Value::as_str))
-            .chain(l.get("tone").and_then(Value::as_str))
+            .chain(l.get("color").and_then(Value::as_str))
         {
             if !TONES.contains(&color) {
                 return fail(&format!("there is no color {color:?}"));
@@ -482,11 +485,14 @@ impl<M> Entry<M> {
         if !self.icon.is_empty() {
             look.insert("icon".into(), json!(self.icon));
         }
-        if !self.true_icon.is_empty() {
-            look.insert("trueIcon".into(), json!(self.true_icon));
+        let mut icons = Map::new();
+        for (on, icon) in [("true", self.true_icon), ("false", self.false_icon)] {
+            if !icon.is_empty() {
+                icons.insert(on.into(), json!(icon));
+            }
         }
-        if !self.false_icon.is_empty() {
-            look.insert("falseIcon".into(), json!(self.false_icon));
+        if !icons.is_empty() {
+            look.insert("icons".into(), Value::Object(icons));
         }
         if let Some(sub) = &self.entries {
             let defined: Vec<Value> = sub
@@ -494,7 +500,7 @@ impl<M> Entry<M> {
                 .filter(|e| e.seen(request))
                 .map(|e| e.define(request))
                 .collect();
-            look.insert("entries".into(), Value::Array(defined));
+            look.insert("fields".into(), Value::Array(defined));
         }
         if !look.is_empty() {
             v["look"] = Value::Object(look);

@@ -1078,6 +1078,18 @@ impl<M: Model> Screen for Resource<M> {
         self.check_pages()?;
         for c in &self.columns {
             c.check()?;
+            // The database counts a summary, so its column is the model's, or a joined one.
+            if !c.summaries.is_empty()
+                && !c.key.contains('.')
+                && !M::META.columns.iter().any(|f| f.name == c.key)
+            {
+                return Err(format!(
+                    "larakit: column {}: {} has no column {:?} to summarize",
+                    c.key,
+                    M::META.name,
+                    c.key
+                ));
+            }
         }
         for f in &self.fields {
             f.choosing.check(f.key, f.kind)?;
