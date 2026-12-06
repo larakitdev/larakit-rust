@@ -330,5 +330,7 @@
   "auth.currentWrong": "ئەمە وشەی نهێنی ئێستای تۆ نییە.",
   "auth.passwordSaved": "وشەی نهێنییەکەت گۆڕدرا.",
   "auth.showPassword": "پیشاندانی وشەی نهێنی",
-  "auth.hidePassword": "شاردنەوەی وشەی نهێنی"
+  "auth.hidePassword": "شاردنەوەی وشەی نهێنی",
+  "page.serverError": "Li ser serverê tiştek çewt çû. Ji kerema xwe dîsa biceribîne.",
+  "page.sessionExpired": "Danişîna te qediya. Rûpelê ji nû ve bar bike û dîsa biceribîne."
 }

@@ -330,5 +330,7 @@
   "auth.currentWrong": "Ky nuk është fjalëkalimi juaj aktual.",
   "auth.passwordSaved": "Fjalëkalimi juaj u ndryshua.",
   "auth.showPassword": "Shfaq fjalëkalimin",
-  "auth.hidePassword": "Fshih fjalëkalimin"
+  "auth.hidePassword": "Fshih fjalëkalimin",
+  "page.serverError": "Diçka shkoi keq në server. Ju lutemi provoni përsëri.",
+  "page.sessionExpired": "Sesioni juaj ka skaduar. Ringarkoni faqen dhe provoni përsëri."
 }

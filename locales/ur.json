@@ -330,5 +330,7 @@
   "auth.currentWrong": "یہ آپ کا موجودہ پاس ورڈ نہیں ہے۔",
   "auth.passwordSaved": "آپ کا پاس ورڈ تبدیل ہو گیا ہے۔",
   "auth.showPassword": "پاس ورڈ دکھائیں",
-  "auth.hidePassword": "پاس ورڈ چھپائیں"
+  "auth.hidePassword": "پاس ورڈ چھپائیں",
+  "page.serverError": "سرور پر کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
+  "page.sessionExpired": "آپ کا سیشن ختم ہو گیا ہے۔ صفحہ دوبارہ لوڈ کریں اور پھر کوشش کریں۔"
 }

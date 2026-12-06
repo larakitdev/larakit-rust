@@ -330,5 +330,7 @@
   "auth.currentWrong": "Ovo nije vaša trenutačna lozinka.",
   "auth.passwordSaved": "Lozinka je promijenjena.",
   "auth.showPassword": "Prikaži lozinku",
-  "auth.hidePassword": "Sakrij lozinku"
+  "auth.hidePassword": "Sakrij lozinku",
+  "page.serverError": "Nešto je pošlo po zlu na poslužitelju. Pokušajte ponovno.",
+  "page.sessionExpired": "Vaša je sesija istekla. Ponovno učitajte stranicu i pokušajte ponovno."
 }

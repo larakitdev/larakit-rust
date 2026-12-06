@@ -330,5 +330,7 @@
   "auth.currentWrong": "Ez nem a jelenlegi jelszava.",
   "auth.passwordSaved": "A jelszava megváltozott.",
   "auth.showPassword": "Jelszó megjelenítése",
-  "auth.hidePassword": "Jelszó elrejtése"
+  "auth.hidePassword": "Jelszó elrejtése",
+  "page.serverError": "Hiba történt a szerveren. Kérjük, próbálja újra.",
+  "page.sessionExpired": "A munkamenet lejárt. Töltse be újra az oldalt, és próbálja újra."
 }

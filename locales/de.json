@@ -330,5 +330,7 @@
   "auth.currentWrong": "Das ist nicht Ihr aktuelles Passwort.",
   "auth.passwordSaved": "Ihr Passwort wurde geändert.",
   "auth.showPassword": "Passwort anzeigen",
-  "auth.hidePassword": "Passwort verbergen"
+  "auth.hidePassword": "Passwort verbergen",
+  "page.serverError": "Auf dem Server ist etwas schiefgelaufen. Bitte versuchen Sie es erneut.",
+  "page.sessionExpired": "Ihre Sitzung ist abgelaufen. Laden Sie die Seite neu und versuchen Sie es erneut."
 }

@@ -330,5 +330,7 @@
   "auth.currentWrong": "Αυτός δεν είναι ο τρέχων κωδικός σας.",
   "auth.passwordSaved": "Ο κωδικός σας άλλαξε.",
   "auth.showPassword": "Εμφάνιση κωδικού",
-  "auth.hidePassword": "Απόκρυψη κωδικού"
+  "auth.hidePassword": "Απόκρυψη κωδικού",
+  "page.serverError": "Κάτι πήγε στραβά στον διακομιστή. Δοκιμάστε ξανά.",
+  "page.sessionExpired": "Η συνεδρία σας έληξε. Φορτώστε ξανά τη σελίδα και δοκιμάστε ξανά."
 }

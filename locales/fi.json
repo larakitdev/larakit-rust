@@ -330,5 +330,7 @@
   "auth.currentWrong": "Tämä ei ole nykyinen salasanasi.",
   "auth.passwordSaved": "Salasanasi on vaihdettu.",
   "auth.showPassword": "Näytä salasana",
-  "auth.hidePassword": "Piilota salasana"
+  "auth.hidePassword": "Piilota salasana",
+  "page.serverError": "Palvelimella tapahtui virhe. Yritä uudelleen.",
+  "page.sessionExpired": "Istuntosi on vanhentunut. Lataa sivu uudelleen ja yritä uudelleen."
 }

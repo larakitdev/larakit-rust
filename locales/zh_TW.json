@@ -330,5 +330,7 @@
   "auth.currentWrong": "這不是您目前的密碼。",
   "auth.passwordSaved": "密碼已變更。",
   "auth.showPassword": "顯示密碼",
-  "auth.hidePassword": "隱藏密碼"
+  "auth.hidePassword": "隱藏密碼",
+  "page.serverError": "伺服器發生問題。請再試一次。",
+  "page.sessionExpired": "您的工作階段已過期。請重新載入頁面後再試一次。"
 }

@@ -330,5 +330,7 @@
   "auth.currentWrong": "Det er ikke din nuværende adgangskode.",
   "auth.passwordSaved": "Din adgangskode er ændret.",
   "auth.showPassword": "Vis adgangskode",
-  "auth.hidePassword": "Skjul adgangskode"
+  "auth.hidePassword": "Skjul adgangskode",
+  "page.serverError": "Noget gik galt på serveren. Prøv igen.",
+  "page.sessionExpired": "Din session er udløbet. Genindlæs siden, og prøv igen."
 }

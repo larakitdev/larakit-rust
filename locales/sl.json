@@ -330,5 +330,7 @@
   "auth.currentWrong": "To ni vaše trenutno geslo.",
   "auth.passwordSaved": "Vaše geslo je spremenjeno.",
   "auth.showPassword": "Pokaži geslo",
-  "auth.hidePassword": "Skrij geslo"
+  "auth.hidePassword": "Skrij geslo",
+  "page.serverError": "Na strežniku je prišlo do napake. Poskusite znova.",
+  "page.sessionExpired": "Vaša seja je potekla. Znova naložite stran in poskusite znova."
 }

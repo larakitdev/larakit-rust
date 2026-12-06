@@ -330,5 +330,7 @@
   "auth.currentWrong": "See ei ole sinu praegune parool.",
   "auth.passwordSaved": "Sinu parool on muudetud.",
   "auth.showPassword": "Näita parooli",
-  "auth.hidePassword": "Peida parool"
+  "auth.hidePassword": "Peida parool",
+  "page.serverError": "Serveris läks midagi valesti. Proovige uuesti.",
+  "page.sessionExpired": "Teie seanss on aegunud. Laadige leht uuesti ja proovige uuesti."
 }

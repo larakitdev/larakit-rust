@@ -330,5 +330,7 @@
   "auth.currentWrong": "Hau ez da zure uneko pasahitza.",
   "auth.passwordSaved": "Zure pasahitza aldatu da.",
   "auth.showPassword": "Erakutsi pasahitza",
-  "auth.hidePassword": "Ezkutatu pasahitza"
+  "auth.hidePassword": "Ezkutatu pasahitza",
+  "page.serverError": "Zerbaitek huts egin du zerbitzarian. Saiatu berriro.",
+  "page.sessionExpired": "Saioa iraungi da. Kargatu berriro orria eta saiatu berriro."
 }

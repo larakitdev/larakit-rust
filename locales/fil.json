@@ -330,5 +330,7 @@
   "auth.currentWrong": "Hindi ito ang kasalukuyan mong password.",
   "auth.passwordSaved": "Napalitan na ang iyong password.",
   "auth.showPassword": "Ipakita ang password",
-  "auth.hidePassword": "Itago ang password"
+  "auth.hidePassword": "Itago ang password",
+  "page.serverError": "May nagkaproblema sa server. Pakisubukang muli.",
+  "page.sessionExpired": "Nag-expire na ang iyong session. I-reload ang pahina at subukang muli."
 }

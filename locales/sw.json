@@ -330,5 +330,7 @@
   "auth.currentWrong": "Hili si nenosiri lako la sasa.",
   "auth.passwordSaved": "Nenosiri lako limebadilishwa.",
   "auth.showPassword": "Onyesha nenosiri",
-  "auth.hidePassword": "Ficha nenosiri"
+  "auth.hidePassword": "Ficha nenosiri",
+  "page.serverError": "Hitilafu imetokea kwenye seva. Tafadhali jaribu tena.",
+  "page.sessionExpired": "Kipindi chako kimeisha. Pakia upya ukurasa na ujaribu tena."
 }

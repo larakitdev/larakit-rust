@@ -330,5 +330,7 @@
   "auth.currentWrong": "Aceasta nu este parola dvs. actuală.",
   "auth.passwordSaved": "Parola a fost schimbată.",
   "auth.showPassword": "Afișează parola",
-  "auth.hidePassword": "Ascunde parola"
+  "auth.hidePassword": "Ascunde parola",
+  "page.serverError": "Ceva nu a mers bine pe server. Vă rugăm să încercați din nou.",
+  "page.sessionExpired": "Sesiunea a expirat. Reîncărcați pagina și încercați din nou."
 }

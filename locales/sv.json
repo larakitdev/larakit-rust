@@ -330,5 +330,7 @@
   "auth.currentWrong": "Det här är inte ditt nuvarande lösenord.",
   "auth.passwordSaved": "Ditt lösenord har ändrats.",
   "auth.showPassword": "Visa lösenord",
-  "auth.hidePassword": "Dölj lösenord"
+  "auth.hidePassword": "Dölj lösenord",
+  "page.serverError": "Något gick fel på servern. Försök igen.",
+  "page.sessionExpired": "Din session har gått ut. Ladda om sidan och försök igen."
 }

@@ -330,5 +330,7 @@
   "auth.currentWrong": "ይህ የአሁኑ የይለፍ ቃልዎ አይደለም።",
   "auth.passwordSaved": "የይለፍ ቃልዎ ተቀይሯል።",
   "auth.showPassword": "የይለፍ ቃል አሳይ",
-  "auth.hidePassword": "የይለፍ ቃል ደብቅ"
+  "auth.hidePassword": "የይለፍ ቃል ደብቅ",
+  "page.serverError": "በአገልጋዩ ላይ የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
+  "page.sessionExpired": "ክፍለ ጊዜዎ አብቅቷል። ገጹን እንደገና ይጫኑ እና እንደገና ይሞክሩ።"
 }

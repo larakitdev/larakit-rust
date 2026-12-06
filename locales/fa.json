@@ -330,5 +330,7 @@
   "auth.currentWrong": "این گذرواژه فعلی شما نیست.",
   "auth.passwordSaved": "گذرواژه شما تغییر کرد.",
   "auth.showPassword": "نمایش گذرواژه",
-  "auth.hidePassword": "پنهان کردن گذرواژه"
+  "auth.hidePassword": "پنهان کردن گذرواژه",
+  "page.serverError": "مشکلی در سرور پیش آمد. لطفاً دوباره تلاش کنید.",
+  "page.sessionExpired": "نشست شما منقضی شده است. صفحه را دوباره بارگذاری کنید و دوباره تلاش کنید."
 }

@@ -330,5 +330,7 @@
   "auth.currentWrong": "Bu cari parolunuz deyil.",
   "auth.passwordSaved": "Parolunuz dəyişdirildi.",
   "auth.showPassword": "Parolu göstər",
-  "auth.hidePassword": "Parolu gizlət"
+  "auth.hidePassword": "Parolu gizlət",
+  "page.serverError": "Serverdə nəsə səhv getdi. Yenidən cəhd edin.",
+  "page.sessionExpired": "Sessiyanızın vaxtı bitib. Səhifəni yeniləyin və yenidən cəhd edin."
 }

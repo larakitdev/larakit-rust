@@ -330,5 +330,7 @@
   "auth.currentWrong": "ئەمە وشەی نھێنی ئێستای تۆ نییە.",
   "auth.passwordSaved": "وشەی نھێنیت گۆڕدرا.",
   "auth.showPassword": "وشەی نھێنی پیشان بدە",
-  "auth.hidePassword": "وشەی نھێنی بشارەوە"
+  "auth.hidePassword": "وشەی نھێنی بشارەوە",
+  "page.serverError": "هەڵەیەک لە ڕاژەکار ڕوویدا. تکایە دووبارە هەوڵ بدەرەوە.",
+  "page.sessionExpired": "دانیشتنەکەت بەسەرچووە. پەڕەکە نوێ بکەرەوە و دووبارە هەوڵ بدەرەوە."
 }

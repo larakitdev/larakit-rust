@@ -330,5 +330,7 @@
   "auth.currentWrong": "Esta no es tu contraseña actual.",
   "auth.passwordSaved": "Tu contraseña ha cambiado.",
   "auth.showPassword": "Mostrar contraseña",
-  "auth.hidePassword": "Ocultar contraseña"
+  "auth.hidePassword": "Ocultar contraseña",
+  "page.serverError": "Algo salió mal en el servidor. Inténtalo de nuevo.",
+  "page.sessionExpired": "Tu sesión ha caducado. Vuelve a cargar la página e inténtalo de nuevo."
 }

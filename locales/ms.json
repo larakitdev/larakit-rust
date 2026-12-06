@@ -330,5 +330,7 @@
   "auth.currentWrong": "Ini bukan kata laluan semasa anda.",
   "auth.passwordSaved": "Kata laluan anda telah ditukar.",
   "auth.showPassword": "Tunjukkan kata laluan",
-  "auth.hidePassword": "Sembunyikan kata laluan"
+  "auth.hidePassword": "Sembunyikan kata laluan",
+  "page.serverError": "Berlaku ralat pada pelayan. Sila cuba lagi.",
+  "page.sessionExpired": "Sesi anda telah tamat. Muat semula halaman dan cuba lagi."
 }

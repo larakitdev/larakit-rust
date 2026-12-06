@@ -330,5 +330,7 @@
   "auth.currentWrong": "Aquesta no és la teva contrasenya actual.",
   "auth.passwordSaved": "La contrasenya s'ha canviat.",
   "auth.showPassword": "Mostra la contrasenya",
-  "auth.hidePassword": "Amaga la contrasenya"
+  "auth.hidePassword": "Amaga la contrasenya",
+  "page.serverError": "Alguna cosa ha anat malament al servidor. Torneu-ho a provar.",
+  "page.sessionExpired": "La vostra sessió ha caducat. Torneu a carregar la pàgina i proveu-ho de nou."
 }

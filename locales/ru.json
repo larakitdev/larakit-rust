@@ -330,5 +330,7 @@
   "auth.currentWrong": "Это не ваш текущий пароль.",
   "auth.passwordSaved": "Пароль изменён.",
   "auth.showPassword": "Показать пароль",
-  "auth.hidePassword": "Скрыть пароль"
+  "auth.hidePassword": "Скрыть пароль",
+  "page.serverError": "На сервере что-то пошло не так. Попробуйте ещё раз.",
+  "page.sessionExpired": "Срок действия сеанса истёк. Перезагрузите страницу и попробуйте ещё раз."
 }
