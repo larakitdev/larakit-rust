@@ -212,21 +212,21 @@ fn plugin_copies(all: &[PluginUi], root: &std::path::Path) -> Vec<Finding> {
         let at = format!("resources/js/larakit/plugins/{id}");
         let Ok(raw) = std::fs::read_to_string(copies.join(id).join("larakit.json")) else {
             out.push(Finding::Warning(format!(
-                "The plugin {name} has no copy of its ui at {at}. Copy its ui folder there, with its larakit.json beside it."
+                "The plugin {name} has no copy of its ui at {at}. Copy its ui folder there, with its larakit.json beside it: npx larakit plugin update {id}"
             )));
             continue;
         };
         let copied: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
         if copied["id"].as_str() != Some(id.as_str()) {
             out.push(Finding::Warning(format!(
-                "{at}/larakit.json is not the plugin {name}'s. Copy its ui folder there again, with its larakit.json beside it."
+                "{at}/larakit.json is not the plugin {name}'s. Copy its ui folder there again, with its larakit.json beside it: npx larakit plugin update {id} --force"
             )));
             continue;
         }
         let version = copied["version"].as_str().unwrap_or_default();
         if version != m.version {
             out.push(Finding::Warning(format!(
-                "The copy of the plugin {name}'s ui at {at} is version {version}, the plugin is {}. Copy its ui folder there again.",
+                "The copy of the plugin {name}'s ui at {at} is version {version}, the plugin is {}. Copy its ui folder there again: npx larakit plugin update {id}",
                 m.version
             )));
         }
@@ -537,7 +537,7 @@ mod tests {
                 );
             }
         };
-        says(&["1 The plugin Stars has no copy of its ui at resources/js/larakit/plugins/stars."]);
+        says(&["1 The plugin Stars has no copy of its ui at resources/js/larakit/plugins/stars. Copy its ui folder there, with its larakit.json beside it: npx larakit plugin update stars"]);
         write(
             "resources/js/larakit/plugins/stars/index.tsx",
             "export default function stars() {}\n",
