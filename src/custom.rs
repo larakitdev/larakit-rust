@@ -215,5 +215,19 @@ mod tests {
             let got = panel.check().err();
             assert_eq!(got.as_deref(), case["error"].as_str(), "{}", case["name"]);
         }
+        for case in file["plugins"].as_array().unwrap() {
+            let mut panel = crate::Panel::new("Admin", "/admin", |_| true);
+            for (i, parts) in case["replaces"].as_array().unwrap().iter().enumerate() {
+                let id = format!("p{}", i + 1);
+                let manifest = serde_json::json!({
+                    "id": id, "name": format!("P{}", i + 1), "version": "1", "protocol": 1,
+                    "languages": ["go", "rust"], "npm": format!("@acme/{id}"), "replaces": parts,
+                })
+                .to_string();
+                panel = panel.plugin(crate::Plugin::new(Box::leak(manifest.into_boxed_str())));
+            }
+            let got = panel.check().err();
+            assert_eq!(got.as_deref(), case["error"].as_str(), "{}", case["name"]);
+        }
     }
 }

@@ -16,6 +16,9 @@ type Boot = Arc<dyn Fn(&mut Registrar) + Send + Sync>;
 
 /// Adds to a panel.
 ///
+/// A plugin is a Rust crate and, when it draws anything in the browser, an npm package that `larakit.json` names
+/// with `npm`. The application installs both and passes the npm package to `larakit({ plugins })` in `app.tsx`.
+///
 /// A plugin is ordinary code: it can do whatever the application can. Install only
 /// plugins you trust. The permissions in a manifest inform people, they don't limit code.
 #[derive(Clone)]
@@ -50,6 +53,8 @@ pub(crate) struct Manifest {
     #[serde(default)]
     languages: Vec<String>,
     #[serde(default)]
+    pub npm: String,
+    #[serde(default)]
     pub script: String,
     #[serde(default)]
     pub style: String,
@@ -75,6 +80,25 @@ pub(crate) fn segment(s: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// A name that npm takes for a new package: lowercase, with or without a scope.
+fn npm_name(s: &str) -> bool {
+    let name_ok = |n: &str| {
+        n.chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            && n.chars().all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '~' | '-')
+            })
+    };
+    s.len() <= 214
+        && match s.strip_prefix('@') {
+            Some(scoped) => scoped
+                .split_once('/')
+                .is_some_and(|(scope, name)| name_ok(scope) && name_ok(name)),
+            None => name_ok(s),
+        }
+}
+
 fn file_name(s: &str) -> bool {
     !s.starts_with('.')
         && s.chars()
@@ -96,7 +120,8 @@ impl Plugin {
         }
     }
 
-    /// Sets the directory with the script and style that the manifest names.
+    /// Sets the directory with the script and style that the manifest names for the embedded UI. A plugin that
+    /// draws with its npm package needs none.
     pub fn files(mut self, files: Embedded) -> Self {
         self.files = Some(files);
         self
@@ -189,6 +214,14 @@ impl Plugin {
                 Some(_) => {}
             }
         }
+        if !m.npm.is_empty() && !npm_name(&m.npm) {
+            return fail(format!(
+                "{:?} is not an npm package name, such as @larakit/plugin-stars",
+                m.npm
+            ));
+        }
+        // What the plugin draws comes with its npm package (or, until the embedded UI goes, its script).
+        let drawn = !m.npm.is_empty() || !m.script.is_empty();
         let components: Vec<&String> = m
             .columns
             .iter()
@@ -197,13 +230,14 @@ impl Plugin {
             .chain(&m.pages)
             .chain(&m.bars)
             .collect();
-        if !components.is_empty() && m.script.is_empty() {
+        if !components.is_empty() && !drawn {
             return fail(
-                "larakit.json has columns, fields, widgets, pages or bars, but no script".into(),
+                "larakit.json has columns, fields, widgets, pages or bars, but no npm package"
+                    .into(),
             );
         }
-        if !m.replaces.is_empty() && m.script.is_empty() {
-            return fail("larakit.json replaces parts, but has no script".into());
+        if !m.replaces.is_empty() && !drawn {
+            return fail("larakit.json replaces parts, but has no npm package".into());
         }
         for (i, part) in m.replaces.iter().enumerate() {
             if !crate::PARTS.contains(&part.as_str()) {
@@ -213,8 +247,8 @@ impl Plugin {
                 return fail(format!("it replaces {part} twice"));
             }
         }
-        if !m.hooks.is_empty() && m.script.is_empty() {
-            return fail("larakit.json has hooks, but no script".into());
+        if !m.hooks.is_empty() && !drawn {
+            return fail("larakit.json has hooks, but no npm package".into());
         }
         for (i, hook) in m.hooks.iter().enumerate() {
             if !crate::hooks::HOOKS.contains(&hook.as_str()) {
@@ -286,14 +320,7 @@ impl Installed {
             if all.manifests.iter().any(|other| other.id == m.id) {
                 return Err(format!("larakit: plugin {} is installed twice", m.id));
             }
-            for other in &all.manifests {
-                if let Some(part) = m.replaces.iter().find(|p| other.replaces.contains(p)) {
-                    return Err(format!(
-                        "larakit: the plugins {} and {} both replace {part}",
-                        other.id, m.id
-                    ));
-                }
-            }
+            // Plugins may replace the same part: the application's larakit({ plugins }) says which one draws it.
             for (place, names) in [
                 ("column", &m.columns),
                 ("field", &m.fields),

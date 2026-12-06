@@ -464,7 +464,29 @@ fn panel_prop(path: &str, mut def: Value) -> Value {
         ));
     }
     out.insert("menu".into(), Value::Array(menu));
+    out.insert("plugins".into(), plugins_prop(&def));
     Value::Object(out)
+}
+
+/// What the browser needs of the panel's plugins: which npm package draws each, and the parts, bars and hooks it
+/// draws. The embedded UI's script and style stay in `GET {p}/api/panel`.
+fn plugins_prop(def: &Value) -> Value {
+    let plugins = def["plugins"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|plugin| {
+            let mut entry = json!({
+                "id": plugin["id"], "name": plugin["name"], "version": plugin["version"],
+                "replaces": plugin["replaces"], "bars": plugin["bars"],
+                "hooks": plugin.get("hooks").cloned().unwrap_or_else(|| json!([])),
+            });
+            if let Some(npm) = plugin.get("npm") {
+                entry["npm"] = npm.clone();
+            }
+            entry
+        });
+    Value::Array(plugins.collect())
 }
 
 /// A prop the browser keeps across visits. Its key is a fingerprint of what it says, so a browser that holds
@@ -779,9 +801,22 @@ pub(crate) fn panel_routes(
                     if !page.allowed(&request) {
                         return Err(laravel::abort(403));
                     }
+                    // What follows the page in the address, as it is there.
+                    let rest = request
+                        .uri()
+                        .path()
+                        .strip_prefix(&format!("{home}/{name}"))
+                        .unwrap_or("")
+                        .trim_start_matches('/')
+                        .to_owned();
                     let mut props = inertia::Props::new();
                     props.insert("page", shown);
                     props.insert("at", format!("plugins/{name}"));
+                    props.insert("rest", rest);
+                    // The page's data comes with it, so the server draws the plugin's page too.
+                    if asked(&request, PANEL_PAGE)("data") {
+                        props.insert("data", page.data(&request).await?);
+                    }
                     render(&p, &home, PANEL_PAGE, props, request, None).await
                 }
             });

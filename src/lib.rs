@@ -835,6 +835,17 @@ impl ServiceProvider for Panel {
                 .flat_map(|s| s.components())
                 .chain(self.parts.values().map(|c| (*c).to_owned()))
                 .collect(),
+            plugins: self
+                .plugins
+                .iter()
+                .filter_map(|p| p.manifest().ok())
+                .filter(|m| !m.npm.is_empty() || !m.script.is_empty())
+                .map(|m| commands::PluginPackage {
+                    name: m.name,
+                    version: m.version,
+                    npm: m.npm,
+                })
+                .collect(),
         });
         app.commands()
             .add::<commands::MakeUser>()
@@ -1104,6 +1115,9 @@ impl ServiceProvider for Panel {
                             });
                             if !m.hooks.is_empty() {
                                 entry["hooks"] = json!(m.hooks);
+                            }
+                            if !m.npm.is_empty() {
+                                entry["npm"] = json!(m.npm);
                             }
                             entry
                         })
