@@ -77,7 +77,7 @@ impl Summary {
         Self::new(SummaryKind::Max)
     }
 
-    /// Counts all matching rows.
+    /// Counts the matching rows whose value is not empty (null).
     pub fn count() -> Self {
         Self::new(SummaryKind::Count)
     }
@@ -235,7 +235,12 @@ pub(crate) async fn compute_summaries<M: Model>(
         let mut map = Map::new();
         for summary in &col.summaries {
             let value = match summary.kind {
-                SummaryKind::Count => json!(q.count().await?),
+                SummaryKind::Count => json!(
+                    q.clone()
+                        .filter(target.clone().is_not_null())
+                        .count()
+                        .await?
+                ),
                 SummaryKind::Avg => q
                     .avg(target.clone())
                     .await?
@@ -290,7 +295,7 @@ pub(crate) fn compute_memory_summaries<M>(columns: &[Column<M>], rows: &[M]) -> 
         let mut map = Map::new();
         for summary in &col.summaries {
             let value = match summary.kind {
-                SummaryKind::Count => json!(rows.len() as u64),
+                SummaryKind::Count => json!(values.iter().filter(|v| !v.is_null()).count() as u64),
                 SummaryKind::Sum => {
                     let nums: Vec<f64> = values.iter().filter_map(as_number).collect();
                     if nums.is_empty() {

@@ -246,8 +246,11 @@ impl<M> Column<M> {
         if let Some(color) = self.look.icon_colors.values().find(|c| !TONES.contains(c)) {
             return fail(&format!("there is no color {color:?}"));
         }
-        for summary in &self.summaries {
+        for (i, summary) in self.summaries.iter().enumerate() {
             summary.check(self.key)?;
+            if self.summaries[..i].iter().any(|s| s.kind == summary.kind) {
+                return fail(&format!("duplicate summary {:?}", summary.kind.as_str()));
+            }
         }
         if let Some(editable) = &self.editable {
             editable.check(self.key)?;

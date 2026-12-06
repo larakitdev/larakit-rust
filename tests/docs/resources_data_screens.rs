@@ -3,6 +3,7 @@
 // docs/resources/data-screens.md:92
 pub mod b01 {
     // src/admin/logs.rs
+    use larakit::action::Action;
     use larakit::{DataResource, Summary, Tab, text};
     use laravel::time::Timestamp;
 
@@ -41,6 +42,12 @@ pub mod b01 {
                     .color("warning")
                     .filter(|f: &LogFile| f.size > 1 << 20),
             ])
+            .actions([Action::new("delete", "Delete", |f: LogFile| async move {
+                std::fs::remove_file(format!("storage/logs/{}", f.name))?;
+                Ok(format!("Deleted {}.", f.name))
+            })
+            .confirm("Delete this log file?")
+            .danger()])
             .exportable()
     }
 

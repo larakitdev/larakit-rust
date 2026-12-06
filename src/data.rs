@@ -2,13 +2,13 @@ use std::future::Future;
 use std::sync::{Arc, OnceLock};
 
 use laravel::http::{Download, IntoResponse, Json, Request, Response};
-use laravel::routing::Router;
+use laravel::routing::{Params, Router};
 use laravel::stream::stream;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::action::BoxFuture;
+use crate::action::{Action, BoxFuture, run_action};
 use crate::column::cells;
 use crate::permission::{Gate, Permission, allows, twice};
 use crate::resource::{
@@ -100,6 +100,8 @@ pub struct DataResource<R: Send + Sync + 'static> {
     global: bool,
     exportable: bool,
     row_key: Option<RowKey<R>>,
+    actions: Vec<Action<R>>,
+    headers: Vec<Action<()>>,
     can_view: Rule,
     gate: OnceLock<Gate>,
 }
@@ -132,6 +134,8 @@ impl<R: Send + Sync + 'static> DataResource<R> {
             global: false,
             exportable: false,
             row_key: None,
+            actions: Vec::new(),
+            headers: Vec::new(),
             can_view: Arc::new(|_| true),
             gate: OnceLock::new(),
         }
@@ -200,6 +204,33 @@ impl<R: Send + Sync + 'static> DataResource<R> {
     /// Groups the screen under `heading` in the navigation menu.
     pub fn group(mut self, heading: &'static str) -> Self {
         self.group = heading;
+        self
+    }
+
+    /// A button on each row, as on a resource: `Action::new` or `Action::ask` on the row. It gets
+    /// the row that load gives for the row's key. Its permission is `{screen}.action.{name}`.
+    pub fn actions(mut self, actions: impl IntoIterator<Item = Action<R>>) -> Self {
+        self.actions = actions.into_iter().collect();
+        self
+    }
+
+    /// Buttons above the table, which act on no row: `Action::new` or `Action::ask` on `()`.
+    /// Their permissions are `{screen}.action.{name}`, so the names must differ from the row
+    /// actions' names.
+    pub fn header_actions(mut self, actions: impl IntoIterator<Item = Action<()>>) -> Self {
+        self.headers = actions.into_iter().collect();
+        self
+    }
+
+    /// Shows the buttons of a row as icons only. A button without an icon keeps its text.
+    pub fn icon_actions(mut self) -> Self {
+        self.table.insert("iconActions".into(), true.into());
+        self
+    }
+
+    /// Writes out the table's toolbar buttons, which are icons otherwise.
+    pub fn text_buttons(mut self) -> Self {
+        self.table.insert("textButtons".into(), true.into());
         self
     }
 
@@ -283,6 +314,61 @@ impl<R: Send + Sync + 'static> DataResource<R> {
             true => Ok(()),
             false => Err(laravel::abort(403)),
         }
+    }
+
+    /// The actions of a row that the visitor may run on it.
+    fn can(&self, request: &Request, row: &R) -> Value {
+        let names: Vec<&str> = self
+            .actions
+            .iter()
+            .filter(|a| self.allows(request, &format!("action.{}", a.name)))
+            .filter(|a| a.allowed(request, row))
+            .map(|a| a.name)
+            .collect();
+        json!({ "update": false, "actions": names, "bulk": [] })
+    }
+
+    /// Runs the row action `action` on the row whose key is `id`.
+    async fn act(
+        &self,
+        request: Request,
+        id: &str,
+        action: &str,
+    ) -> laravel::Result<laravel::http::Response> {
+        let Some(found) = self.actions.iter().find(|a| a.name == action) else {
+            return Err(laravel::abort(404));
+        };
+        if !self.allows(&request, &format!("action.{action}")) {
+            return Err(laravel::abort(403));
+        }
+        let rows = (self.load)(&request).await?;
+        let at = rows.iter().enumerate().position(|(i, r)| {
+            let shown = cells(&self.columns, r);
+            self.row_id(r, &shown, i) == id
+        });
+        let Some(row) = at.and_then(|i| rows.into_iter().nth(i)) else {
+            return Err(laravel::abort(404));
+        };
+        let words = crate::words::of(&request);
+        run_action(found, request, row)
+            .await
+            .map(|answer| answer.or_said(|message| json!({ "message": words.word(&message) })))
+    }
+
+    /// Runs the header action `action`.
+    async fn head(
+        &self,
+        request: Request,
+        action: &str,
+    ) -> laravel::Result<laravel::http::Response> {
+        let exists = self.headers.iter().any(|a| a.name == action);
+        if exists && !self.allows(&request, &format!("action.{action}")) {
+            return Err(laravel::abort(403));
+        }
+        let words = crate::words::of(&request);
+        crate::action::answer(&self.headers, action, request, ())
+            .await
+            .map(|answer| answer.or_said(|message| json!({ "message": words.word(&message) })))
     }
 
     fn row_id(&self, row: &R, row_cells: &Map<String, Value>, fallback_index: usize) -> String {
@@ -447,39 +533,38 @@ impl<R: Send + Sync + 'static> DataResource<R> {
             .find(|t| !t.is_empty())
             .map(|t| fold_lower(&t));
 
-        let searched: Vec<&R> = match &needle {
-            Some(needle) => all_rows
-                .iter()
-                .filter(|r| self.search_matches(r, needle))
-                .collect(),
-            None => all_rows.iter().collect(),
-        };
+        // Each row keeps its place in what load gave, which is its key when it has none.
+        let searched: Vec<(usize, &R)> = all_rows
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| needle.as_ref().is_none_or(|n| self.search_matches(r, n)))
+            .collect();
 
         let mut tab_counts = Map::new();
         if !self.tabs.is_empty() {
             for tab in &self.tabs {
                 let count = match &tab.row_filter {
-                    Some(f) => searched.iter().filter(|r| f(r)).count(),
+                    Some(f) => searched.iter().filter(|(_, r)| f(r)).count(),
                     None => searched.len(),
                 };
                 tab_counts.insert(tab.name.into(), json!(count));
             }
         }
 
-        let filtered: Vec<&R> = match active_tab.and_then(|t| t.row_filter.as_ref()) {
-            Some(f) => searched.into_iter().filter(|r| f(r)).collect(),
+        let filtered: Vec<(usize, &R)> = match active_tab.and_then(|t| t.row_filter.as_ref()) {
+            Some(f) => searched.into_iter().filter(|(_, r)| f(r)).collect(),
             None => searched,
         };
 
         let summaries = if self.columns.iter().any(|c| !c.summaries.is_empty()) {
-            compute_summaries_from_refs(&self.columns, &filtered)
+            let rows: Vec<&R> = filtered.iter().map(|(_, r)| *r).collect();
+            compute_summaries_from_refs(&self.columns, &rows)
         } else {
             Map::new()
         };
 
         let mut rendered: Vec<(&R, String, Map<String, Value>)> = filtered
             .into_iter()
-            .enumerate()
             .map(|(i, r)| {
                 let row_cells = cells(&self.columns, r);
                 let id = self.row_id(r, &row_cells, i);
@@ -496,11 +581,11 @@ impl<R: Send + Sync + 'static> DataResource<R> {
             .into_iter()
             .skip(start)
             .take(size as usize)
-            .map(|(_, id, row_cells)| {
+            .map(|(row, id, row_cells)| {
                 json!({
                     "id": id,
                     "cells": row_cells,
-                    "can": { "update": false, "actions": [] }
+                    "can": self.can(request, row),
                 })
             })
             .collect();
@@ -654,6 +739,34 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
         for c in &self.columns {
             c.check()?;
         }
+        for (i, a) in self.actions.iter().enumerate() {
+            if a.name.is_empty() || self.actions[..i].iter().any(|b| b.name == a.name) {
+                return Err(format!(
+                    "larakit: action {:?} of {} needs a unique name",
+                    a.name, self.name
+                ));
+            }
+            a.meta.check("action")?;
+            if let Some(form) = &a.form {
+                (form.check)()?;
+            }
+        }
+        for (i, a) in self.headers.iter().enumerate() {
+            let taken = self.headers[..i]
+                .iter()
+                .map(|b| b.name)
+                .chain(self.actions.iter().map(|b| b.name));
+            if a.name.is_empty() || taken.into_iter().any(|b| b == a.name) {
+                return Err(format!(
+                    "larakit: header action {:?} of {} needs a name that no other action has",
+                    a.name, self.name
+                ));
+            }
+            a.meta.check("header action")?;
+            if let Some(form) = &a.form {
+                (form.check)()?;
+            }
+        }
         if self.global && !self.columns.iter().any(|c| self.is_searchable(c)) {
             return Err(format!(
                 "larakit: {} is globally searchable, so it needs a searchable column",
@@ -732,19 +845,61 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
     }
 
     fn types(&self) -> Vec<(&'static str, &'static str)> {
-        self.columns.iter().map(|c| ("column", c.kind)).collect()
+        let forms = self
+            .actions
+            .iter()
+            .filter_map(|a| a.form.as_ref().map(|f| &f.kinds))
+            .chain(
+                self.headers
+                    .iter()
+                    .filter_map(|a| a.form.as_ref().map(|f| &f.kinds)),
+            )
+            .flat_map(|kinds| kinds.iter().map(|k| ("field", *k)));
+        self.columns
+            .iter()
+            .map(|c| ("column", c.kind))
+            .chain(forms)
+            .collect()
     }
 
     fn icons(&self) -> Vec<&'static str> {
+        let forms = self
+            .actions
+            .iter()
+            .filter_map(|a| a.form.as_ref().map(|f| &f.icons))
+            .chain(
+                self.headers
+                    .iter()
+                    .filter_map(|a| a.form.as_ref().map(|f| &f.icons)),
+            )
+            .flat_map(|icons| icons.iter().copied());
         self.columns
             .iter()
             .map(|c| c.look.icon)
             .chain(self.tabs.iter().map(|t| t.icon))
+            .chain(self.actions.iter().map(|a| a.icon))
+            .chain(self.headers.iter().map(|a| a.icon))
+            .chain(forms)
             .chain([self.icon])
             .collect()
     }
 
-    fn define(&self, _request: &Request) -> Value {
+    fn components(&self) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .columns
+            .iter()
+            .map(|c| c.custom.component)
+            .chain(self.actions.iter().map(|a| a.custom.component))
+            .chain(self.headers.iter().map(|a| a.custom.component))
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    fn define(&self, request: &Request) -> Value {
         let mut table = self.table.clone();
         if self.exportable {
             table.insert("exportable".into(), true.into());
@@ -768,8 +923,10 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
             }).collect::<Vec<_>>(),
             "fields": [],
             "form": { "items": [] },
-            "actions": [],
-            "headerActions": [],
+            "actions": self.actions.iter().map(|a| a.define(request)).collect::<Vec<_>>(),
+            "headerActions": self.headers.iter()
+                .filter(|a| self.allows(request, &format!("action.{}", a.name)) && a.allowed(request, &()))
+                .map(|a| a.define(request)).collect::<Vec<_>>(),
             "bulk": [],
             "filters": [],
             "sort": self.sort,
@@ -802,11 +959,25 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
     }
 
     fn permissions(&self) -> Vec<Permission> {
-        vec![Permission::new(
+        let mut list = vec![Permission::new(
             format!("{}.view", self.name),
             "View",
             self.label,
-        )]
+        )];
+        let headers = self.headers.iter().map(|a| (a.name, a.label));
+        for (name, label) in self
+            .actions
+            .iter()
+            .map(|a| (a.name, a.label))
+            .chain(headers)
+        {
+            list.push(Permission::new(
+                format!("{}.action.{}", self.name, name),
+                label,
+                self.label,
+            ));
+        }
+        list
     }
 
     fn pages(
@@ -828,7 +999,7 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
                 s.index(&req).await.map(Json)
             }) as BoxFuture<laravel::Result<Json<Value>>>
         });
-        let exp = self;
+        let exp = self.clone();
         route.get(&format!("{base}/export"), move |req: Request| {
             let s = exp.clone();
             Box::pin(async move {
@@ -836,6 +1007,31 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
                 s.export(req).await
             }) as BoxFuture<laravel::Result<Response>>
         });
+        let head = self.clone();
+        crate::action::action_routes(
+            route,
+            &format!("{base}/actions/{{action}}"),
+            move |Params((action, _)): Params<(String, Option<String>)>, req: Request| {
+                let s = head.clone();
+                Box::pin(async move {
+                    s.seen(&req)?;
+                    s.head(req, &action).await
+                }) as BoxFuture<laravel::Result<Response>>
+            },
+        );
+        let row = self;
+        crate::action::action_routes(
+            route,
+            &format!("{base}/{{id}}/actions/{{action}}"),
+            move |Params((id, action, _)): Params<(String, String, Option<String>)>,
+                  req: Request| {
+                let s = row.clone();
+                Box::pin(async move {
+                    s.seen(&req)?;
+                    s.act(req, &id, &action).await
+                }) as BoxFuture<laravel::Result<Response>>
+            },
+        );
     }
 
     fn lookup<'a>(
