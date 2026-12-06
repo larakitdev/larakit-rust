@@ -120,7 +120,7 @@ pub mod b01 {
     }
 }
 
-// docs/resources/actions.md:465
+// docs/resources/actions.md:464
 pub mod b02 {
     // src/admin/products.rs
     use larakit::action::Action;
