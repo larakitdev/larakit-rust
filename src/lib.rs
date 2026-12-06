@@ -383,8 +383,10 @@ impl Panel {
 
     /// Draws a part of the panel's layout with the application's own React component:
     /// `.part("brand", "PanelBrand")` is `resources/js/larakit/components/PanelBrand.tsx`. The parts are
-    /// [`LAYOUT_PARTS`]. The component gets what Larakit's own drawing gets, with that drawing as `Default`.
-    /// `larakit:doctor` checks that the file is there.
+    /// [`LAYOUT_PARTS`]. The component gets what Larakit's own drawing gets, typed by `@larakit/react`
+    /// (`BrandProps`, `TableProps`, … one for each part, in `LayoutPartProps`), with `data`, `partKey` and that
+    /// drawing as `Default`. An item's own `.component(...)` comes before the `cell`, `field` and `section` parts,
+    /// which get the item's `.props(...)` as `data`. `larakit:doctor` checks that the file is there.
     pub fn part(mut self, part: &'static str, component: &'static str) -> Self {
         self.parts.insert(part, component);
         self
