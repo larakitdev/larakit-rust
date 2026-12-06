@@ -3652,3 +3652,9 @@ async fn doctor_finds_a_missing_table(app: Application) {
         .assert_exit_code(1)
         .assert_error_output_contains("The table members is missing");
 }
+
+#[test]
+fn version_is_the_crate_version() {
+    assert_eq!(larakit::version(), env!("CARGO_PKG_VERSION"));
+    assert!(larakit::version().split('.').count() >= 3);
+}

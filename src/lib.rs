@@ -93,6 +93,11 @@ use serde_json::json;
 pub use tenancy::{IntoTenancy, Tenancy, Tenant, tenant, tenant_id};
 pub use theme::{PRESETS, TOKENS, Theme, Tokens};
 
+/// The version of Larakit the application is built with, such as `"0.5.0"`.
+pub fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
 /// Reads a text as a typed key or value. One that can't be read returns `None`.
 pub(crate) fn parse_key<T: serde::de::DeserializeOwned>(text: &str) -> Option<T> {
     serde_json::from_value(json!(text))
