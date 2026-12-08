@@ -492,6 +492,8 @@ pub struct Resource<M: Model> {
     query: Start<M>,
     columns: Vec<Column<M>>,
     pub(crate) fields: Vec<Field<M>>,
+    /// The form input's name and field names, to check the fields against.
+    input: Option<(&'static str, &'static [&'static str])>,
     pub(crate) places: Vec<Place>,
     pub(crate) form: Map<String, Value>,
     pub(crate) infolist_entries: Vec<Entry<M>>,
@@ -550,6 +552,7 @@ impl<M: Model> Resource<M> {
             query: Arc::new(move |_: &Request| query()),
             columns: Vec::new(),
             fields: Vec::new(),
+            input: None,
             places: Vec::new(),
             form: Map::new(),
             infolist_entries: Vec::new(),
@@ -869,6 +872,7 @@ impl<M: Model> Resource<M> {
         UF: Future<Output = laravel::Result<M>> + Send + 'static,
     {
         self.fields.clear();
+        self.input = crate::input::of::<In>();
         let items = items.into_iter().map(Into::into).collect();
         self.places = layout(items, &mut self.fields);
         let (create, update) = (Arc::new(create), Arc::new(update));
@@ -1298,7 +1302,7 @@ impl<M: Model> Screen for Resource<M> {
                 self.size()
             ));
         }
-        Ok(())
+        crate::input::check(self.name, self.input, &self.fields)
     }
 
     fn types(&self) -> Vec<(&'static str, &'static str)> {
