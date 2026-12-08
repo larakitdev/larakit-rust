@@ -82,21 +82,3 @@ pub mod b01 {
             .deletable(Post::delete)
     }
 }
-
-// docs/resources/overview.md:275
-pub mod b02 {
-    // src/admin/my_posts.rs
-    use larakit::{Resource, text};
-
-    use crate::models::Post;
-
-    /// The posts of whoever is signed in.
-    pub fn resource() -> Resource<Post> {
-        Resource::new("my-posts", "My posts", Post::query)
-            .query(|request, q| {
-                let id = larakit::user_id(request).and_then(|id| id.parse::<i64>().ok());
-                q.filter(Post::user_id.eq(id.unwrap_or_default()))
-            })
-            .columns([text("title", "Title", |p: &Post| p.title.clone()).searchable(Post::title)])
-    }
-}

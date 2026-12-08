@@ -5,63 +5,95 @@
 #[path = "docs/models.rs"]
 mod models;
 
-#[path = "docs/dashboards.rs"]
-mod dashboards;
-#[path = "docs/getting_started_first_screen.rs"]
-mod getting_started_first_screen;
-#[path = "docs/getting_started_installation.rs"]
-mod getting_started_installation;
-#[path = "docs/panel_configuration.rs"]
-mod panel_configuration;
-#[path = "docs/panel_hooks.rs"]
-mod panel_hooks;
-#[path = "docs/panel_localization.rs"]
-mod panel_localization;
-#[path = "docs/panel_navigation.rs"]
-mod panel_navigation;
-#[path = "docs/panel_pages.rs"]
-mod panel_pages;
-#[path = "docs/panel_parts.rs"]
-mod panel_parts;
-#[path = "docs/panel_sign_in.rs"]
-mod panel_sign_in;
-#[path = "docs/panel_tenancy.rs"]
-mod panel_tenancy;
-#[path = "docs/panel_themes_and_layout.rs"]
-mod panel_themes_and_layout;
-#[path = "docs/performance.rs"]
-mod performance;
-#[path = "docs/permissions.rs"]
-mod permissions;
-#[path = "docs/plugins.rs"]
-mod plugins;
+#[path = "docs/actions_modals.rs"]
+mod actions_modals;
+#[path = "docs/actions_overview.rs"]
+mod actions_overview;
+#[path = "docs/advanced_data_screens.rs"]
+mod advanced_data_screens;
+#[path = "docs/advanced_large_tables.rs"]
+mod advanced_large_tables;
+#[path = "docs/advanced_security.rs"]
+mod advanced_security;
+#[path = "docs/configuration_custom_pages.rs"]
+mod configuration_custom_pages;
+#[path = "docs/configuration_localization.rs"]
+mod configuration_localization;
+#[path = "docs/configuration_navigation.rs"]
+mod configuration_navigation;
+#[path = "docs/configuration_page_forms.rs"]
+mod configuration_page_forms;
+#[path = "docs/configuration_pages.rs"]
+mod configuration_pages;
+#[path = "docs/configuration_panel.rs"]
+mod configuration_panel;
+#[path = "docs/configuration_sign_in.rs"]
+mod configuration_sign_in;
+#[path = "docs/configuration_tenancy.rs"]
+mod configuration_tenancy;
+#[path = "docs/forms_fields_overview.rs"]
+mod forms_fields_overview;
+#[path = "docs/forms_file_uploads.rs"]
+mod forms_file_uploads;
+#[path = "docs/forms_overview.rs"]
+mod forms_overview;
+#[path = "docs/forms_selects_overview.rs"]
+mod forms_selects_overview;
+#[path = "docs/forms_selects_search.rs"]
+mod forms_selects_search;
+#[path = "docs/guides_first_resource.rs"]
+mod guides_first_resource;
+#[path = "docs/infolists_overview.rs"]
+mod infolists_overview;
+#[path = "docs/introduction_manual_installation.rs"]
+mod introduction_manual_installation;
+#[path = "docs/introduction_what_install_writes.rs"]
+mod introduction_what_install_writes;
+#[path = "docs/plugins_using.rs"]
+mod plugins_using;
 #[path = "docs/readme.rs"]
 mod readme;
-#[path = "docs/resources_actions.rs"]
-mod resources_actions;
-#[path = "docs/resources_columns.rs"]
-mod resources_columns;
-#[path = "docs/resources_data_screens.rs"]
-mod resources_data_screens;
-#[path = "docs/resources_fields.rs"]
-mod resources_fields;
-#[path = "docs/resources_filters.rs"]
-mod resources_filters;
-#[path = "docs/resources_forms.rs"]
-mod resources_forms;
-#[path = "docs/resources_infolists.rs"]
-mod resources_infolists;
+#[path = "docs/resources_listing_records.rs"]
+mod resources_listing_records;
 #[path = "docs/resources_overview.rs"]
 mod resources_overview;
+#[path = "docs/resources_pages.rs"]
+mod resources_pages;
 #[path = "docs/resources_relation_managers.rs"]
 mod resources_relation_managers;
-#[path = "docs/resources_selects_and_relations.rs"]
-mod resources_selects_and_relations;
-#[path = "docs/resources_tables.rs"]
-mod resources_tables;
-#[path = "docs/resources_uploads.rs"]
-mod resources_uploads;
 #[path = "docs/rust_readme.rs"]
 mod rust_readme;
-#[path = "docs/security.rs"]
-mod security;
+#[path = "docs/styling_layout_parts.rs"]
+mod styling_layout_parts;
+#[path = "docs/styling_render_hooks.rs"]
+mod styling_render_hooks;
+#[path = "docs/styling_themes_and_layout.rs"]
+mod styling_themes_and_layout;
+#[path = "docs/tables_columns_editable.rs"]
+mod tables_columns_editable;
+#[path = "docs/tables_columns_overview.rs"]
+mod tables_columns_overview;
+#[path = "docs/tables_filters_overview.rs"]
+mod tables_filters_overview;
+#[path = "docs/tables_grouping.rs"]
+mod tables_grouping;
+#[path = "docs/tables_import_export.rs"]
+mod tables_import_export;
+#[path = "docs/tables_overview.rs"]
+mod tables_overview;
+#[path = "docs/users_permissions.rs"]
+mod users_permissions;
+#[path = "docs/users_roles.rs"]
+mod users_roles;
+#[path = "docs/widgets_charts.rs"]
+mod widgets_charts;
+#[path = "docs/widgets_custom.rs"]
+mod widgets_custom;
+#[path = "docs/widgets_filters.rs"]
+mod widgets_filters;
+#[path = "docs/widgets_lists.rs"]
+mod widgets_lists;
+#[path = "docs/widgets_overview.rs"]
+mod widgets_overview;
+#[path = "docs/widgets_stats.rs"]
+mod widgets_stats;
