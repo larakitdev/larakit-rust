@@ -21,7 +21,7 @@ pub mod b01 {
     }
 }
 
-// docs/configuration/sign-in.md:223
+// docs/configuration/sign-in.md:225
 pub mod b02 {
     // src/admin.rs
     use larakit::{Panel, Visitor};

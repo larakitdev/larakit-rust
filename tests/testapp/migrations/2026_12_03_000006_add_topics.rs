@@ -1,6 +1,6 @@
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("topics", |table| {
             table.id();
@@ -15,7 +15,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     for name in ["Databases", "Design", "Releases"] {
-        tx.query(laravel::db::sqlx::AssertSqlSafe(format!(
+        tx.query(laravel::db::AssertSqlSafe(format!(
             "insert into topics (name) values ('{name}')"
         )))
         .statement()

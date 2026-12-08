@@ -61,19 +61,19 @@ async fn answer(remote: &Remote, request: &Request) -> laravel::Result<Value> {
 }
 
 /// SQLite has no row locks. A write that changes nothing takes its only lock now.
-pub(crate) async fn lock_sqlite<M: Model>(tx: &mut db::AnyTransaction<'_>) -> laravel::Result<()> {
+pub(crate) async fn lock_sqlite<M: Model>(tx: &mut db::Transaction<'_>) -> laravel::Result<()> {
     if tx.driver() == Driver::Sqlite {
         let key = M::META.key.name();
         let sql = format!(
             "update \"{}\" set \"{key}\" = \"{key}\" where 1 = 0",
             M::META.table
         );
-        tx.query(db::sqlx::AssertSqlSafe(sql)).statement().await?;
+        tx.query(db::AssertSqlSafe(sql)).statement().await?;
     }
     Ok(())
 }
 
-pub(crate) fn connection<M: Model>() -> laravel::Result<db::AnyConnection> {
+pub(crate) fn connection<M: Model>() -> laravel::Result<db::Connection> {
     Ok(match M::META.connection {
         Some(name) => db::connection(name)?,
         None => db::default_connection()?,

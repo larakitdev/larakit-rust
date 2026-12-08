@@ -5,7 +5,7 @@ use std::sync::Arc;
 use laravel::http::{Middleware, Next, Request, Response};
 
 /// What every answer of the panel carries, whatever answers it: a page, the JSON API, the sign-in pages, a redirect,
-/// an error page drawn by Larakit, by the application or by the framework (such as a 419 of the CSRF middleware). It
+/// an error page drawn by Larakit, by the application or by the framework (such as the 403 of the CSRF middleware). It
 /// is global middleware, so it runs before routing and sees the final answer. The panel's answers are those under its
 /// path and its own sign-in page, which may live elsewhere. A header the answer already has stays as it is, so an
 /// upload's own policy, or one the application sets, wins.

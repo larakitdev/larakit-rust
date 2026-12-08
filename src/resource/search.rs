@@ -70,9 +70,7 @@ pub fn contains<M: Model>(column: ModelColumn<M, String>, text: &str) -> Conditi
             letters.push(letter);
         }
     }
-    let exact = db::raw!(db::sqlx::AssertSqlSafe(sql))
-        .into_expr()
-        .contains(&text);
+    let exact = db::raw!(db::AssertSqlSafe(sql)).into_expr().contains(&text);
     if driver != Driver::Postgres || letters.is_empty() {
         return exact;
     }
@@ -92,10 +90,7 @@ pub fn contains<M: Model>(column: ModelColumn<M, String>, text: &str) -> Conditi
         rough.push(character);
     }
     rough.push('%');
-    db::raw!(db::sqlx::AssertSqlSafe(column))
-        .into_expr()
-        .like(rough)
-        & exact
+    db::raw!(db::AssertSqlSafe(column)).into_expr().like(rough) & exact
 }
 
 impl<M: Model> Resource<M> {

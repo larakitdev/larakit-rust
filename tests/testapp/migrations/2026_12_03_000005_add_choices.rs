@@ -1,6 +1,6 @@
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("posts", |table| {
             table.string("category").default("");
@@ -8,7 +8,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     for i in 1..=60 {
-        tx.query(laravel::db::sqlx::AssertSqlSafe(format!(
+        tx.query(laravel::db::AssertSqlSafe(format!(
             "insert into users (name) values ('Işıl {i:02}')"
         )))
         .statement()

@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::{Auth, Authenticatable, Passwords};
+use laravel::axum::extract::FromRequestParts;
 use laravel::db::{self, Values};
 use laravel::hash::Password;
 use laravel::http::{IntoResponse, Json, Middleware, Next, Request, Response};
@@ -84,7 +85,7 @@ trait Users: Send + Sync {
 struct Of<U>(PhantomData<fn() -> U>);
 
 /// The connection of the users' table.
-fn connection_of<U: Model>() -> laravel::Result<db::AnyConnection> {
+fn connection_of<U: Model>() -> laravel::Result<db::Connection> {
     match U::META.connection {
         Some(name) => db::connection(name),
         None => db::default_connection(),
@@ -92,8 +93,8 @@ fn connection_of<U: Model>() -> laravel::Result<db::AnyConnection> {
 }
 
 async fn guard<U: Authenticatable>(request: Request) -> laravel::Result<Auth<U>> {
-    let (parts, _) = request.into_http().into_parts();
-    Auth::<U>::of(&parts).await
+    let (mut parts, _) = request.into_http().into_parts();
+    Auth::<U>::from_request_parts(&mut parts, &()).await
 }
 
 impl<U> Users for Of<U>

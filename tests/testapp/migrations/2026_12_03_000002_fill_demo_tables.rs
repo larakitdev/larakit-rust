@@ -1,6 +1,6 @@
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query("insert into users (name) values ('Ada')").statement().await?;
     // SQLite compares times as text, so they must look like the ones Laravel writes.
     let format = match tx.driver() {
@@ -14,7 +14,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             "insert into posts (user_id, title, status, note, created_at, updated_at) \
              values (1, 'Post {i:02}', '{status}', '', '{now}', '{now}')"
         );
-        tx.query(laravel::db::sqlx::AssertSqlSafe(sql)).statement().await?;
+        tx.query(laravel::db::AssertSqlSafe(sql)).statement().await?;
     }
     Ok(())
 }

@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::db::{self, AnyTransaction};
+use laravel::db::{self, Transaction};
 use laravel::http::Request;
 use laravel::validation::InvalidInput;
 
@@ -174,7 +174,7 @@ pub struct Role {
 }
 
 /// Creates the tables of [`Roles`].
-pub(crate) async fn migrate_roles(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub(crate) async fn migrate_roles(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("larakit_roles", |t| {
             t.id();
@@ -213,7 +213,7 @@ fn no_role() -> laravel::Error {
 }
 
 async fn role_id(
-    tx: &mut AnyTransaction<'_>,
+    tx: &mut Transaction<'_>,
     name: &str,
     tenant: Option<&str>,
 ) -> laravel::Result<Option<i64>> {

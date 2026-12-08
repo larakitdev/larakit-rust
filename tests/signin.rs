@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 use laravel::auth::Auth;
+use laravel::axum::extract::FromRequestParts;
 use laravel::hash::Password;
 use laravel::http::{IntoResponse, Redirect, Request, Response};
 use laravel::inertia::{self, RootPage};
@@ -60,8 +61,8 @@ fn database() -> String {
 async fn sign_in(request: Request) -> laravel::Result<Response> {
     let body: Value = request.json::<Value>().unwrap_or_default();
     let session = request.session()?.clone();
-    let (parts, _) = request.into_http().into_parts();
-    let auth = Auth::<Member>::of(&parts).await?;
+    let (mut parts, _) = request.into_http().into_parts();
+    let auth = Auth::<Member>::from_request_parts(&mut parts, &()).await?;
     let (email, password) = (
         body["email"].as_str().unwrap_or_default(),
         body["password"].as_str().unwrap_or_default(),
@@ -80,8 +81,11 @@ async fn sign_in(request: Request) -> laravel::Result<Response> {
 }
 
 async fn sign_out(request: Request) -> laravel::Result<Response> {
-    let (parts, _) = request.into_http().into_parts();
-    Auth::<Member>::of(&parts).await?.logout().await?;
+    let (mut parts, _) = request.into_http().into_parts();
+    Auth::<Member>::from_request_parts(&mut parts, &())
+        .await?
+        .logout()
+        .await?;
     Ok(Redirect::to("/login").into_response())
 }
 

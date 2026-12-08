@@ -3,9 +3,9 @@
 // docs/advanced/large-tables.md:58
 pub mod b01 {
     // database/migrations/2026_01_01_000000_create_posts_table.rs
-    use laravel::db::AnyTransaction;
+    use laravel::db::Transaction;
 
-    pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         tx.schema()
             .create("posts", |table| {
                 table.id();
@@ -68,9 +68,9 @@ pub mod b02 {
 // docs/advanced/large-tables.md:206
 pub mod b03 {
     // database/migrations/2026_01_02_000000_add_search_to_posts_table.rs
-    use laravel::db::AnyTransaction;
+    use laravel::db::Transaction;
 
-    pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         tx.query("create extension if not exists pg_trgm")
             .statement()
             .await?;

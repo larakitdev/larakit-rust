@@ -1,4 +1,4 @@
-use laravel::db::{self, AnyRow, Builder, Decode};
+use laravel::db::{self, Builder, Decode, Row};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
@@ -184,7 +184,7 @@ impl<M> Column<M> {
 struct SummaryScalar(Value);
 
 impl Decode for SummaryScalar {
-    fn decode(row: &AnyRow, index: usize) -> laravel::Result<Self> {
+    fn decode(row: &Row, index: usize) -> laravel::Result<Self> {
         if let Ok(v) = i64::decode(row, index) {
             return Ok(Self(json!(v)));
         }
