@@ -125,6 +125,24 @@ pub struct PostInput {
     pub pass: Option<String>,
 }
 
+/// The input of the forms that try every kind of field. Nothing is saved from it.
+#[laravel::input]
+#[validate(anyone)]
+pub struct FieldsInput {
+    pub title: Option<String>,
+    pub status: Option<String>,
+    pub body: Option<String>,
+    pub code: Option<String>,
+    pub md: Option<String>,
+    pub otp: Option<String>,
+    pub score: Option<i64>,
+    pub tags: Option<Vec<String>>,
+    pub meta: Option<serde_json::Value>,
+    pub items: Option<Vec<serde_json::Value>>,
+    pub kind: Option<serde_json::Value>,
+    pub markdown: Option<serde_json::Value>,
+}
+
 const TAGS: [&str; 6] = ["go", "rust", "php", "design", "speed", "security"];
 
 pub fn posts() -> Resource<Post> {

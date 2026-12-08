@@ -2597,7 +2597,7 @@ fn action_ask_and_page_form_are_checked_at_panel_check() {
         .page(Page::new("tools", "Tools").form(
             [select("s", "S", &["a"], nothing).native().searchable()],
             || async { Ok(serde_json::json!({ "s": "a" })) },
-            |_: app::NoteInput| async { Ok(String::new()) },
+            |_: app::FieldsInput| async { Ok(String::new()) },
         ))
         .check();
     assert!(bad_page_form.is_err());
@@ -2703,8 +2703,8 @@ fn new_fields_panel() -> Application {
             ])
             .skippable(),
         ],
-        |_: app::PostInput| async { Err(laravel::abort(500)) },
-        |p: app::Post, _: app::PostInput| async { Ok(p) },
+        |_: app::FieldsInput| async { Err(laravel::abort(500)) },
+        |p: app::Post, _: app::FieldsInput| async { Ok(p) },
     );
 
     let bare_page = Page::new("bare", "Bare").form(
@@ -2717,7 +2717,7 @@ fn new_fields_panel() -> Application {
             one_time_code("otp", "OTP", nothing),
         ],
         || async { Ok(serde_json::json!({})) },
-        |_: app::NoteInput| async { Ok(String::new()) },
+        |_: app::FieldsInput| async { Ok(String::new()) },
     );
 
     app::configure_with(
@@ -2901,8 +2901,8 @@ fn new_form_fields_and_groups_are_checked() {
     let check_item = |item: larakit::Item<app::Post>| {
         let screen = Resource::new("posts", "Posts", app::Post::query).form(
             [item],
-            |_: app::PostInput| async { Err(laravel::abort(500)) },
-            |p: app::Post, _: app::PostInput| async { Ok(p) },
+            |_: app::FieldsInput| async { Err(laravel::abort(500)) },
+            |p: app::Post, _: app::FieldsInput| async { Ok(p) },
         );
         Panel::new("x", "/admin", |_| true).screen(screen).check()
     };
@@ -2992,8 +2992,8 @@ fn new_form_fields_and_groups_are_checked() {
                     ])
                     .skippable(),
                 ],
-                |_: app::PostInput| async { Err(laravel::abort(500)) },
-                |p: app::Post, _: app::PostInput| async { Ok(p) },
+                |_: app::FieldsInput| async { Err(laravel::abort(500)) },
+                |p: app::Post, _: app::FieldsInput| async { Ok(p) },
             ),
         )
         .check();
@@ -3301,7 +3301,7 @@ fn new_form_fields_and_groups_are_checked() {
                 code_editor("code", "Code", nothing).language("json"),
             ],
             || async { Ok(serde_json::json!({})) },
-            |_: app::NoteInput| async { Ok(String::new()) },
+            |_: app::FieldsInput| async { Ok(String::new()) },
         ))
         .check()
         .unwrap_err();
@@ -3326,7 +3326,7 @@ fn new_form_fields_and_groups_are_checked() {
                 .badge_color("primary")])
                 .skippable()],
                 || async { Ok(serde_json::json!({})) },
-                |_: app::NoteInput| async { Ok(String::new()) },
+                |_: app::FieldsInput| async { Ok(String::new()) },
             ),
         )
         .check();
@@ -3727,4 +3727,51 @@ async fn doctor_finds_a_missing_table(app: Application) {
 fn version_is_the_crate_version() {
     assert_eq!(larakit::version(), env!("CARGO_PKG_VERSION"));
     assert!(larakit::version().split('.').count() >= 3);
+}
+
+#[test]
+fn form_fields_need_a_place_in_the_input() {
+    use larakit::{Page, Resource, text_input, textarea};
+    let post = |_: &app::Post| Value::Null;
+    let screen = |fields: Vec<larakit::Field<app::Post>>| {
+        let posts = Resource::new("posts", "Posts", app::Post::query).form(
+            fields,
+            |_: app::PostInput| async { Err(laravel::abort(500)) },
+            |p: app::Post, _: app::PostInput| async { Ok(p) },
+        );
+        Panel::new("x", "/admin", |_| true).screen(posts).check()
+    };
+    // A field that no form lets anyone change needs no place in the input.
+    let ok = screen(vec![
+        text_input("title", "Title", post),
+        textarea("note", "Note", post),
+        text_input("slug", "Slug", post).disabled(),
+    ]);
+    assert_eq!(ok, Ok(()));
+    let err = screen(vec![
+        text_input("title", "Title", post),
+        text_input("slug", "Slug", post),
+    ])
+    .unwrap_err();
+    assert!(
+        err.contains("posts: PostInput has no field for the form's field \"slug\""),
+        "{err}"
+    );
+
+    let page = |_: &()| Value::Null;
+    let err = Panel::new("x", "/admin", |_| true)
+        .page(Page::new("shop", "Shop").form(
+            [
+                text_input("name", "Name", page),
+                text_input("owner", "Owner", page),
+            ],
+            || async { Ok(serde_json::json!({})) },
+            |_: app::SettingsInput| async { Ok(String::new()) },
+        ))
+        .check()
+        .unwrap_err();
+    assert!(
+        err.contains("page shop: SettingsInput has no field for the form's field \"owner\""),
+        "{err}"
+    );
 }

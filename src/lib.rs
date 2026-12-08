@@ -17,6 +17,7 @@ mod headers;
 mod hooks;
 mod inertia_pages;
 mod infolist;
+mod input;
 mod labels;
 mod layout;
 mod locale;

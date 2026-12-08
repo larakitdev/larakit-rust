@@ -25,6 +25,8 @@ pub(crate) struct PageForm {
     fields: Arc<Vec<Field<()>>>,
     places: Arc<Vec<Place>>,
     columns: u8,
+    /// The input's name and field names, to check the fields against.
+    input: Option<(&'static str, &'static [&'static str])>,
     load: Load,
     save: Save,
 }
@@ -208,6 +210,7 @@ impl Page {
             fields: Arc::new(fields),
             places: Arc::new(places),
             columns: 1,
+            input: crate::input::of::<In>(),
             load: Arc::new(move |request: &Request| {
                 let values = load(request);
                 Box::pin(async move { Ok(serde_json::to_value(values.await?)?) })
@@ -396,6 +399,7 @@ impl Page {
                     }
                 }
             }
+            crate::input::check(&format!("page {}", self.name), form.input, &form.fields)?;
         }
         Ok(())
     }
