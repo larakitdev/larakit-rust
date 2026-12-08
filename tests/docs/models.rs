@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 #[model]
 #[derive(Authenticatable)]
 pub struct User {
-    pub id: i64,
+    pub id: u64,
     pub name: String,
     pub email: String,
     #[serde(skip)]
@@ -33,7 +33,7 @@ pub struct User {
 #[model]
 pub struct Post {
     pub id: i64,
-    pub user_id: i64,
+    pub user_id: u64,
     pub category_id: Option<i64>,
     pub team_id: Option<i64>,
     pub title: String,
@@ -88,7 +88,7 @@ pub struct Tag {
 pub struct Comment {
     pub id: i64,
     pub post_id: i64,
-    pub user_id: i64,
+    pub user_id: u64,
     pub body: String,
     #[default]
     pub approved: bool,
@@ -174,7 +174,7 @@ pub struct PostInput {
     #[serde(default)]
     pub featured: bool,
     #[validate(exists("users", "id"))]
-    pub user_id: i64,
+    pub user_id: u64,
     #[validate(exists("categories", "id"))]
     pub category_id: Option<i64>,
     #[serde(default)]

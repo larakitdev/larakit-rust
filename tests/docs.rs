@@ -41,8 +41,14 @@ mod forms_overview;
 mod forms_selects_overview;
 #[path = "docs/forms_selects_search.rs"]
 mod forms_selects_search;
+#[path = "docs/guides_custom_page.rs"]
+mod guides_custom_page;
+#[path = "docs/guides_dashboard.rs"]
+mod guides_dashboard;
 #[path = "docs/guides_first_resource.rs"]
 mod guides_first_resource;
+#[path = "docs/guides_roles.rs"]
+mod guides_roles;
 #[path = "docs/infolists_overview.rs"]
 mod infolists_overview;
 #[path = "docs/introduction_manual_installation.rs"]
