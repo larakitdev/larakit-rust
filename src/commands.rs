@@ -390,7 +390,7 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
         // adds is invisible to a command, so the warning says so.
         out.push(Finding::Warning(
             "The panel sends no Content-Security-Policy of its own (.csp(...) is not set). If your application or \
-             a proxy sends one on the panel's pages, this is fine; else set .csp(...): see docs/security.md."
+             a proxy sends one on the panel's pages, this is fine; else set .csp(...): see docs/advanced/security.md."
                 .into(),
         ));
     }
