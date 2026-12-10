@@ -1259,6 +1259,8 @@ fn auth_routes(
             }
         };
         route.get(&login, page("login"));
+        // The form, sent before the scripts run.
+        route.post(&login, inertia_pages::early_form);
         let (signs, home) = (pages.clone(), path.clone());
         route.post(
             &format!("{path}/api/auth/login"),
@@ -1269,7 +1271,15 @@ fn auth_routes(
         );
         if !pages.no_reset {
             route.get(&format!("{path}/forgot-password"), page("forgot"));
+            route.post(
+                &format!("{path}/forgot-password"),
+                inertia_pages::early_form,
+            );
             route.get(&format!("{path}/reset-password/{{token}}"), page("reset"));
+            route.post(
+                &format!("{path}/reset-password/{{token}}"),
+                inertia_pages::early_form,
+            );
             let (asks, home) = (pages.clone(), path.clone());
             route.post(
                 &format!("{path}/api/auth/forgot"),

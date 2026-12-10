@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use laravel::http::{IntoResponse, Redirect, Request, Response};
+use laravel::http::{IntoResponse, Method, Redirect, Request, Response};
 use laravel::inertia::{self, IntoProp};
 use laravel::model::Model;
 use laravel::routing::{Params, Router};
@@ -181,6 +181,16 @@ pub(crate) fn page_routes(
         return;
     }
 
+    // A form on a record's pages, sent before the scripts run, goes back to its page (see early_form).
+    let sc = s.clone();
+    let early = move |request: Request| {
+        let s = sc.clone();
+        async move {
+            s.seen(&request)?;
+            early_form(request).await
+        }
+    };
+    route.post(&format!("{base}/create"), early.clone());
     let (sc, p, at) = (s.clone(), panel.clone(), path.clone());
     route.get(&format!("{base}/create"), move |request: Request| {
         let (s, p, at) = (sc.clone(), p.clone(), at.clone());
@@ -193,6 +203,7 @@ pub(crate) fn page_routes(
         }
     });
 
+    route.post(&format!("{base}/{{id}}"), early.clone());
     let (sc, p, at, own) = (s.clone(), panel.clone(), path.clone(), list.clone());
     route.get(
         &format!("{base}/{{id}}"),
@@ -221,6 +232,7 @@ pub(crate) fn page_routes(
         },
     );
 
+    route.post(&format!("{base}/{{id}}/edit"), early.clone());
     let (sc, p, at) = (s.clone(), panel.clone(), path.clone());
     route.get(
         &format!("{base}/{{id}}/edit"),
@@ -243,6 +255,7 @@ pub(crate) fn page_routes(
 
     for page in s.record_pages().iter() {
         let name = page.name;
+        route.post(&format!("{base}/{{id}}/{name}"), early.clone());
         let (sc, p, at, own) = (s.clone(), panel.clone(), path.clone(), list.clone());
         route.get(
             &format!("{base}/{{id}}/{name}"),
@@ -518,6 +531,39 @@ fn saved(res: &Response, back: String, message: String) -> laravel::Result<Respo
     Ok(Redirect::to(back).status(303).into_response())
 }
 
+/// Sends a form the browser sent itself back to its page, and answers anything else as not found.
+pub(crate) async fn early_form(request: Request) -> laravel::Result<Response> {
+    if !sent_early(&request) {
+        return Err(laravel::abort(404));
+    }
+    // A 303 makes it a GET, so the fields go nowhere and reloading doesn't post them again.
+    let uri = request.uri();
+    let back = uri
+        .path_and_query()
+        .map_or_else(|| uri.path(), |at| at.as_str());
+    Ok(Redirect::to(back).status(303).into_response())
+}
+
+/// Whether the request is a form the browser sent itself, before the panel's scripts took it
+/// over: a POST in a form's own encoding, which is no Inertia visit. The scripts send every form as
+/// JSON to an endpoint of its own, so such a POST lands on the address of the page the form is on.
+fn sent_early(request: &Request) -> bool {
+    if *request.method() != Method::POST || request.header("x-inertia").is_some() {
+        return false;
+    }
+    let kind = request.header("content-type").unwrap_or_default();
+    let kind = kind
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    matches!(
+        kind.as_str(),
+        "application/x-www-form-urlencoded" | "multipart/form-data" | "text/plain"
+    )
+}
+
 /// The list the visitor came from, with its search, sort, filters and page.
 fn list_url(at: &str, request: &Request) -> String {
     match request.uri().query() {
@@ -675,6 +721,8 @@ pub(crate) fn panel_routes(
 ) {
     let at: Arc<str> = path.into();
 
+    // The panel's own pages send a form posted before the scripts run back to them (see early_form).
+    route.post(path, early_form);
     let (p, home) = (panel.clone(), at.clone());
     route.get(path, move |request: Request| {
         let (p, home) = (p.clone(), home.clone());
@@ -697,6 +745,7 @@ pub(crate) fn panel_routes(
     });
 
     if profile {
+        route.post(&format!("{path}/profile"), early_form);
         let (p, home) = (panel.clone(), at.clone());
         route.get(&format!("{path}/profile"), move |request: Request| {
             let (p, home) = (p.clone(), home.clone());
@@ -756,6 +805,19 @@ pub(crate) fn panel_routes(
 
     for page in own.iter() {
         let name = page.name;
+        let pages = own.clone();
+        route.post(&format!("{path}/{name}"), move |request: Request| {
+            let pages = pages.clone();
+            async move {
+                if !pages
+                    .iter()
+                    .any(|pg| pg.name == name && pg.allowed(&request))
+                {
+                    return Err(laravel::abort(403));
+                }
+                early_form(request).await
+            }
+        });
         let (p, home, pages) = (panel.clone(), at.clone(), own.clone());
         route.get(&format!("{path}/{name}"), move |request: Request| {
             let (p, home, pages) = (p.clone(), home.clone(), pages.clone());
@@ -781,6 +843,16 @@ pub(crate) fn panel_routes(
     for (id, page) in plugins {
         let name = format!("{id}/{}", page.name);
         for address in [format!("{path}/{name}"), format!("{path}/{name}/{{*rest}}")] {
+            let gate = page.clone();
+            route.post(&address, move |request: Request| {
+                let page = gate.clone();
+                async move {
+                    if !page.allowed(&request) {
+                        return Err(laravel::abort(403));
+                    }
+                    early_form(request).await
+                }
+            });
             let (p, home, page, name) = (panel.clone(), at.clone(), page.clone(), name.clone());
             route.get(&address, move |request: Request| {
                 let (p, home, page, name) = (p.clone(), home.clone(), page.clone(), name.clone());

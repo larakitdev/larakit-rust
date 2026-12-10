@@ -788,8 +788,11 @@ impl AuthPages {
     ) -> laravel::Result<()> {
         let (request, again) = crate::permission::twice(request);
         if let Err(failed) = (hook.run)(request, user).await {
-            self.users.sign_out(again).await?;
-            return Err(failed);
+            // The hook's error is the one to see; one from signing out only adds to it.
+            return Err(match self.users.sign_out(again).await {
+                Ok(()) => failed,
+                Err(out) => failed.context(format!("signing the user back out failed too: {out}")),
+            });
         }
         Ok(())
     }

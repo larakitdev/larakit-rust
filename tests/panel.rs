@@ -3600,6 +3600,60 @@ async fn on_sign_in_fails_the_sign_in(app: Application) {
         .assert_status(401);
 }
 
+fn with_sign_in_pages() -> Application {
+    signing_in(larakit::auth::<members::Member>())
+}
+
+/// A form sent before the scripts run posts to the address of its page, which sends the browser back.
+#[laravel::test(app = with_sign_in_pages)]
+async fn a_form_sent_early_goes_back_to_its_page(app: Application) {
+    seed_members().await;
+    let form = [("email", "ada@example.com"), ("password", "password")];
+    for at in [
+        "/admin/login?from=mail",
+        "/admin/forgot-password",
+        "/admin/reset-password/abc?email=ada%40example.com",
+    ] {
+        let sent = app.post(at).header("accept", "text/html").form(form).await;
+        sent.assert_status(303);
+        assert_eq!(sent.header("location"), Some(at), "POST {at}");
+    }
+    let signed = app
+        .post("/admin/api/auth/login")
+        .json(serde_json::json!({ "email": "ada@example.com", "password": "password" }))
+        .await;
+    signed.assert_status(200);
+    for at in ["/admin", "/admin/profile"] {
+        let sent = app
+            .post(at)
+            .header("accept", "text/html")
+            .with_cookies_from(&signed)
+            .form(form)
+            .await;
+        sent.assert_status(303);
+        assert_eq!(sent.header("location"), Some(at), "POST {at}");
+    }
+    // What the scripts send, what isn't a form and what isn't a page are answered as before.
+    app.post("/admin/profile")
+        .header("accept", "application/json")
+        .with_cookies_from(&signed)
+        .json(serde_json::json!({}))
+        .await
+        .assert_status(404);
+    app.post("/admin/nowhere")
+        .header("accept", "application/json")
+        .with_cookies_from(&signed)
+        .form(form)
+        .await
+        .assert_status(404);
+    app.post("/admin/profile")
+        .header("x-inertia", "true")
+        .with_cookies_from(&signed)
+        .form(form)
+        .await
+        .assert_status(404);
+}
+
 #[test]
 fn on_sign_in_takes_the_user_type_of_the_pages() {
     #[derive(Clone)]
