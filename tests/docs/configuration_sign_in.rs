@@ -21,8 +21,37 @@ pub mod b01 {
     }
 }
 
-// docs/configuration/sign-in.md:225
+// docs/configuration/sign-in.md:224
 pub mod b02 {
+    // src/admin.rs
+    use larakit::Panel;
+    use laravel::db::Values;
+    use laravel::time::Timestamp;
+
+    use crate::models::User;
+
+    /// The admin panel at /admin.
+    pub fn panel() -> Panel {
+        Panel::new("Admin", "/admin", |request| larakit::user_id(request).is_some()).auth(
+            // Keeps the time of each user's last sign-in.
+            larakit::auth::<User>().on_sign_in(|_, user: User| async move {
+                User::query()
+                    .filter(User::id.eq(user.id))
+                    .update_values(Values::new().set("last_login_at", Timestamp::now()))
+                    .await?;
+                Ok(())
+            }),
+        )
+    }
+
+    #[test]
+    fn the_panel_passes_its_checks() {
+        panel().check().unwrap();
+    }
+}
+
+// docs/configuration/sign-in.md:295
+pub mod b03 {
     // src/admin.rs
     use larakit::{Panel, Visitor};
 

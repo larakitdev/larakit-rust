@@ -3549,6 +3549,80 @@ async fn without_password_reset(app: Application) {
     assert!(panel.json().get("profile").is_none());
 }
 
+static SIGNED_IN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn with_sign_in_hook() -> Application {
+    signing_in(larakit::auth::<members::Member>().on_sign_in(
+        |request: laravel::http::Request, member: members::Member| async move {
+            let held = laravel_http::auth::user_id(&request).await?;
+            assert!(held.is_some(), "the session doesn't hold the user yet");
+            SIGNED_IN.lock().unwrap().push(member.email);
+            Ok(())
+        },
+    ))
+}
+
+#[laravel::test(app = with_sign_in_hook)]
+async fn on_sign_in_runs_after_a_sign_in(app: Application) {
+    seed_members().await;
+    let sign_in = |password: &str| {
+        app.post("/admin/api/auth/login")
+            .header("accept", "application/json")
+            .json(serde_json::json!({ "email": "ada@example.com", "password": password }))
+    };
+    sign_in("wrong").await.assert_status(422);
+    assert!(SIGNED_IN.lock().unwrap().is_empty());
+    sign_in("password").await.assert_status(200);
+    assert_eq!(*SIGNED_IN.lock().unwrap(), ["ada@example.com"]);
+}
+
+fn with_failing_sign_in_hook() -> Application {
+    signing_in(
+        larakit::auth::<members::Member>().on_sign_in(|_, _: members::Member| async {
+            Err(laravel::Error::msg("no last login"))
+        }),
+    )
+}
+
+#[laravel::test(app = with_failing_sign_in_hook)]
+async fn on_sign_in_fails_the_sign_in(app: Application) {
+    seed_members().await;
+    let failed = app
+        .post("/admin/api/auth/login")
+        .header("accept", "application/json")
+        .json(serde_json::json!({ "email": "ada@example.com", "password": "password" }))
+        .await;
+    failed.assert_status(500);
+    app.get("/admin/api/panel")
+        .header("accept", "application/json")
+        .with_cookies_from(&failed)
+        .await
+        .assert_status(401);
+}
+
+#[test]
+fn on_sign_in_takes_the_user_type_of_the_pages() {
+    #[derive(Clone)]
+    struct Stranger;
+    impl laravel::auth::Authenticatable for Stranger {
+        type Id = i64;
+        fn auth_id(&self) -> i64 {
+            0
+        }
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+    let checked = Panel::new("x", "/admin", |_| true)
+        .auth(larakit::auth::<members::Member>().on_sign_in(|_, _: Stranger| async { Ok(()) }))
+        .check()
+        .unwrap_err();
+    assert!(checked.contains("Stranger"), "{checked}");
+}
+
 #[test]
 fn the_sign_in_page_is_checked() {
     let panel = || Panel::new("x", "/admin", |_| true);
