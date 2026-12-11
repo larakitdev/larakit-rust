@@ -46,3 +46,28 @@ pub mod b01 {
         .default_sort("-published_at")
     }
 }
+
+// docs/tables/columns/overview.md:125
+pub mod b02 {
+    // src/admin/posts.rs
+    use larakit::{IconColumn, ImageColumn, Resource, TextColumn};
+
+    use crate::models::Post;
+
+    /// The screen of the blog's posts, at /admin/posts.
+    pub fn resource() -> Resource<Post> {
+        Resource::new("posts", "Posts", || Post::query().with(Post::user)).columns([
+            ImageColumn::make(Post::cover).size(48),
+            TextColumn::make(Post::title).sortable().searchable(),
+            TextColumn::make(Post::status)
+                .badge()
+                .colors([("draft", "warning"), ("published", "success")]),
+            IconColumn::make(Post::featured).center(),
+            TextColumn::make(Post::published_at)
+                .label("Published")
+                .since()
+                .sortable(),
+            TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
+        ])
+    }
+}

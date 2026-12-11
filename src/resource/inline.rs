@@ -98,7 +98,7 @@ impl<M> Editable<M> {
     }
 }
 
-impl<M: Send + 'static> Column<M> {
+impl<K, M: Send + 'static> Column<M, K> {
     /// Lets users toggle a boolean cell inline on the table.
     pub fn editable_toggle<F, Fut>(mut self, save: F) -> Self
     where

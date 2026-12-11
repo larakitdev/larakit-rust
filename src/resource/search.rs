@@ -29,18 +29,25 @@ pub(crate) fn fold_turkish(text: &str) -> String {
         .fold(text.to_owned(), |text, (from, to)| text.replace(*from, to))
 }
 
+/// The types of model column that search reads: `String` and `Option<String>`.
+pub trait Text {}
+
+impl Text for String {}
+
+impl Text for Option<String> {}
+
 /// The condition that a text column contains `text`, ignoring case and Turkish accents.
 ///
 /// SQLite, and PostgreSQL in some locales, ignore case only for English letters. Map Turkish
 /// letters to their ASCII equivalents so matching works with or without accents.
-pub fn contains<M: Model>(column: ModelColumn<M, String>, text: &str) -> Condition {
+pub fn contains<M: Model, T: Text>(column: ModelColumn<M, T>, text: &str) -> Condition {
     let connection = match M::META.connection {
         Some(name) => db::connection(name),
         None => db::default_connection(),
     };
     let Ok(connection) = connection else {
         // The query itself reports the missing connection.
-        return column.contains(text);
+        return column.into_expr().contains(text);
     };
     let driver = connection.driver();
     let quote = match driver {

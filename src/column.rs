@@ -35,7 +35,7 @@ impl<M> Default for Look<M> {
     }
 }
 
-impl<M> Column<M> {
+impl<M, K> Column<M, K> {
     fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.look.settings.insert(name.into(), value.into());
         self
@@ -210,6 +210,9 @@ impl<M> Column<M> {
         self.custom.check(&format!("column {}", self.key))?;
         let l = &self.look.settings;
         let fail = |problem: &str| Err(format!("larakit: column {}: {problem}", self.key));
+        if let Some(problem) = self.problem {
+            return fail(problem);
+        }
         if let Some(code) = l.get("currency").and_then(Value::as_str)
             && !(code.len() == 3 && code.bytes().all(|b| b.is_ascii_uppercase()))
         {

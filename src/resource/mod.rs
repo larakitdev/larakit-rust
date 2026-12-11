@@ -42,8 +42,8 @@ use inline::Editable;
 pub use record::record;
 use reorder::Reorder;
 pub use reorder::{ColumnName, GroupBy};
-pub use search::contains;
 pub(crate) use search::fold_turkish;
+pub use search::{Text, contains};
 pub use summaries::Summary;
 pub(crate) use summaries::{compute_memory_summaries, compute_summaries};
 pub use tabs::Tab;
@@ -88,8 +88,8 @@ type Rule = Arc<dyn Fn(&Request) -> bool + Send + Sync>;
 type RecordRule<M> = Arc<dyn Fn(&Request, &M) -> bool + Send + Sync>;
 type Start<M> = Arc<dyn Fn(&Request) -> Builder<M> + Send + Sync>;
 type Remove<M> = Arc<dyn Fn(M) -> BoxFuture<laravel::Result<()>> + Send + Sync>;
-type Sort = Arc<dyn Fn(bool) -> Order + Send + Sync>;
-type Search = Arc<dyn Fn(&str) -> Condition + Send + Sync>;
+pub(crate) type Sort = Arc<dyn Fn(bool) -> Order + Send + Sync>;
+pub(crate) type Search = Arc<dyn Fn(&str) -> Condition + Send + Sync>;
 type Make<M> = Box<dyn FnOnce() -> BoxFuture<laravel::Result<M>> + Send>;
 type Create<M> = Arc<dyn Fn(Request) -> BoxFuture<laravel::Result<Make<M>>> + Send + Sync>;
 type Write<M> = Box<dyn FnOnce(M) -> BoxFuture<laravel::Result<M>> + Send>;
@@ -155,8 +155,10 @@ pub(crate) fn looks(
     Ok(())
 }
 
-/// One table column.
-pub struct Column<M> {
+/// One table column. A column made from a model's column, such as
+/// [`TextColumn::make`](crate::TextColumn::make), is a `Column<M, Typed>` until a resource or a
+/// list takes it.
+pub struct Column<M, K = Plain> {
     pub(crate) key: &'static str,
     pub(crate) label: &'static str,
     pub(crate) kind: &'static str,
@@ -169,7 +171,14 @@ pub struct Column<M> {
     pub(crate) editable: Option<Editable<M>>,
     pub(crate) data_sortable: bool,
     pub(crate) data_searchable: bool,
+    /// What a column made from a model's column knows of it.
+    pub(crate) mode: K,
+    /// A mistake found while the column was made, reported by the panel's check.
+    pub(crate) problem: Option<&'static str>,
 }
+
+/// The mode of a column made with a key, a label and a closure, such as [`text`].
+pub struct Plain;
 
 /// Shows a value as text.
 pub fn text<M, V: Into<Value>>(
@@ -190,6 +199,8 @@ pub fn text<M, V: Into<Value>>(
         editable: None,
         data_sortable: false,
         data_searchable: false,
+        mode: Plain,
+        problem: None,
     }
 }
 
@@ -254,8 +265,28 @@ pub fn custom<M, V: Into<Value>>(
     }
 }
 
-impl<M> Column<M> {
+impl<M, K> Column<M, K> {
     crate::custom::custom_methods!(custom);
+
+    /// The same column in another mode.
+    pub(crate) fn with_mode<L>(self, mode: L) -> Column<M, L> {
+        Column {
+            key: self.key,
+            label: self.label,
+            kind: self.kind,
+            custom: self.custom,
+            read: self.read,
+            look: self.look,
+            sort: self.sort,
+            search: self.search,
+            summaries: self.summaries,
+            editable: self.editable,
+            data_sortable: self.data_sortable,
+            data_searchable: self.data_searchable,
+            mode,
+            problem: self.problem,
+        }
+    }
 }
 
 impl<M: Model> Column<M> {
@@ -271,11 +302,13 @@ impl<M: Model> Column<M> {
     }
 
     /// Includes a text column in search.
-    pub fn searchable(mut self, column: ModelColumn<M, String>) -> Self {
+    pub fn searchable<T: Text + 'static>(mut self, column: ModelColumn<M, T>) -> Self {
         self.search = Some(Arc::new(move |text| contains(column, text)));
         self
     }
+}
 
+impl<M: Model, K> Column<M, K> {
     /// Lets users sort by a value of a related row. `value` selects that one value
     /// for the current row:
     /// `|| db::table("users").select([User::name]).filter(User::id.eq(Post::user_id))`.
@@ -594,8 +627,10 @@ impl<M: Model> Resource<M> {
         }
     }
 
-    pub fn columns(mut self, columns: impl IntoIterator<Item = Column<M>>) -> Self {
-        self.columns = columns.into_iter().collect();
+    /// The table's columns, made with [`TextColumn::make`](crate::TextColumn::make) and the like
+    /// or with [`text`] and the like.
+    pub fn columns<C: Into<Column<M>>>(mut self, columns: impl IntoIterator<Item = C>) -> Self {
+        self.columns = columns.into_iter().map(Into::into).collect();
         self
     }
 

@@ -32,6 +32,7 @@ mod roles_screen;
 mod rolesfield;
 mod tenancy;
 mod theme;
+mod typed_column;
 mod words;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -79,9 +80,9 @@ use plugin::{Installed, segment};
 pub use plugin::{Plugin, Preset};
 pub use relation_manager::{RelationManager, has_many, parent_record, relation_manager};
 pub use resource::{
-    Button, Column, ColumnName, Field, GroupBy, ImportColumn, RESOURCE_PAGES, Resource, Screen,
-    Summary, Tab, badge, boolean, color, contains, custom, custom_field, file_upload, image,
-    record, rich_editor, text, text_input, textarea,
+    Button, Column, ColumnName, Field, GroupBy, ImportColumn, Plain, RESOURCE_PAGES, Resource,
+    Screen, Summary, Tab, Text, badge, boolean, color, contains, custom, custom_field, file_upload,
+    image, record, rich_editor, text, text_input, textarea,
 };
 pub use roles::{
     Role, Roles, delete_role, delete_role_for_tenant, get_role, get_role_for_tenant, give_role,
@@ -93,6 +94,7 @@ pub use rolesfield::roles_field;
 use serde_json::json;
 pub use tenancy::{IntoTenancy, Tenancy, Tenant, tenant, tenant_id};
 pub use theme::{PRESETS, TOKENS, Theme, Tokens};
+pub use typed_column::{ColorColumn, IconColumn, ImageColumn, TextColumn, Typed, YesOrNo};
 
 /// The version of Larakit the application is built with, such as `"0.5.0"`.
 pub fn version() -> &'static str {

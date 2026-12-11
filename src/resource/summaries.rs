@@ -172,7 +172,7 @@ impl Summary {
     }
 }
 
-impl<M> Column<M> {
+impl<M, K> Column<M, K> {
     /// Attaches aggregate summaries to this column.
     pub fn summarize(mut self, summaries: impl IntoIterator<Item = Summary>) -> Self {
         self.summaries = summaries.into_iter().collect();
