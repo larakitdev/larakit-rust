@@ -47,7 +47,7 @@ pub mod b01 {
     }
 }
 
-// docs/tables/columns/overview.md:125
+// docs/tables/columns/overview.md:155
 pub mod b02 {
     // src/admin/posts.rs
     use larakit::{IconColumn, ImageColumn, Resource, TextColumn};
