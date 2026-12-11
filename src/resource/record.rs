@@ -40,7 +40,7 @@ impl<M: Model + Clone + Send + Sync + 'static> Resource<M> {
 
 impl<M: Model> Resource<M> {
     /// The record pages, with the panel's permission check once the screen has it.
-    pub(crate) fn pages(&self) -> Arc<Vec<Page>> {
+    pub(crate) fn bound_record_pages(&self) -> Arc<Vec<Page>> {
         match self.bound_pages.get() {
             Some(pages) => pages.clone(),
             None => Arc::new(self.record_pages.clone()),
@@ -83,7 +83,7 @@ impl<M: Model> Resource<M> {
     }
 
     pub(crate) fn define_pages(&self, request: &Request) -> Value {
-        let pages = self.pages();
+        let pages = self.bound_record_pages();
         let shown = pages.iter().filter(|p| p.allowed(request));
         Value::Array(shown.map(|p| p.define(request)).collect())
     }
@@ -130,7 +130,12 @@ impl<M: Model> Resource<M> {
         request: &Request,
     ) -> laravel::Result<(Page, Arc<dyn Any + Send + Sync>)> {
         self.seen(request)?;
-        let Some(page) = self.pages().iter().find(|p| p.name == name).cloned() else {
+        let Some(page) = self
+            .bound_record_pages()
+            .iter()
+            .find(|p| p.name == name)
+            .cloned()
+        else {
             return Err(laravel::abort(404));
         };
         if !page.allowed(request) {

@@ -80,9 +80,10 @@ use plugin::{Installed, segment};
 pub use plugin::{Plugin, Preset};
 pub use relation_manager::{RelationManager, has_many, parent_record, relation_manager};
 pub use resource::{
-    Button, Column, ColumnName, Field, GroupBy, ImportColumn, Plain, RESOURCE_PAGES, Resource,
-    Screen, Summary, Tab, Text, badge, boolean, color, contains, custom, custom_field, file_upload,
-    image, record, rich_editor, text, text_input, textarea,
+    Button, Column, ColumnName, Field, GroupBy, ImportColumn, PageLoader, PageRequestLoader, Plain,
+    RESOURCE_PAGES, Resource, ResourcePage, Screen, Summary, Tab, Text, badge, boolean, color,
+    contains, custom, custom_field, file_upload, image, record, rich_editor, text, text_input,
+    textarea,
 };
 pub use roles::{
     Role, Roles, delete_role, delete_role_for_tenant, get_role, get_role_for_tenant, give_role,

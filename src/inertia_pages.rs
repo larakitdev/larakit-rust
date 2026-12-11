@@ -74,6 +74,31 @@ pub(crate) trait ListScreen: Send + Sync + 'static {
     fn record_pages(&self) -> Arc<Vec<crate::page::Page>> {
         Arc::new(Vec::new())
     }
+    /// Whether the screen's own page, `list`, `create`, `edit` or `view`, has a load, whose answer is its `data`.
+    fn loads(&self, page: &str) -> bool {
+        let _ = page;
+        false
+    }
+    /// The answer of the load of the list or create page.
+    fn page_data<'a>(
+        &'a self,
+        request: &'a Request,
+        page: &'a str,
+    ) -> Fut<'a, laravel::Result<Value>> {
+        let _ = (request, page);
+        Box::pin(async { Ok(json!({})) })
+    }
+    /// A record as its form or view shows it, with the answer of the page's load when `data` is asked.
+    fn opened<'a>(
+        &'a self,
+        request: &'a Request,
+        id: &'a str,
+        page: &'a str,
+        data: bool,
+    ) -> Fut<'a, laravel::Result<(Value, Option<Value>)>> {
+        let _ = (page, data);
+        Box::pin(async move { Ok((self.record(request, id).await?, None)) })
+    }
 }
 
 impl<M: Model> ListScreen for Resource<M> {
@@ -137,7 +162,26 @@ impl<M: Model> ListScreen for Resource<M> {
         Box::pin(async move { self.edit(&id, request).await })
     }
     fn record_pages(&self) -> Arc<Vec<crate::page::Page>> {
-        self.pages()
+        self.bound_record_pages()
+    }
+    fn loads(&self, page: &str) -> bool {
+        self.loading_page(page).is_some()
+    }
+    fn page_data<'a>(
+        &'a self,
+        request: &'a Request,
+        page: &'a str,
+    ) -> Fut<'a, laravel::Result<Value>> {
+        Box::pin(Resource::page_data(self, request, page))
+    }
+    fn opened<'a>(
+        &'a self,
+        request: &'a Request,
+        id: &'a str,
+        page: &'a str,
+        data: bool,
+    ) -> Fut<'a, laravel::Result<(Value, Option<Value>)>> {
+        Box::pin(Resource::opened(self, request, id, page, data))
     }
 }
 
@@ -157,7 +201,8 @@ pub(crate) fn page_routes(
         let (s, p, at) = (sc.clone(), p.clone(), at.clone());
         async move {
             s.seen(&request)?;
-            list_page(s, p, &at, request, Value::Null).await
+            let data = plain_data(&s, &request, "list").await?;
+            list_page(s, p, &at, request, Value::Null, data).await
         }
     });
 
@@ -200,7 +245,8 @@ pub(crate) fn page_routes(
             if !s.may_create(&request) {
                 return Err(laravel::abort(403));
             }
-            list_page(s, p, &at, request, json!({ "mode": "create" })).await
+            let data = plain_data(&s, &request, "create").await?;
+            list_page(s, p, &at, request, json!({ "mode": "create" }), data).await
         }
     });
 
@@ -220,13 +266,15 @@ pub(crate) fn page_routes(
                     }
                     return Ok(Redirect::to(to).into_response());
                 }
-                let record = s.record(&request, &id).await?;
+                let wanted = s.loads("view") && asked(&request, INDEX_PAGE)("data");
+                let (record, data) = s.opened(&request, &id, "view", wanted).await?;
                 list_page(
                     s,
                     p,
                     &at,
                     request,
                     json!({ "mode": "view", "record": record }),
+                    data,
                 )
                 .await
             }
@@ -241,13 +289,15 @@ pub(crate) fn page_routes(
             let (s, p, at) = (sc.clone(), p.clone(), at.clone());
             async move {
                 s.seen(&request)?;
-                let record = s.record(&request, &id).await?;
+                let wanted = s.loads("edit") && asked(&request, INDEX_PAGE)("data");
+                let (record, data) = s.opened(&request, &id, "edit", wanted).await?;
                 list_page(
                     s,
                     p,
                     &at,
                     request,
                     json!({ "mode": "edit", "record": record }),
+                    data,
                 )
                 .await
             }
@@ -360,6 +410,7 @@ async fn list_page(
     path: &str,
     request: Request,
     modal: Value,
+    data: Option<Value>,
 ) -> laravel::Result<Response> {
     let table = s.list(&request).await?;
     // The panel and the screen change only with a deploy, a permission or the language, so a partial reload of
@@ -397,7 +448,23 @@ async fn list_page(
     props.insert("table", table);
     props.insert("query", query);
     props.insert("modal", modal);
+    if let Some(data) = data {
+        props.insert("data", data);
+    }
     Ok(inertia::render(INDEX_PAGE, props).into_response())
+}
+
+/// The answer of the load of the list or create page, when the page has one and the visit asks for its `data`, as
+/// a panel page's: a partial reload of `data` runs it again.
+async fn plain_data(
+    s: &Arc<dyn ListScreen>,
+    request: &Request,
+    page: &str,
+) -> laravel::Result<Option<Value>> {
+    match s.loads(page) && asked(request, INDEX_PAGE)("data") {
+        true => Ok(Some(s.page_data(request, page).await?)),
+        false => Ok(None),
+    }
 }
 
 /// The version of the props of Larakit's Inertia pages, as `larakit.protocol` on every page. The JSON endpoints,

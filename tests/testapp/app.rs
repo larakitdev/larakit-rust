@@ -6,10 +6,10 @@ mod stars;
 
 use larakit::{
     Choice, DateRange, EDIT, Layout, Link, Notification, Notifications, Page, Panel, Point,
-    Resource, Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series, contains, custom,
-    custom_field, date_filter, date_picker, date_time_picker, dates, file_upload, image, items,
-    line_chart, line_series, list, nothing, radio, repeater, rich_editor, section, select,
-    select_filter, select_filter_from, select_from, select_many, stats, tab, tabs, text,
+    Resource, ResourcePage, Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series,
+    contains, custom, custom_field, date_filter, date_picker, date_time_picker, dates, file_upload,
+    image, items, line_chart, line_series, list, nothing, radio, repeater, rich_editor, section,
+    select, select_filter, select_filter_from, select_from, select_many, stats, tab, tabs, text,
     text_input, textarea, toggle, toggle_buttons, toggle_filter, yes_no_filter,
 };
 use laravel::Application;
@@ -225,7 +225,8 @@ pub fn posts() -> Resource<Post> {
     .default_per_page(25)
     .empty("No posts found", "Try another search or fewer filters.")
     .viewable()
-    .page_component("edit", "posts/Edit")
+    .pages([ResourcePage::edit("posts/Edit")
+        .load(|_post: Post| async { Ok(serde_json::json!({ "words": 3 })) })])
     .form(
         items![tabs([
             tab(

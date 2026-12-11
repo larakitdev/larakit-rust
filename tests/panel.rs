@@ -893,9 +893,15 @@ fn plugins_are_checked() {
     let formed = posts().record_pages([form(vec![text()])]);
     assert!(bad(panel().screen(formed)).contains("only a page of the panel"));
     // A resource's own pages can each be drawn by the application's component, named like a part's.
-    let own = posts()
-        .page_component("list", "posts/List")
-        .page_component("edit", "posts/Edit");
+    use larakit::{ResourcePage, Screen};
+    let own = posts().pages([
+        ResourcePage::list("posts/List").load(|| async { Ok(Value::Null) }),
+        ResourcePage::edit("posts/Edit").load(|_post: app::Post| async { Ok(Value::Null) }),
+    ]);
+    assert_eq!(
+        own.own_pages(),
+        vec![("list", "posts/List"), ("edit", "posts/Edit")]
+    );
     assert!(
         panel()
             .screen(own)
@@ -903,26 +909,107 @@ fn plugins_are_checked() {
             .err()
             .is_none_or(|e| !e.contains("page"))
     );
-    for (page, component, problem) in [
+    let request = |_: &laravel::http::Request| async { Ok(Value::Null) };
+    let with_request = |_: &laravel::http::Request, _: app::Post| async { Ok(Value::Null) };
+    let viewable = posts().viewable().pages([
+        ResourcePage::create("posts/New").load_with_request(request),
+        ResourcePage::view("posts/View").load_with_request(with_request),
+    ]);
+    assert!(
+        panel()
+            .screen(viewable)
+            .check()
+            .err()
+            .is_none_or(|e| !e.contains("page"))
+    );
+    for (pages, problem) in [
         (
-            "index",
-            "posts/List",
-            "posts: there is no page \"index\" of a resource; there are list, create, edit, view",
+            vec![
+                ResourcePage::edit("posts/Edit"),
+                ResourcePage::edit("posts/Other"),
+            ],
+            "larakit: posts: page edit is given twice",
         ),
-        ("edit", "", "posts: page edit: name its component"),
         (
-            "edit",
-            "../Edit",
+            vec![ResourcePage::edit("")],
+            "larakit: posts: page edit: name its component",
+        ),
+        (
+            vec![ResourcePage::edit("../Edit")],
             "posts: page edit: the component \"../Edit\" is not a path under resources/js/larakit/components",
         ),
         (
-            "view",
-            "posts/View",
-            "posts: page view: the resource has no view page; make it viewable",
+            vec![ResourcePage::view("posts/View")],
+            "larakit: posts: page view: the resource has no view page; make it viewable",
+        ),
+        (
+            vec![
+                ResourcePage::list("posts/List").load(|_post: app::Post| async { Ok(Value::Null) }),
+            ],
+            "larakit: posts: page list: the page has no record, so its load takes none: || async { ... }",
+        ),
+        (
+            vec![ResourcePage::create("posts/New").load_with_request(with_request)],
+            "larakit: posts: page create: the page has no record, so its load takes none: || async { ... }",
+        ),
+        (
+            vec![ResourcePage::edit("posts/Edit").load(|| async { Ok(Value::Null) })],
+            "larakit: posts: page edit: its load takes the record the page shows: |record| async move { ... }",
+        ),
+        (
+            vec![ResourcePage::edit("posts/Edit").load_with_request(request)],
+            "larakit: posts: page edit: its load takes the record the page shows: |record| async move { ... }",
         ),
     ] {
-        let got = bad(panel().screen(posts().page_component(page, component)));
+        let got = bad(panel().screen(posts().pages(pages)));
         assert!(got.contains(problem), "{got}");
+    }
+    // A later call replaces the pages of an earlier one.
+    let again = posts()
+        .pages([ResourcePage::edit("posts/Edit")])
+        .pages([ResourcePage::list("posts/List")]);
+    assert_eq!(again.own_pages(), vec![("list", "posts/List")]);
+    // The deprecated page_component still works, and a page given there and in pages is given twice.
+    #[allow(deprecated)]
+    {
+        let old = posts()
+            .page_component("list", "posts/List")
+            .page_component("edit", "posts/Edit");
+        assert_eq!(
+            old.own_pages(),
+            vec![("list", "posts/List"), ("edit", "posts/Edit")]
+        );
+        assert!(
+            panel()
+                .screen(old)
+                .check()
+                .err()
+                .is_none_or(|e| !e.contains("page"))
+        );
+        for (page, component, problem) in [
+            (
+                "index",
+                "posts/List",
+                "posts: there is no page \"index\" of a resource; there are list, create, edit, view",
+            ),
+            ("edit", "", "posts: page edit: name its component"),
+            (
+                "view",
+                "posts/View",
+                "posts: page view: the resource has no view page; make it viewable",
+            ),
+        ] {
+            let got = bad(panel().screen(posts().page_component(page, component)));
+            assert!(got.contains(problem), "{got}");
+        }
+        let both = posts()
+            .page_component("edit", "posts/Edit")
+            .pages([ResourcePage::edit("posts/Other")]);
+        let got = bad(panel().screen(both));
+        assert!(
+            got.contains("larakit: posts: page edit is given twice"),
+            "{got}"
+        );
     }
     assert!(bad(panel().screen(app::posts())).contains("no installed plugin has the column"));
     let widget = larakit::custom_widget("stars/stars", "a", "", || async { Ok(Value::Null) });
@@ -3795,7 +3882,11 @@ async fn doctor(app: Application) {
         .await
         .assert_error_output_contains("APP_KEY is set.")
         .assert_error_output_contains("The database answers.")
-        .assert_error_output_contains("2 people can sign in at /admin/login.");
+        .assert_error_output_contains("2 people can sign in at /admin/login.")
+        // The test app has no components, such as that of the posts' edit page.
+        .assert_error_output_contains(
+            "posts/Edit.tsx is missing, which draws the edit page of posts.",
+        );
     laravel::db::table("members").delete().await.unwrap();
     app.command("larakit:doctor")
         .await
@@ -3902,4 +3993,97 @@ fn form_fields_need_a_place_in_the_input() {
         err.contains("page shop: SettingsInput has no field for the form's field \"owner\""),
         "{err}"
     );
+}
+
+/// How often the list page's load ran, in [`with_own_pages`].
+static LIST_LOADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The posts' list and edit pages are drawn by the application's components, each with a load.
+fn with_own_pages() -> Application {
+    use larakit::ResourcePage;
+    let posts = app::posts().pages([
+        ResourcePage::list("posts/List").load(|| async {
+            let n = LIST_LOADS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+            Ok(serde_json::json!({ "loads": n }))
+        }),
+        ResourcePage::edit("posts/Edit").load_with_request(
+            |request: &laravel::http::Request, post: app::Post| {
+                let lang = request.header("x-lang").unwrap_or("").to_owned();
+                async move {
+                    Ok(serde_json::json!({ "id": post.id, "title": post.title, "lang": lang }))
+                }
+            },
+        ),
+    ]);
+    app::configure_with(
+        Panel::new("Larakit", "/admin", |_| true)
+            .plugin(app::stars())
+            .screen(posts),
+    )
+    .with_middleware(|middleware, _| with_inertia(middleware))
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+/// A resource's own page with a load comes with its answer as `data`: the edit page's load gets the record the
+/// page shows, and the list page's takes nothing. A partial reload of `data` runs only the load again; pages
+/// without a load have no `data`.
+#[laravel::test(app = with_own_pages)]
+async fn own_pages_come_with_their_data(app: Application) {
+    use std::sync::atomic::Ordering;
+    let visit = |path: &'static str| app.get(path).header("x-inertia", "true");
+    let res = visit("/admin/posts").await;
+    res.assert_ok();
+    let page = res.assert_inertia();
+    page.equals("screen.pageComponents.list", "posts/List")
+        .equals("screen.pageComponents.edit", "posts/Edit");
+    let first = page.prop("data.loads").and_then(Value::as_u64).unwrap();
+    // A reload of the table doesn't run the load; a reload of `data` does.
+    page.reload_only(&["table"])
+        .await
+        .missing("data")
+        .has("table");
+    assert_eq!(LIST_LOADS.load(Ordering::SeqCst) as u64, first);
+    page.reload_only(&["data"])
+        .await
+        .equals("data.loads", first + 1)
+        .missing("table");
+
+    let res = visit("/admin/posts/2/edit").header("x-lang", "tr").await;
+    res.assert_ok();
+    let page = res.assert_inertia();
+    let title = page.prop("modal.record.values.title").cloned().unwrap();
+    page.equals("modal.mode", "edit")
+        .equals("data.id", 2)
+        .equals("data.title", title)
+        .equals("data.lang", "tr");
+    page.reload_only(&["data"])
+        .await
+        .equals("data.id", 2)
+        .missing("table")
+        .missing("modal");
+    // A record the visitor may not see stays hidden, and its load doesn't run.
+    visit("/admin/posts/999999/edit").await.assert_not_found();
+
+    // The view and create pages have no load, so no data.
+    visit("/admin/posts/2")
+        .await
+        .assert_inertia()
+        .missing("data");
+    visit("/admin/posts/create")
+        .await
+        .assert_inertia()
+        .missing("data");
+}
+
+/// Without a load the page has no `data`, as before.
+#[laravel::test(app = create)]
+async fn pages_without_a_load_have_no_data(app: Application) {
+    app.get("/admin/posts")
+        .header("x-inertia", "true")
+        .await
+        .assert_inertia()
+        .missing("data");
 }

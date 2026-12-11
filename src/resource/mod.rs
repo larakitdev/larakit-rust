@@ -26,6 +26,7 @@ mod export;
 mod handlers;
 mod import;
 mod inline;
+mod own_pages;
 mod record;
 mod reorder;
 mod routes;
@@ -39,6 +40,7 @@ pub(crate) use handlers::all;
 use import::Import;
 pub use import::ImportColumn;
 use inline::Editable;
+pub use own_pages::{PageLoader, PageRequestLoader, ResourcePage};
 pub use record::record;
 use reorder::Reorder;
 pub use reorder::{ColumnName, GroupBy};
@@ -549,6 +551,7 @@ pub struct Resource<M: Model> {
     buttons: Vec<(&'static str, Button)>,
     viewable: bool,
     page_components: Vec<(&'static str, &'static str)>,
+    resource_pages: Vec<ResourcePage<M>>,
     global: bool,
     delete: Option<Remove<M>>,
     may_delete: Option<RecordRule<M>>,
@@ -608,6 +611,7 @@ impl<M: Model> Resource<M> {
             buttons: Vec::new(),
             viewable: false,
             page_components: Vec::new(),
+            resource_pages: Vec::new(),
             global: false,
             delete: None,
             may_delete: None,
@@ -788,22 +792,56 @@ impl<M: Model> Resource<M> {
         self
     }
 
+    /// Draws the resource's own pages, `list`, `create`, `edit` and `view`, with the application's own React
+    /// components, each with the data of its load:
+    /// `.pages([ResourcePage::edit("orders/Edit").load(|order: Order| async move { ... })])`. Each page is given
+    /// once; a later call replaces the pages of an earlier one.
+    pub fn pages(mut self, pages: impl IntoIterator<Item = ResourcePage<M>>) -> Self {
+        self.resource_pages = pages.into_iter().collect();
+        self
+    }
+
     /// Draws one of the resource's own pages, `list`, `create`, `edit` or `view`, with the application's own React
     /// component, such as `.page_component("edit", "orders/Edit")` for
-    /// `resources/js/larakit/components/orders/Edit.tsx`. The component gets everything Larakit's page gets and
-    /// `Default`, Larakit's own page, to wrap. Saving, validation, permissions and tenancy stay with the resource's
-    /// routes. A custom create, edit or view page is always a page of its own, also when the panel's forms open as a
-    /// dialog or a drawer over the list.
+    /// `resources/js/larakit/components/orders/Edit.tsx`. [`Resource::pages`] does the same, and gives the page
+    /// data from the server.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use pages([ResourcePage::edit(...)]) and the like"
+    )]
     pub fn page_component(mut self, page: &'static str, component: &'static str) -> Self {
         self.page_components.retain(|(p, _)| *p != page);
         self.page_components.push((page, component));
         self
     }
 
+    /// The components that draw the resource's own pages, by page, of [`Resource::pages`] and
+    /// [`Resource::page_component`].
+    fn page_components(&self) -> Vec<(&'static str, &'static str)> {
+        let mut out = self.page_components.clone();
+        out.extend(self.resource_pages.iter().map(|p| (p.page, p.component)));
+        out
+    }
+
+    /// The page of [`Resource::pages`] that loads data, such as `edit`.
+    pub(crate) fn loading_page(&self, page: &str) -> Option<&ResourcePage<M>> {
+        self.resource_pages
+            .iter()
+            .find(|p| p.page == page && p.load.is_some())
+    }
+
     /// Says what is wrong with the components that draw the resource's own pages.
     fn check_page_components(&self) -> Result<(), String> {
-        let mut own = self.page_components.clone();
+        let mut own = self.page_components();
         own.sort();
+        for pair in own.windows(2) {
+            if pair[0].0 == pair[1].0 {
+                return Err(format!(
+                    "larakit: {}: page {} is given twice",
+                    self.name, pair[0].0
+                ));
+            }
+        }
         for (page, component) in own {
             if !RESOURCE_PAGES.contains(&page) {
                 return Err(format!(
@@ -825,6 +863,9 @@ impl<M: Model> Resource<M> {
                     self.name
                 ));
             }
+        }
+        for p in &self.resource_pages {
+            p.check_load(self.name)?;
         }
         Ok(())
     }
@@ -1047,7 +1088,7 @@ impl<M: Model> Resource<M> {
     }
 }
 
-/// A resource's own pages, which `.page_component(...)` can give to the application's own component.
+/// A resource's own pages, which [`Resource::pages`] can give to the application's own component.
 pub const RESOURCE_PAGES: [&str; 4] = ["list", "create", "edit", "view"];
 
 /// A resource in a panel.
@@ -1377,7 +1418,7 @@ impl<M: Model> Screen for Resource<M> {
     }
 
     fn own_pages(&self) -> Vec<(&'static str, &'static str)> {
-        let mut out = self.page_components.clone();
+        let mut out = self.page_components();
         out.sort_by_key(|(page, _)| RESOURCE_PAGES.iter().position(|p| p == page));
         out
     }
@@ -1537,9 +1578,9 @@ impl<M: Model> Screen for Resource<M> {
         if !self.infolist_entries.is_empty() {
             v["infolist"] = self.define_infolist(request);
         }
-        if !self.page_components.is_empty() {
-            v["pageComponents"] = self
-                .page_components
+        let own = self.page_components();
+        if !own.is_empty() {
+            v["pageComponents"] = own
                 .iter()
                 .map(|(page, component)| ((*page).to_owned(), json!(component)))
                 .collect::<Map<String, Value>>()
