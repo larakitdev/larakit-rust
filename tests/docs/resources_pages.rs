@@ -54,7 +54,7 @@ pub mod b02 {
     }
 }
 
-// docs/resources/pages.md:392
+// docs/resources/pages.md:393
 pub mod b03 {
     // src/admin.rs
     use larakit::action::Action;
