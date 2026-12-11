@@ -735,6 +735,10 @@ impl<R: Send + Sync + 'static> Screen for DataResource<R> {
         self.name
     }
 
+    fn menu_group(&self) -> &'static str {
+        self.group
+    }
+
     fn check(&self) -> Result<(), String> {
         for c in &self.columns {
             c.check()?;

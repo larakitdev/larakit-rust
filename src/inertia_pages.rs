@@ -3,6 +3,7 @@
 //! form as a modal over the list. They answer with what the JSON endpoints answer, so every rule of those holds
 //! here too. The pages need the application's Inertia middleware in the `web` group.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use laravel::http::{IntoResponse, Method, Redirect, Request, Response};
@@ -427,6 +428,26 @@ const PANEL_KEYS: [&str; 20] = [
     "tenancy",
 ];
 
+/// Puts the entries of the menu in the order of their groups: those without a group, then the
+/// groups of `order`, then the other groups in the order of their first entry. Within a group the
+/// entries keep their order.
+fn order_menu(mut menu: Vec<Value>, order: &Value) -> Vec<Value> {
+    let Some(order) = order.as_array() else {
+        return menu;
+    };
+    let mut rank: HashMap<String, usize> = HashMap::from([(String::new(), 0)]);
+    for (i, heading) in order.iter().filter_map(Value::as_str).enumerate() {
+        rank.insert(heading.to_owned(), 1 + i);
+    }
+    for entry in &menu {
+        let heading = entry["group"].as_str().unwrap_or("").to_owned();
+        let next = rank.len();
+        rank.entry(heading).or_insert(next);
+    }
+    menu.sort_by_key(|entry| rank[entry["group"].as_str().unwrap_or("")]);
+    menu
+}
+
 /// The panel as every Inertia page carries it: the layout, who is signed in, the texts and the menu. The
 /// definition of a screen goes only with its own page, as `screen`, so the first visit doesn't carry every
 /// screen's columns, fields and filters.
@@ -476,7 +497,10 @@ fn panel_prop(path: &str, mut def: Value) -> Value {
             text(page, "group"),
         ));
     }
-    out.insert("menu".into(), Value::Array(menu));
+    out.insert(
+        "menu".into(),
+        Value::Array(order_menu(menu, &def["menuGroups"])),
+    );
     out.insert("plugins".into(), plugins_prop(&def));
     Value::Object(out)
 }

@@ -1036,6 +1036,10 @@ pub trait Screen: Send + Sync + 'static {
     fn roles_field(&self) -> bool {
         false
     }
+    /// The heading the screen is under in the menu. It is `""` without one.
+    fn menu_group(&self) -> &'static str {
+        ""
+    }
     /// Whether the visitor may see the screen at all.
     fn visible(&self, request: &Request) -> bool;
     /// Gives the screen the panel's permission check.
@@ -1069,6 +1073,10 @@ pub trait Screen: Send + Sync + 'static {
 impl<M: Model> Screen for Resource<M> {
     fn name(&self) -> &'static str {
         self.name
+    }
+
+    fn menu_group(&self) -> &'static str {
+        self.group
     }
 
     fn roles_field(&self) -> bool {

@@ -58,7 +58,7 @@ pub mod b01 {
     }
 }
 
-// docs/configuration/navigation.md:230
+// docs/configuration/navigation.md:249
 pub mod b02 {
     // src/admin.rs
     use larakit::{Panel, Resource, text};
@@ -81,7 +81,7 @@ pub mod b02 {
     }
 }
 
-// docs/configuration/navigation.md:259
+// docs/configuration/navigation.md:278
 pub mod b03 {
     use larakit::Resource;
 
@@ -105,7 +105,7 @@ pub mod b03 {
     }
 }
 
-// docs/configuration/navigation.md:350
+// docs/configuration/navigation.md:369
 pub mod b04 {
     // src/admin.rs
     use larakit::{Link, Panel};

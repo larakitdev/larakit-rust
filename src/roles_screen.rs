@@ -452,6 +452,10 @@ impl Screen for RolesScreen {
         self.name
     }
 
+    fn menu_group(&self) -> &'static str {
+        self.group
+    }
+
     fn check(&self) -> Result<(), String> {
         if self.label.is_empty() {
             return Err(format!(
