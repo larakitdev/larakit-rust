@@ -508,6 +508,10 @@ impl<M: Model> Resource<M> {
     }
 
     pub(crate) async fn store(&self, mut request: Request) -> laravel::Result<Response> {
+        if !self.is_creatable() {
+            // A resource that never creates has no create address.
+            return Err(laravel::abort(404));
+        }
         let Some(create) = self.create.as_ref().filter(|_| self.may_create(&request)) else {
             return Err(laravel::abort(403));
         };

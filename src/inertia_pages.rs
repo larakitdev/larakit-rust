@@ -58,6 +58,10 @@ pub(crate) trait ListScreen: Send + Sync + 'static {
         let _ = request;
         false
     }
+    /// Whether the screen creates records at all; one that doesn't has no create page.
+    fn creatable(&self) -> bool {
+        true
+    }
     fn record<'a>(&'a self, request: &'a Request, id: &'a str) -> Fut<'a, laravel::Result<Value>> {
         let _ = (request, id);
         Box::pin(async { Err(laravel::abort(404)) })
@@ -152,6 +156,9 @@ impl<M: Model> ListScreen for Resource<M> {
     fn may_create(&self, request: &Request) -> bool {
         self.can_create(request)
     }
+    fn creatable(&self) -> bool {
+        self.is_creatable()
+    }
     fn record<'a>(&'a self, request: &'a Request, id: &'a str) -> Fut<'a, laravel::Result<Value>> {
         Box::pin(self.show(request, id))
     }
@@ -242,6 +249,10 @@ pub(crate) fn page_routes(
         let (s, p, at) = (sc.clone(), p.clone(), at.clone());
         async move {
             s.seen(&request)?;
+            if !s.creatable() {
+                // A resource that never creates has no create page.
+                return Err(laravel::abort(404));
+            }
             if !s.may_create(&request) {
                 return Err(laravel::abort(403));
             }

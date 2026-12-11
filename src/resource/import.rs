@@ -174,7 +174,7 @@ impl<M: Model> Resource<M> {
     }
 
     pub(crate) async fn import(&self, request: Request) -> laravel::Result<Response> {
-        let Some(import) = &self.import else {
+        let Some(import) = self.import.as_ref().filter(|_| self.is_creatable()) else {
             return Err(laravel::abort(404));
         };
         if !self.allows(&request, "create") || !(self.can_create)(&request) {

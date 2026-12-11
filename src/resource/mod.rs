@@ -564,6 +564,10 @@ pub struct Resource<M: Model> {
     create: Option<Create<M>>,
     update: Option<Update<M>>,
     can_create: Rule,
+    /// Whether [`Resource::allow_create`] was given.
+    create_rule: bool,
+    /// False with `creatable(false)`.
+    creatable: bool,
     can_update: RecordRule<M>,
     can_view: Rule,
     can_view_record: RecordRule<M>,
@@ -623,6 +627,8 @@ impl<M: Model> Resource<M> {
             create: None,
             update: None,
             can_create: Arc::new(|_| true),
+            create_rule: false,
+            creatable: true,
             can_update: Arc::new(|_, _| true),
             can_view: Arc::new(|_| true),
             can_view_record: Arc::new(|_, _| true),
@@ -857,6 +863,12 @@ impl<M: Model> Resource<M> {
                 ));
             }
             crate::custom::check(&format!("{}: page {page}", self.name), component, None, "")?;
+            if page == "create" && !self.creatable {
+                return Err(format!(
+                    "larakit: {}: page create: the resource is not creatable",
+                    self.name
+                ));
+            }
             if page == "view" && !self.viewable {
                 return Err(format!(
                     "larakit: {}: page view: the resource has no view page; make it viewable",
@@ -991,7 +1003,20 @@ impl<M: Model> Resource<M> {
         check: impl Fn(&Request) -> bool + Send + Sync + 'static,
     ) -> Self {
         self.can_create = Arc::new(check);
+        self.create_rule = true;
         self
+    }
+
+    /// `creatable(false)` makes a resource with a form edit its records but never create one: it
+    /// has no New button, no create page and no create permission, and its create addresses are
+    /// not found. The default is `true`.
+    pub fn creatable(mut self, creatable: bool) -> Self {
+        self.creatable = creatable;
+        self
+    }
+
+    pub(crate) fn is_creatable(&self) -> bool {
+        self.creatable
     }
 
     /// Decides who may update a record. The default is everyone in the panel.
@@ -1080,7 +1105,10 @@ impl<M: Model> Resource<M> {
     }
 
     fn may_create(&self, request: &Request) -> bool {
-        self.create.is_some() && self.allows(request, "create") && (self.can_create)(request)
+        self.create.is_some()
+            && self.creatable
+            && self.allows(request, "create")
+            && (self.can_create)(request)
     }
 
     fn may_update(&self, request: &Request, m: &M) -> bool {
@@ -1183,6 +1211,18 @@ impl<M: Model> Screen for Resource<M> {
             f.choosing.check(f.key, f.kind)?;
         }
         self.check_form()?;
+        if !self.creatable && self.create_rule {
+            return Err(format!(
+                "larakit: {}: it is not creatable, so allow_create has nothing to decide",
+                self.name
+            ));
+        }
+        if !self.creatable && self.import.is_some() {
+            return Err(format!(
+                "larakit: {}: it is not creatable, so it can't be importable",
+                self.name
+            ));
+        }
         if !self.infolist_entries.is_empty() {
             check_infolist(
                 self.name,
@@ -1627,7 +1667,7 @@ impl<M: Model> Screen for Resource<M> {
             "View",
             group,
         )];
-        if self.create.is_some() || self.import.is_some() {
+        if self.creatable && (self.create.is_some() || self.import.is_some()) {
             list.push(Permission::new(
                 format!("{}.create", self.name),
                 "Create",
