@@ -597,6 +597,22 @@ fn widgets_are_checked() {
     assert!(!bad(vec![many(5).screen("posts")]));
 }
 
+#[test]
+fn a_widget_goes_after_the_dashboard() {
+    let bar = |name| bar_chart(name, "", || async { Ok(vec![]) });
+    let panel = || Panel::new("x", "/admin", |_| true);
+    // .widget adds to the list .dashboard sets: the same name twice is refused, as in one list.
+    assert!(panel().dashboard([bar("a")]).widget(bar("b")).check().is_ok());
+    assert!(
+        panel()
+            .dashboard([bar("a")])
+            .widget(bar("a"))
+            .check()
+            .is_err()
+    );
+    assert!(panel().widget(bar("a")).widget(bar("a")).check().is_err());
+}
+
 fn kinds() -> Application {
     let mut widgets = app::dashboard();
     widgets.push(

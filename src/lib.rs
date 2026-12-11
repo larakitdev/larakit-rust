@@ -589,6 +589,14 @@ impl Panel {
         self
     }
 
+    /// Adds a widget to the end of the dashboard, after the widgets of [`Panel::dashboard`], which
+    /// sets the whole list: call it first. `.discovered()` puts the widgets of `src/admin/widgets`
+    /// on the dashboard this way.
+    pub fn widget(mut self, widget: Widget) -> Self {
+        self.dashboard.push(widget);
+        self
+    }
+
     /// Adds a page of its own to the menu, after the screens: a heading, buttons and widgets.
     pub fn page(mut self, page: Page) -> Self {
         self.pages.push(page);
