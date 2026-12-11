@@ -53,8 +53,6 @@ mod guides_roles;
 mod infolists_overview;
 #[path = "docs/introduction_manual_installation.rs"]
 mod introduction_manual_installation;
-#[path = "docs/introduction_what_install_writes.rs"]
-mod introduction_what_install_writes;
 #[path = "docs/plugins_using.rs"]
 mod plugins_using;
 #[path = "docs/readme.rs"]
