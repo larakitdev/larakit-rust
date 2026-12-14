@@ -15,7 +15,7 @@ pub mod b01 {
     }
 }
 
-// docs/configuration/localization.md:85
+// docs/configuration/localization.md:87
 pub mod b02 {
     // src/admin.rs
     use larakit::Panel;
@@ -35,7 +35,7 @@ pub mod b02 {
     }
 }
 
-// docs/configuration/localization.md:179
+// docs/configuration/localization.md:181
 pub mod b03 {
     // src/admin.rs
     use larakit::Panel;
@@ -43,6 +43,27 @@ pub mod b03 {
     pub fn panel() -> Panel {
         Panel::new("Blog", "/admin", |request| larakit::user_id(request).is_some())
             .translations("en", [("nav.dashboard", "Overview"), ("table.new", "Add")])
+    }
+
+    #[test]
+    fn the_panel_passes_its_checks() {
+        panel().check().unwrap();
+    }
+}
+
+// docs/configuration/localization.md:233
+pub mod b04 {
+    // src/admin.rs
+    use larakit::Panel;
+
+    pub fn panel() -> Panel {
+        Panel::new("Blog", "/admin", |request| larakit::user_id(request).is_some()).translations(
+            "tr",
+            [
+                ("labels.published_at", "Yayın tarihi"),
+                ("labels.user.name", "Yazar"),
+            ],
+        )
     }
 
     #[test]

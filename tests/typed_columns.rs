@@ -3,7 +3,9 @@
 mod app;
 
 use app::Post;
-use larakit::{IconColumn, ImageColumn, Panel, Resource, TextColumn, badge, boolean, image, text};
+use larakit::{
+    IconColumn, ImageColumn, Panel, Resource, TextColumn, badge, boolean, image, list, text,
+};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -179,4 +181,101 @@ fn a_badge_on_an_icon_column_stops_the_panel() {
         problem.contains("column featured: only a text column is shown as a badge"),
         "{problem}"
     );
+}
+
+/// A panel whose made labels have Turkish texts: in code, and in tests/testapp/lang/tr.json,
+/// which says `labels.category`. The status column's label is written, so `labels.status` is
+/// not used.
+fn translated() -> Application {
+    let screen = Resource::new("posts", "Posts", || Post::query().with(Post::user))
+        .columns([
+            TextColumn::make(Post::title),
+            TextColumn::computed("user.name", |p: &Post| p.user.name.clone()),
+            TextColumn::make(Post::category),
+            TextColumn::make(Post::status).label("State"),
+            TextColumn::make(Post::note),
+        ])
+        .exportable();
+    let panel = Panel::new("Larakit", "/admin", |_| true)
+        .screen(screen)
+        .widget(list(
+            "made",
+            "Made",
+            5,
+            || Post::query().with(Post::user),
+            [
+                TextColumn::make(Post::title),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone()),
+                TextColumn::make(Post::note).label("Remark"),
+            ],
+        ))
+        .locale_by(|r| {
+            r.headers()
+                .get("x-lang")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_string()
+        })
+        .translations(
+            "tr",
+            [
+                ("labels.title", "Başlık"),
+                ("labels.user.name", "Yazar"),
+                ("labels.status", "Durum"),
+            ],
+        )
+        .lang_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/testapp/lang"));
+    app::configure_with(panel)
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .refresh_database()
+        .create()
+}
+
+fn labels(columns: &Value) -> Vec<String> {
+    columns
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["label"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[laravel::test(app = translated)]
+async fn made_labels_are_said_in_the_visitors_language(app: Application) {
+    let tr = app
+        .get("/admin/api/panel")
+        .header("x-lang", "tr")
+        .await
+        .json();
+    assert_eq!(
+        labels(&columns_of(&tr, "posts")),
+        ["Başlık", "Yazar", "Kategori", "State", "Note"]
+    );
+    let en = app
+        .get("/admin/api/panel")
+        .header("x-lang", "en")
+        .await
+        .json();
+    assert_eq!(
+        labels(&columns_of(&en, "posts")),
+        ["Title", "User name", "Category", "State", "Note"]
+    );
+    let list = app
+        .get("/admin/api/dashboard/made")
+        .header("x-lang", "tr")
+        .await
+        .json();
+    assert_eq!(labels(&list["columns"]), ["Başlık", "Yazar", "Remark"]);
+    let csv = app
+        .get("/admin/api/posts/export?ids=1")
+        .header("x-lang", "tr")
+        .await
+        .text();
+    let head = csv
+        .trim_start_matches('\u{FEFF}')
+        .lines()
+        .next()
+        .unwrap_or("");
+    assert_eq!(head, "Başlık,Yazar,Kategori,State,Note");
 }

@@ -132,6 +132,7 @@ impl<M: Model> Resource<M> {
             .into_iter()
             .map(|c| c.key)
             .collect();
+        let words = crate::words::of(&request);
         let (_, visitor) = twice(request);
         let me = self.clone();
         let stream: BoxStream<'static, laravel::Result<String>> = Box::pin(try_stream! {
@@ -140,7 +141,8 @@ impl<M: Model> Resource<M> {
                 .filter_map(|k| me.columns.iter().find(|c| c.key == *k))
                 .collect();
             let mut header = String::from("\u{FEFF}");
-            header.push_str(&csv_line(selected.iter().map(|c| c.label)));
+            let heads: Vec<String> = selected.iter().map(|c| c.label_in(&words)).collect();
+            header.push_str(&csv_line(heads.iter().map(String::as_str)));
             yield header;
 
             let mut page = 1_u64;

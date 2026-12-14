@@ -137,7 +137,7 @@ mod tests {
             Action::new("ship", "Ship", |_: Order| async { Ok(String::new()) })
                 .component("ShipButton")
                 .part_key("orders.ship");
-        let defined = column.define();
+        let defined = column.define(&crate::words::Words::default());
         assert_eq!(defined["component"], "orders/Status");
         assert_eq!(defined["props"], json!({ "icon": "truck" }));
         assert_eq!(defined["partKey"], "orders.status");

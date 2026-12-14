@@ -177,6 +177,9 @@ pub struct Column<M, K = Plain> {
     pub(crate) mode: K,
     /// A mistake found while the column was made, reported by the panel's check.
     pub(crate) problem: Option<&'static str>,
+    /// The label was made from the key, so the visitor's language may have its own: see
+    /// [`Words::label`](crate::words::Words::label).
+    pub(crate) made: bool,
 }
 
 /// The mode of a column made with a key, a label and a closure, such as [`text`].
@@ -203,6 +206,7 @@ pub fn text<M, V: Into<Value>>(
         data_searchable: false,
         mode: Plain,
         problem: None,
+        made: false,
     }
 }
 
@@ -287,6 +291,7 @@ impl<M, K> Column<M, K> {
             data_searchable: self.data_searchable,
             mode,
             problem: self.problem,
+            made: self.made,
         }
     }
 }
@@ -1547,6 +1552,7 @@ impl<M: Model> Screen for Resource<M> {
     }
 
     fn define(&self, request: &Request) -> Value {
+        let words = crate::words::of(request);
         let mut table = self.table.clone();
         if let Some(reorder) = &self.reorder {
             table.insert("reorderable".into(), json!(reorder.column));
@@ -1574,7 +1580,7 @@ impl<M: Model> Screen for Resource<M> {
             "canCreate": self.may_create(request),
             "view": self.viewable,
             "columns": self.columns.iter().map(|c| {
-                let mut v = c.define();
+                let mut v = c.define(&words);
                 v["sortable"] = c.sort.is_some().into();
                 v["searchable"] = c.search.is_some().into();
                 v

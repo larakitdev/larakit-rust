@@ -6,11 +6,12 @@ mod stars;
 
 use larakit::{
     Choice, DateRange, EDIT, Layout, Link, Notification, Notifications, Page, Panel, Point,
-    Resource, ResourcePage, Series, Stat, Theme, Visitor, Widget, badge, bar_chart, bar_series,
-    contains, custom, custom_field, date_filter, date_picker, date_time_picker, dates, file_upload,
-    image, items, line_chart, line_series, list, nothing, radio, repeater, rich_editor, section,
-    select, select_filter, select_filter_from, select_from, select_many, stats, tab, tabs, text,
-    text_input, textarea, toggle, toggle_buttons, toggle_filter, yes_no_filter,
+    Resource, ResourcePage, Series, Stat, TextColumn, Theme, Visitor, Widget, badge, bar_chart,
+    bar_series, contains, custom, custom_field, date_filter, date_picker, date_time_picker, dates,
+    file_upload, image, items, line_chart, line_series, list, nothing, radio, repeater,
+    rich_editor, section, select, select_filter, select_filter_from, select_from, select_many,
+    stats, tab, tabs, text, text_input, textarea, toggle, toggle_buttons, toggle_filter,
+    yes_no_filter,
 };
 use laravel::Application;
 use laravel::db;
@@ -573,6 +574,9 @@ pub fn dashboard() -> Vec<Widget> {
                 text("title", "Title", |p: &Post| p.title.clone()),
                 text("user.name", "Author", |p: &Post| p.user.name.clone()),
                 badge("status", "Status", |p: &Post| p.status.clone()),
+                // Its label is made from the key, and lang/tr.json says it in Turkish;
+                // labels.title is not used for the title column, whose label is written.
+                TextColumn::make(Post::category).into(),
             ],
         )
         .wide(),
@@ -637,7 +641,7 @@ pub fn panel_of(access: impl Fn(&Request) -> bool + Send + Sync + 'static, known
                 .unwrap_or_default()
                 .to_string()
         })
-        .translations("tr", [("form.save", "Kaydet!")])
+        .translations("tr", [("form.save", "Kaydet!"), ("labels.title", "Başlık")])
         // The same files as go/internal/testapp/app/lang.
         .lang_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/testapp/lang"));
     let panel = match known {

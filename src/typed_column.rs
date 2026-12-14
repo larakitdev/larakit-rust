@@ -36,7 +36,8 @@ pub struct Typed {
 /// ```
 ///
 /// The key is the column's name and the label is made from it: `created_at` is shown as
-/// "Created at" unless [`Column::label`] says otherwise. The compiler checks that the column
+/// "Created at", or as the panel's text `labels.created_at` in the visitor's language when there
+/// is one, unless [`Column::label`] says otherwise. The compiler checks that the column
 /// belongs to the resource's model:
 ///
 /// ```compile_fail
@@ -91,10 +92,13 @@ impl TextColumn {
         key: &'static str,
         read: impl Fn(&M) -> V + Send + Sync + 'static,
     ) -> Column<M, Typed> {
-        text(key, label_of(key), read).with_mode(Typed {
-            sort: None,
-            search: None,
-        })
+        Column {
+            made: true,
+            ..text(key, label_of(key), read).with_mode(Typed {
+                sort: None,
+                search: None,
+            })
+        }
     }
 }
 
@@ -135,6 +139,7 @@ impl<M> Column<M, Typed> {
     /// Replaces the label made from the column's name.
     pub fn label(mut self, label: &'static str) -> Self {
         self.label = label;
+        self.made = false;
         self
     }
 
@@ -183,6 +188,7 @@ where
     let sort: Sort = Arc::new(move |desc| if desc { column.desc() } else { column.asc() });
     Column {
         kind,
+        made: true,
         ..text(column.name(), label_of(column.name()), read).with_mode(Typed {
             sort: Some(sort),
             search: own_search(column),
@@ -205,7 +211,8 @@ fn searching<M: Model + 'static, T: Text + 'static>(column: ModelColumn<M, T>) -
     Arc::new(move |text| contains(column, text))
 }
 
-/// The label of a column: `created_at` is "Created at". Each label is made once and kept, as
+/// The label of a column: `created_at` is "Created at" and `user.name` "User name". The visitor's
+/// language may have its own, `labels.<key>`. Each label is made once and kept, as
 /// labels live as long as the panel.
 fn label_of(name: &'static str) -> &'static str {
     static MADE: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
@@ -214,7 +221,7 @@ fn label_of(name: &'static str) -> &'static str {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     made.entry(name).or_insert_with(|| {
-        let words = name.replace('_', " ");
+        let words = name.replace(['_', '.'], " ");
         let mut chars = words.chars();
         let label: String = match chars.next() {
             Some(first) => first.to_uppercase().chain(chars).collect(),
