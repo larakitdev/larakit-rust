@@ -483,7 +483,7 @@ async fn plain_data(
 const PROTOCOL: u32 = 2;
 
 /// What the `larakit` prop keeps of the panel's definition: what draws the layout around a page.
-const PANEL_KEYS: [&str; 20] = [
+const PANEL_KEYS: [&str; 21] = [
     "name",
     "logo",
     "logoDark",
@@ -504,6 +504,7 @@ const PANEL_KEYS: [&str; 20] = [
     "preview",
     "hooks",
     "tenancy",
+    "mode",
 ];
 
 /// Puts the entries of the menu in the order of their groups: those without a group, then the
@@ -904,6 +905,7 @@ pub(crate) fn panel_routes(
         };
         crate::tenancy::choose(&request, &body.tenant)
     });
+    route.post(&format!("{path}/mode"), crate::mode::choose);
 
     for page in own.iter() {
         let name = page.name;

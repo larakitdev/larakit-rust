@@ -25,7 +25,7 @@ pub mod b01 {
     }
 }
 
-// docs/styling/themes-and-layout.md:141
+// docs/styling/themes-and-layout.md:145
 pub mod b02 {
     // src/admin.rs
     use larakit::{Panel, Theme, Tokens};
@@ -48,7 +48,7 @@ pub mod b02 {
     }
 }
 
-// docs/styling/themes-and-layout.md:308
+// docs/styling/themes-and-layout.md:320
 pub mod b03 {
     // src/admin.rs
     use larakit::{Layout, Panel};

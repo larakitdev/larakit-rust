@@ -1393,11 +1393,12 @@ async fn every_address_asks_can(app: Application) {
         // A plugin's own requests check for themselves.
         .filter(|r| !r.uri.starts_with("/admin/api/plugins/"))
         // The switch of the previewed role, the choice of tenant (tenant.json) and the catch-alls ask for
-        // themselves.
+        // themselves; light or dark is the visitor's own (signin.json).
         .filter(|r| {
             ![
                 "/admin/preview",
                 "/admin/tenant",
+                "/admin/mode",
                 "/admin/{*rest}",
                 "/admin/api/{*rest}",
             ]

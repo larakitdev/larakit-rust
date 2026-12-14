@@ -21,6 +21,7 @@ mod input;
 mod labels;
 mod layout;
 mod locale;
+mod mode;
 mod page;
 mod permission;
 mod plugin;
@@ -246,11 +247,12 @@ impl Middleware for Guard {
             request.extensions_mut().insert(screen.clone());
         }
         // The panel seen as a role: its permissions, and nothing saved. The session keeps the one chosen with "See the
-        // panel as this role" (POST {panel}/preview). Starting or ending a preview, or choosing a tenant (which ends
-        // it), is not a change the preview would refuse.
+        // panel as this role" (POST {panel}/preview). Starting or ending a preview, choosing a tenant (which ends it)
+        // or choosing light or dark is not a change the preview would refuse.
         let previewing = match request.path() {
             at if at == format!("{}/preview", self.page)
-                || at == format!("{}/tenant", self.page) =>
+                || at == format!("{}/tenant", self.page)
+                || at == format!("{}/mode", self.page) =>
             {
                 None
             }
@@ -1175,6 +1177,9 @@ impl ServiceProvider for Panel {
                     if !bar_actions.is_empty() {
                         body["topbarActions"] = serde_json::Value::Array(bar_actions);
                     }
+                    if let Some(mode) = mode::visitor_mode(&request) {
+                        body["mode"] = json!(mode);
+                    }
                     if let Some(seen_as) = request.extension::<roles::Granted>().and_then(|g| g.preview.clone()) {
                         body["preview"] = json!(seen_as);
                     }
@@ -1295,11 +1300,15 @@ fn auth_routes(
             let (look, home, login) = (look.clone(), path.clone(), login.clone());
             Arc::new(move |request: &Request| {
                 let (locale, _, dir, messages) = look.locale.resolve(Some(request));
-                json!({
+                let mut info = json!({
                     "protocol": 1, "name": look.name, "logo": look.logo, "logoDark": look.logo_dark,
                     "theme": look.theme, "locale": locale, "dir": dir, "messages": messages,
                     "login": login, "home": home, "reset": reset,
-                })
+                });
+                if let Some(mode) = crate::mode::visitor_mode(request) {
+                    info["mode"] = json!(mode);
+                }
+                info
             })
         };
         let page = |kind: &'static str| {
