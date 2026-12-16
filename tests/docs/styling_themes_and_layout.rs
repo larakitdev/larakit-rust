@@ -48,7 +48,7 @@ pub mod b02 {
     }
 }
 
-// docs/styling/themes-and-layout.md:320
+// docs/styling/themes-and-layout.md:327
 pub mod b03 {
     // src/admin.rs
     use larakit::{Layout, Panel};
