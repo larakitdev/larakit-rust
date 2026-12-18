@@ -8,6 +8,8 @@ use crate::choice::Choice;
 use crate::resource::{Field, field, select};
 
 /// Edits a true or false value.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`Checkbox`](crate::Checkbox).
 pub fn checkbox<M>(
     key: &'static str,
     label: &'static str,
@@ -17,6 +19,8 @@ pub fn checkbox<M>(
 }
 
 /// Edits a true or false value with a switch.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`Toggle`](crate::Toggle).
 pub fn toggle<M>(
     key: &'static str,
     label: &'static str,
@@ -26,6 +30,8 @@ pub fn toggle<M>(
 }
 
 /// Lets users choose one of a few options that are all in sight.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`Radio`](crate::Radio).
 pub fn radio<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -39,6 +45,8 @@ pub fn radio<M, V: Into<Value>>(
 }
 
 /// Lets users choose one of a few options that look like buttons.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`ToggleButtons`](crate::ToggleButtons).
 pub fn toggle_buttons<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -52,7 +60,9 @@ pub fn toggle_buttons<M, V: Into<Value>>(
 }
 
 /// Lets users choose several options. The value is a list. For the records of a relationship, use
-/// [`select_many`](crate::select_many) with [`Field::as_checkboxes`].
+/// [`SelectMany`](crate::SelectMany) with [`Field::as_checkboxes`].
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`CheckboxList`](crate::CheckboxList).
 pub fn checkbox_list<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -67,6 +77,8 @@ pub fn checkbox_list<M, V: Into<Value>>(
 }
 
 /// Edits a day, read and sent as `2026-01-31`: `|p: &Post| p.day.map(|d| d.to_string())`.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`DatePicker`](crate::DatePicker).
 pub fn date_picker<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -76,6 +88,8 @@ pub fn date_picker<M, V: Into<Value>>(
 }
 
 /// Edits a moment, read and sent as `2026-01-31T12:00:00Z`, and shown in the visitor's time zone.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`DateTimePicker`](crate::DateTimePicker).
 pub fn date_time_picker<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -85,6 +99,8 @@ pub fn date_time_picker<M, V: Into<Value>>(
 }
 
 /// Edits a time of day, read and sent as `12:00` or `12:00:30`.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`TimePicker`](crate::TimePicker).
 pub fn time_picker<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -94,6 +110,8 @@ pub fn time_picker<M, V: Into<Value>>(
 }
 
 /// Sends a value that nobody sees. A visitor can still change it, so the form's input must check it.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`HiddenField`](crate::HiddenField).
 pub fn hidden_field<M, V: Into<Value>>(
     key: &'static str,
     read: impl Fn(&M) -> V + Send + Sync + 'static,
@@ -102,6 +120,8 @@ pub fn hidden_field<M, V: Into<Value>>(
 }
 
 /// Edits a list of short text tags.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`TagsInput`](crate::TagsInput).
 pub fn tags_input<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -111,6 +131,8 @@ pub fn tags_input<M, V: Into<Value>>(
 }
 
 /// Edits a map of string keys to string values.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`KeyValue`](crate::KeyValue).
 pub fn key_value<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -120,6 +142,8 @@ pub fn key_value<M, V: Into<Value>>(
 }
 
 /// Edits a repeatable list of structured items, each with its own `fields`.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`Repeater`](crate::Repeater).
 pub fn repeater<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -132,6 +156,8 @@ pub fn repeater<M, V: Into<Value>>(
 }
 
 /// Edits a number or range along a track.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`Slider`](crate::Slider).
 pub fn slider<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -141,6 +167,8 @@ pub fn slider<M, V: Into<Value>>(
 }
 
 /// Edits source code with an optional language mode.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`CodeEditor`](crate::CodeEditor).
 pub fn code_editor<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -150,6 +178,8 @@ pub fn code_editor<M, V: Into<Value>>(
 }
 
 /// Edits Markdown prose.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`MarkdownEditor`](crate::MarkdownEditor).
 pub fn markdown_editor<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -159,6 +189,8 @@ pub fn markdown_editor<M, V: Into<Value>>(
 }
 
 /// Edits a multi-digit verification code.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`OneTimeCode`](crate::OneTimeCode).
 pub fn one_time_code<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -343,7 +375,7 @@ impl<M> Field<M> {
         self.collapsible().look("collapsed", true)
     }
 
-    /// Sets which formatting buttons appear in a [`rich_editor`](crate::rich_editor).
+    /// Sets which formatting buttons appear in a [`RichEditor`](crate::RichEditor).
     pub fn toolbar(self, buttons: impl IntoIterator<Item = &'static str>) -> Self {
         let list: Vec<&'static str> = buttons.into_iter().collect();
         self.look("toolbar", json!(list))

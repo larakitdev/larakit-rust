@@ -25,16 +25,19 @@ impl Words {
         text
     }
 
-    /// A label made from `key` in this language: the text `labels.<key>` (such as
-    /// `labels.published_at` or `labels.user.name`) when the application gave one, in a lang file
-    /// or in `translations`, and `made`, the English label made from the key, when it didn't. A
-    /// label the application wrote itself is not looked up.
-    pub(crate) fn label(&self, key: &str, made: &str) -> String {
+    /// The label `text` in this language. One `made` from `key` is the text `labels.<key>` (such
+    /// as `labels.published_at` or `labels.user.name`) when the application gave one, in a lang
+    /// file or in `translations`, and the English `text` when it didn't. A label the application
+    /// wrote itself is not looked up.
+    pub(crate) fn label(&self, key: &str, text: &str, made: bool) -> String {
+        if !made {
+            return text.to_owned();
+        }
         self.0
             .as_ref()
             .and_then(|m| m.get(&format!("labels.{key}")))
             .filter(|text| !text.is_empty())
-            .map_or_else(|| made.to_owned(), Clone::clone)
+            .map_or_else(|| text.to_owned(), Clone::clone)
     }
 
     /// One of the panel's own English texts in this language, and any other text as it is. A

@@ -15,7 +15,7 @@ pub mod b01 {
 // docs/guides/roles.md:232
 pub mod b02 {
     // src/admin/users.rs
-    use larakit::{Resource, items, roles_field, text, text_input};
+    use larakit::{Resource, RolesField, TextInput, items, text};
     use laravel::model::update;
 
     use crate::models::{User, UserInput};
@@ -31,10 +31,7 @@ pub mod b02 {
             // People are added with npx larakit make user, not here.
             .allow_create(|_| false)
             .form(
-                items![
-                    text_input("name", "Name", |u: &User| u.name.clone()).required(),
-                    roles_field("Roles"),
-                ],
+                items![TextInput::make(User::name).required(), RolesField::make()],
                 |_: UserInput| async { Err(laravel::abort(403)) },
                 |mut user: User, input: UserInput| async move {
                     update!(user { name: input.name }).await?;

@@ -44,7 +44,7 @@ fn check_fields(name: &str, fields: &[Field<()>]) -> Result<(), String> {
 impl<M: Send + 'static> Action<M> {
     /// An action with a form. The user fills in `fields` first; `run` gets what they typed,
     /// validated by the rules of `In`:
-    /// `Action::ask("reject", "Reject", [textarea("reason", "Reason", nothing)], |post: Post, input: Reason| async move { .. })`.
+    /// `Action::ask("reject", "Reject", [Textarea::keyed("reason")], |post: Post, input: Reason| async move { .. })`.
     /// For an action above the table, `M` is `()`.
     pub fn ask<In, F, Fut>(
         name: &'static str,
@@ -110,10 +110,7 @@ impl<M: Send + 'static> Action<M> {
                 Box::pin(async move {
                     checked?;
                     let (request, copy) = crate::permission::twice(request);
-                    let input = request
-                        .validate::<In>()
-                        .await
-                        .map_err(|e| crate::labels::label_nested(e, &named))?;
+                    let input = crate::labels::validated::<In>(&request, &named).await?;
                     run(&copy, m, input).await
                 })
             }),

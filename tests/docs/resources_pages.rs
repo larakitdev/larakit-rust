@@ -16,7 +16,7 @@ pub mod b01 {
 // docs/resources/pages.md:198
 pub mod b02 {
     // src/admin.rs
-    use larakit::{Panel, Resource, ResourcePage, markdown_entry, text, text_entry};
+    use larakit::{MarkdownEntry, Panel, Resource, ResourcePage, TextEntry, text};
     use serde_json::json;
 
     use crate::models::Post;
@@ -34,8 +34,8 @@ pub mod b02 {
                 text("status", "Status", |p: &Post| p.status.clone()),
             ])
             .infolist([
-                text_entry("title", "Title", |p: &Post| p.title.clone()),
-                markdown_entry("body", "Body", |p: &Post| p.body.clone()),
+                TextEntry::make(Post::title),
+                MarkdownEntry::make(Post::body),
             ])
             .pages([
                 ResourcePage::list("posts/List").load(|| async {

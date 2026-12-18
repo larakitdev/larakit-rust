@@ -3,7 +3,7 @@
 // docs/forms/selects/search.md:78
 pub mod b01 {
     // src/admin/customers.rs
-    use larakit::{Choice, Resource, select_search, text, text_input};
+    use larakit::{Choice, Resource, SelectSearch, TextInput, text};
     use laravel::model::{create, update};
 
     use crate::models::{Customer, CustomerInput};
@@ -26,18 +26,12 @@ pub mod b01 {
             ])
             .form(
                 [
-                    text_input("name", "Name", |c: &Customer| c.name.clone()).required(),
-                    text_input("email", "Email", |c: &Customer| c.email.clone())
+                    TextInput::make(Customer::name).required(),
+                    TextInput::make(Customer::email)
                         .email()
                         .required(),
-                    select_search(
-                        "country",
-                        "Country",
-                        search_countries,
-                        find_countries,
-                        |c: &Customer| c.country.clone(),
-                    )
-                    .clearable(),
+                    SelectSearch::make(Customer::country, search_countries, find_countries)
+                        .clearable(),
                 ],
                 create_customer,
                 update_customer,

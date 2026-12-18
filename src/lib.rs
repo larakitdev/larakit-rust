@@ -34,6 +34,8 @@ mod rolesfield;
 mod tenancy;
 mod theme;
 mod typed_column;
+mod typed_entry;
+mod typed_field;
 mod words;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -97,6 +99,16 @@ use serde_json::json;
 pub use tenancy::{IntoTenancy, Tenancy, Tenant, tenant, tenant_id};
 pub use theme::{PRESETS, TOKENS, Theme, Tokens};
 pub use typed_column::{ColorColumn, IconColumn, ImageColumn, TextColumn, Typed, YesOrNo};
+pub use typed_entry::{
+    BadgeEntry, BoolEntry, CodeEntry, ColorEntry, IconEntry, ImageEntry, KeyValueEntry,
+    MarkdownEntry, RepeatableEntry, RichEntry, TextEntry,
+};
+pub use typed_field::{
+    Checkbox, CheckboxList, CodeEditor, CustomField, DatePicker, DateTimePicker, FileUpload,
+    HiddenField, KeyValue, MarkdownEditor, OneTimeCode, Radio, Repeater, RichEditor, RolesField,
+    Select, SelectFrom, SelectMany, SelectSearch, Slider, TagsInput, TextInput, Textarea,
+    TimePicker, Toggle, ToggleButtons,
+};
 
 /// The version of Larakit the application is built with, such as `"0.5.0"`.
 pub fn version() -> &'static str {

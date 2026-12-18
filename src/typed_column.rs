@@ -69,7 +69,8 @@ pub struct ImageColumn;
 /// A column that shows a CSS color it holds, such as `#bef264`.
 pub struct ColorColumn;
 
-/// The types of model column an [`IconColumn`] shows: `bool` and `Option<bool>`.
+/// The types of model column that hold a yes or no, for an [`IconColumn`] or a
+/// [`Toggle`](crate::Toggle): `bool` and `Option<bool>`.
 pub trait YesOrNo {}
 
 impl YesOrNo for bool {}
@@ -184,16 +185,22 @@ where
     M: Model + 'static,
     T: Serialize + Decode + Send + Sync + 'static,
 {
-    let read = move |m: &M| serde_json::to_value(column.get(m)).unwrap_or(Value::Null);
     let sort: Sort = Arc::new(move |desc| if desc { column.desc() } else { column.asc() });
     Column {
         kind,
         made: true,
-        ..text(column.name(), label_of(column.name()), read).with_mode(Typed {
+        ..text(column.name(), label_of(column.name()), json_of(column)).with_mode(Typed {
             sort: Some(sort),
             search: own_search(column),
         })
     }
+}
+
+/// Reads a model's column as JSON.
+pub(crate) fn json_of<M: 'static, T: Serialize + 'static>(
+    column: ModelColumn<M, T>,
+) -> impl Fn(&M) -> Value + Send + Sync + 'static {
+    move |m| serde_json::to_value(column.get(m)).unwrap_or(Value::Null)
 }
 
 /// Searches a column that holds text, a `String` or an `Option<String>`. Other columns can't be
@@ -211,10 +218,10 @@ fn searching<M: Model + 'static, T: Text + 'static>(column: ModelColumn<M, T>) -
     Arc::new(move |text| contains(column, text))
 }
 
-/// The label of a column: `created_at` is "Created at" and `user.name` "User name". The visitor's
+/// The label made from a key: `created_at` is "Created at" and `user.name` "User name". The visitor's
 /// language may have its own, `labels.<key>`. Each label is made once and kept, as
 /// labels live as long as the panel.
-fn label_of(name: &'static str) -> &'static str {
+pub(crate) fn label_of(name: &'static str) -> &'static str {
     static MADE: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
     let mut made = MADE
         .get_or_init(Mutex::default)

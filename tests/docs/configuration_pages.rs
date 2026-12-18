@@ -4,7 +4,7 @@
 pub mod b01 {
     // src/admin.rs
     use larakit::action::Action;
-    use larakit::{Page, Panel, Resource, Stat, nothing, stats, text, text_input};
+    use larakit::{Page, Panel, Resource, Stat, TextInput, stats, text};
 
     use crate::models::Post;
 
@@ -57,7 +57,7 @@ pub mod b01 {
                 Action::ask(
                     "send",
                     "Send report",
-                    [text_input("email", "Email", nothing).email().required()],
+                    [TextInput::keyed("email").email().required()],
                     |_: (), input: Report| async move { Ok(format!("Sent to {}.", input.email)) },
                 )
                 .icon("mail"),

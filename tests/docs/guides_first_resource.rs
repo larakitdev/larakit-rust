@@ -84,7 +84,7 @@ pub mod b04 {
 // docs/guides/first-resource.md:355
 pub mod b05 {
     // src/admin/posts.rs
-    use larakit::{Resource, badge, items, select, select_from, text, text_input, textarea};
+    use larakit::{Choice, Resource, Select, SelectFrom, TextInput, Textarea, badge, items, text};
     use laravel::model::{create, update};
 
     use crate::models::{Post, PostInput, User};
@@ -101,11 +101,16 @@ pub mod b05 {
             ])
             .form(
                 items![
-                    text_input("title", "Title", |p: &Post| p.title.clone()).required(),
-                    textarea("body", "Body", |p: &Post| p.body.clone()).rows(8).required(),
-                    select_from("user_id", "Author", User::query, User::name, |p: &Post| p.user_id)
+                    TextInput::make(Post::title).required(),
+                    Textarea::make(Post::body).rows(8).required(),
+                    SelectFrom::make(Post::user_id, User::query, User::name)
+                        .label("Author")
                         .required(),
-                    select("status", "Status", &["draft", "published"], |p: &Post| p.status.clone())
+                    Select::make(Post::status)
+                        .choices([
+                            Choice::new("draft", "Draft"),
+                            Choice::new("published", "Published"),
+                        ])
                         .default_value("draft")
                         .required(),
                 ],
@@ -132,12 +137,12 @@ pub mod b05 {
     }
 }
 
-// docs/guides/first-resource.md:601
+// docs/guides/first-resource.md:606
 pub mod b06 {
     // src/admin/posts.rs
     use larakit::action::Action;
     use larakit::{
-        Choice, Resource, badge, items, select, select_filter, select_from, text, text_input, textarea,
+        Choice, Resource, Select, SelectFrom, TextInput, Textarea, badge, items, select_filter, text,
     };
     use laravel::model::{create, update};
     use laravel::time::Timestamp;
@@ -172,11 +177,16 @@ pub mod b06 {
             )])
             .form(
                 items![
-                    text_input("title", "Title", |p: &Post| p.title.clone()).required(),
-                    textarea("body", "Body", |p: &Post| p.body.clone()).rows(8).required(),
-                    select_from("user_id", "Author", User::query, User::name, |p: &Post| p.user_id)
+                    TextInput::make(Post::title).required(),
+                    Textarea::make(Post::body).rows(8).required(),
+                    SelectFrom::make(Post::user_id, User::query, User::name)
+                        .label("Author")
                         .required(),
-                    select("status", "Status", &["draft", "published"], |p: &Post| p.status.clone())
+                    Select::make(Post::status)
+                        .choices([
+                            Choice::new("draft", "Draft"),
+                            Choice::new("published", "Published"),
+                        ])
                         .default_value("draft")
                         .required(),
                 ],

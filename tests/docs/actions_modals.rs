@@ -4,7 +4,7 @@
 pub mod b01 {
     // src/admin/products.rs
     use larakit::action::Action;
-    use larakit::{Resource, file_upload, nothing, text};
+    use larakit::{FileUpload, Resource, text};
     use laravel::model::update;
 
     use crate::models::Product;
@@ -28,7 +28,8 @@ pub mod b01 {
             .actions([Action::ask(
                 "photo",
                 "New photo",
-                [file_upload("file", "Photo", nothing)
+                [FileUpload::keyed("file")
+                    .label("Photo")
                     .image()
                     .max_size(2048)
                     .directory("products/photos")],

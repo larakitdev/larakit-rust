@@ -253,6 +253,8 @@ impl Choosing {
 }
 
 /// Lets users choose one of a few texts. For labels, groups and more, use [`Field::choices`].
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`Select`](crate::Select).
 pub fn select<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -264,6 +266,8 @@ pub fn select<M, V: Into<Value>>(
 
 /// Asks the server while the user types. `search` finds choices for a text, which is empty at
 /// first, and `find` the choices with these values. Both decide what this user may see.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`SelectSearch`](crate::SelectSearch).
 pub fn select_search<M, V, S, SF, F, FF>(
     key: &'static str,
     label: &'static str,
@@ -287,8 +291,10 @@ where
 }
 
 /// Chooses a record of another model, such as the author of a post, and searches its column as
-/// the user types: `select_from("user_id", "Author", User::query, User::name, |p: &Post| p.user_id)`.
+/// the user types: `SelectFrom::make(Post::user_id, User::query, User::name)`.
 /// `query` limits the records. The form's input must still check the value.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`SelectFrom`](crate::SelectFrom).
 pub fn select_from<M, R: Model, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -338,10 +344,12 @@ pub fn select_from<M, R: Model, V: Into<Value>>(
 /// Chooses records of a `#[belongs_to_many]` relationship, such as the tags of a post. `read`
 /// gives the keys of the linked records, so the resource's query must load them:
 /// `Post::query().with(Post::tags)` and
-/// `select_many("tags", "Tags", Tag::query, Tag::name, |p: &Post| p.tags.iter().map(|t| t.id).collect())`.
+/// `SelectMany::computed("tags", Tag::query, Tag::name, |p: &Post| p.tags.iter().map(|t| t.id).collect())`.
 ///
 /// The form's `create` and `update` link the records, with `post.tags().sync(input.tags)`. Both run
 /// in a transaction. The form's input must still check the keys.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`SelectMany`](crate::SelectMany).
 pub fn select_many<M, R: Model, K: Into<Value> + Ord>(
     key: &'static str,
     label: &'static str,
@@ -358,7 +366,10 @@ pub fn select_many<M, R: Model, K: Into<Value> + Ord>(
     .multiple()
 }
 
-/// Reads nothing, for the fields of [`Field::creating`]: they start empty.
+/// Reads nothing, for a field made with a function in a form without a model. Fields made with
+/// `keyed`, such as [`TextInput::keyed`](crate::TextInput::keyed), don't need it.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0, with the functions that take it.
 pub fn nothing<M>(_: &M) -> Value {
     Value::Null
 }
@@ -366,7 +377,7 @@ pub fn nothing<M>(_: &M) -> Value {
 impl<M> Field<M> {
     /// Lets users add an option that is not there yet, without leaving the form. `In` is
     /// validated, then `save` stores it and gives back the new option:
-    /// `.creating([text_input("name", "Name", nothing)], |input: TagInput| async move { .. })`.
+    /// `.creating([TextInput::keyed("name")], |input: TagInput| async move { .. })`.
     pub fn creating<In, S, F>(
         mut self,
         fields: impl IntoIterator<Item = Field<()>>,
@@ -386,10 +397,7 @@ impl<M> Field<M> {
             let (save, named) = (save.clone(), named.clone());
             clean_rich_input(&mut request, &rich);
             Box::pin(async move {
-                let input = request
-                    .validate::<In>()
-                    .await
-                    .map_err(|e| crate::labels::label_nested(e, &named))?;
+                let input = crate::labels::validated::<In>(&request, &named).await?;
                 save(input).await
             })
         }));

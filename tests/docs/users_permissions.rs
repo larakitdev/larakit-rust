@@ -4,7 +4,7 @@
 pub mod b01 {
     // src/admin.rs
     use larakit::action::Action;
-    use larakit::{Panel, Resource, items, select, select_from, text, text_input, toggle};
+    use larakit::{Choice, Panel, Resource, Select, SelectFrom, TextInput, Toggle, items, text};
     use laravel::http::Request;
     use laravel::model::{create, update};
 
@@ -37,18 +37,19 @@ pub mod b01 {
             ])
             .form(
                 items![
-                    text_input("title", "Title", |p: &Post| p.title.clone()).required(),
-                    select("status", "Status", &["draft", "published"], |p: &Post| {
-                        p.status.clone()
-                    })
-                    .default_value("draft")
-                    .required()
-                    .allow_change(is_owner),
-                    select_from("user_id", "Author", User::query, User::name, |p: &Post| {
-                        p.user_id
-                    })
-                    .required(),
-                    toggle("featured", "Featured", |p: &Post| p.featured).allow_see(is_owner),
+                    TextInput::make(Post::title).required(),
+                    Select::make(Post::status)
+                        .choices([
+                            Choice::new("draft", "Draft"),
+                            Choice::new("published", "Published"),
+                        ])
+                        .default_value("draft")
+                        .required()
+                        .allow_change(is_owner),
+                    SelectFrom::make(Post::user_id, User::query, User::name)
+                        .label("Author")
+                        .required(),
+                    Toggle::make(Post::featured).allow_see(is_owner),
                 ],
                 create_post,
                 update_post,

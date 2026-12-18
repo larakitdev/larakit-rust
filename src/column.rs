@@ -265,11 +265,7 @@ impl<M, K> Column<M, K> {
     /// The column's label in the visitor's language: one made from the key is looked up, one
     /// written with [`label`](Column::label) or a constructor's label is shown as written.
     pub(crate) fn label_in(&self, words: &Words) -> String {
-        if self.made {
-            words.label(self.key, self.label)
-        } else {
-            self.label.to_owned()
-        }
+        words.label(self.key, self.label, self.made)
     }
 
     pub(crate) fn define(&self, words: &Words) -> Value {

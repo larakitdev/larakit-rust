@@ -4,8 +4,8 @@
 pub mod b01 {
     // src/admin/posts.rs
     use larakit::{
-        Resource, badge, badge_entry, bool_entry, image_entry, markdown_entry, nothing,
-        repeatable_entry, section, text, text_entry,
+        BadgeEntry, BoolEntry, ImageEntry, MarkdownEntry, RepeatableEntry, Resource, TextEntry, badge,
+        section, text,
     };
 
     use crate::models::Post;
@@ -27,40 +27,41 @@ pub mod b01 {
             section(
                 "Post",
                 [
-                    text_entry("title", "Title", |p: &Post| p.title.clone()),
-                    image_entry("cover", "Cover", |p: &Post| p.cover.clone()).size(160),
-                    markdown_entry("body", "Body", |p: &Post| p.body.clone()).span_full(),
+                    TextEntry::make(Post::title),
+                    ImageEntry::make(Post::cover).size(160),
+                    MarkdownEntry::make(Post::body).span_full(),
                 ],
             )
             .span(2),
             section(
                 "Details",
                 [
-                    badge_entry("status", "Status", |p: &Post| p.status.clone())
+                    BadgeEntry::make(Post::status)
                         .colors([("draft", "warning"), ("published", "success")]),
-                    text_entry("user.name", "Author", |p: &Post| p.user.name.clone()).icon("user"),
-                    text_entry("category.name", "Category", |p: &Post| {
+                    TextEntry::computed("user.name", |p: &Post| p.user.name.clone())
+                        .label("Author")
+                        .icon("user"),
+                    TextEntry::computed("category.name", |p: &Post| {
                         p.category.as_ref().map(|c| c.name.clone())
                     })
+                    .label("Category")
                     .placeholder("None"),
-                    text_entry("published_at", "Published", |p: &Post| {
-                        p.published_at.map(|t| t.to_string())
-                    })
-                    .date_time()
-                    .placeholder("Not yet"),
-                    text_entry("views", "Views", |p: &Post| p.views).number(0),
-                    bool_entry("featured", "Featured", |p: &Post| p.featured),
+                    TextEntry::make(Post::published_at)
+                        .label("Published")
+                        .date_time()
+                        .placeholder("Not yet"),
+                    TextEntry::make(Post::views).number(0),
+                    BoolEntry::make(Post::featured),
                 ],
             )
             .aside(),
             section(
                 "Comments",
-                [repeatable_entry(
+                [RepeatableEntry::computed(
                     "comments",
-                    "Comments",
                     [
-                        text_entry("body", "Comment", nothing),
-                        bool_entry("approved", "Approved", nothing),
+                        TextEntry::keyed("body").label("Comment"),
+                        BoolEntry::keyed("approved"),
                     ],
                     |p: &Post| serde_json::to_value(&*p.comments).unwrap_or_default(),
                 )

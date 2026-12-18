@@ -3,7 +3,7 @@
 // docs/resources/relation-managers.md:100
 pub mod b01 {
     // src/admin/customers.rs
-    use larakit::{Resource, badge, has_many, select, text, text_input};
+    use larakit::{Choice, Resource, Select, TextInput, badge, has_many, text};
     use laravel::model::{create, update};
     use laravel::time::Timestamp;
     use serde_json::json;
@@ -25,11 +25,9 @@ pub mod b01 {
             ])
             .form(
                 [
-                    text_input("name", "Name", |c: &Customer| c.name.clone()).required(),
-                    text_input("email", "Email", |c: &Customer| c.email.clone())
-                        .email()
-                        .required(),
-                    text_input("country", "Country", |c: &Customer| c.country.clone()),
+                    TextInput::make(Customer::name).required(),
+                    TextInput::make(Customer::email).email().required(),
+                    TextInput::make(Customer::country),
                 ],
                 |input: CustomerInput| async move {
                     let customer = create!(Customer {
@@ -87,15 +85,18 @@ pub mod b01 {
             .default_sort("-placed_at")
             .form(
                 [
-                    text_input("number", "Number", |o: &Order| o.number.clone()).required(),
-                    select(
-                        "status",
-                        "Status",
-                        &["new", "paid", "shipped", "cancelled"],
-                        |o: &Order| o.status.clone(),
-                    )
-                    .required(),
-                    text_input("total", "Total in cents", |o: &Order| o.total).integer(),
+                    TextInput::make(Order::number).required(),
+                    Select::make(Order::status)
+                        .choices([
+                            Choice::new("new", "New"),
+                            Choice::new("paid", "Paid"),
+                            Choice::new("shipped", "Shipped"),
+                            Choice::new("cancelled", "Cancelled"),
+                        ])
+                        .required(),
+                    TextInput::make(Order::total)
+                        .label("Total in cents")
+                        .integer(),
                 ],
                 |input: OrderInput| async move {
                     let order = create!(Order {

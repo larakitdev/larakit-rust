@@ -220,10 +220,7 @@ impl Page {
                 clean_rich_input(&mut request, &rich);
                 Box::pin(async move {
                     let (request, copy) = crate::permission::twice(request);
-                    let input = request
-                        .validate::<In>()
-                        .await
-                        .map_err(|e| crate::labels::label_nested(e, &named))?;
+                    let input = crate::labels::validated::<In>(&request, &named).await?;
                     save(&copy, input).await
                 })
             }),

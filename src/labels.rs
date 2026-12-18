@@ -2,15 +2,40 @@
 
 use std::sync::Arc;
 
-use laravel::validation::{InvalidInput, ValidationError};
+use laravel::http::Request;
+use laravel::validation::{InvalidInput, ValidatesRequest, ValidationError};
+use serde::de::DeserializeOwned;
 
 use crate::resource::Field;
+use crate::words::Words;
 
-/// The labels of a form's fields by key, with those of a repeater's subfields under it.
+/// The labels of a form's fields, with those of a repeater's subfields under it.
 #[derive(Default)]
-pub(crate) struct Labels(Vec<(&'static str, &'static str, Labels)>);
+pub(crate) struct Labels(Vec<Label>);
 
-/// The labels of `fields`, for [`label_nested`].
+struct Label {
+    key: &'static str,
+    text: &'static str,
+    /// The text was made from the key, so the visitor's language may have its own.
+    made: bool,
+    inner: Labels,
+}
+
+/// Validates a form's input. An error of a field inside a list names it by its label, in the
+/// visitor's language.
+pub(crate) async fn validated<In>(request: &Request, labels: &Labels) -> laravel::Result<In>
+where
+    In: DeserializeOwned + ValidatesRequest + Send + 'static,
+{
+    let words = crate::words::of(request);
+    let input = request
+        .validate::<In>()
+        .await
+        .map_err(|e| label_nested(e, labels, &words))?;
+    Ok(input)
+}
+
+/// The labels of `fields`, for [`validated`].
 pub(crate) fn labels<M>(fields: &[Field<M>]) -> Arc<Labels> {
     Arc::new(tree(fields))
 }
@@ -19,9 +44,11 @@ fn tree<M>(fields: &[Field<M>]) -> Labels {
     Labels(
         fields
             .iter()
-            .map(|f| {
-                let inner = f.repeater.as_ref().map(|r| tree(r)).unwrap_or_default();
-                (f.key, f.label, inner)
+            .map(|f| Label {
+                key: f.key,
+                text: f.label,
+                made: f.made,
+                inner: f.repeater.as_ref().map(|r| tree(r)).unwrap_or_default(),
             })
             .collect(),
     )
@@ -32,17 +59,19 @@ impl Labels {
     /// repeater's subfield) or `tags.0` (an item of a multiple select): the label of the last field
     /// the path names. `None` when the path holds no list position or names something that is
     /// not a field of the form.
-    fn nested(&self, path: &str) -> Option<&'static str> {
-        let (mut fields, mut label, mut in_list) = (self, None, false);
+    fn nested(&self, path: &str, words: &Words) -> Option<String> {
+        let (mut fields, mut last, mut in_list) = (self, None, false);
         for part in path.split('.') {
             if part.parse::<u64>().is_ok() {
                 in_list = true;
                 continue;
             }
-            let (_, own, inner) = fields.0.iter().find(|(key, _, _)| *key == part)?;
-            (label, fields) = (Some(*own), inner);
+            let label = fields.0.iter().find(|label| label.key == part)?;
+            (last, fields) = (Some(label), &label.inner);
         }
-        label.filter(|l| in_list && !l.is_empty())
+        last.filter(|_| in_list)
+            .map(|label| words.label(label.key, label.text, label.made))
+            .filter(|text| !text.is_empty())
     }
 }
 
@@ -51,24 +80,26 @@ impl Labels {
 /// names such a field by its path unless the input's rules give it a label, and then its messages
 /// hold no path, so they stay as they are. Fields at the top keep their messages too: the
 /// validator already words their names ("last name").
-pub(crate) fn label_nested(error: ValidationError, labels: &Labels) -> ValidationError {
+fn label_nested(error: ValidationError, labels: &Labels, words: &Words) -> ValidationError {
     let ValidationError::Invalid(invalid) = error else {
         return error;
     };
     if !invalid
         .errors()
         .keys()
-        .any(|path| labels.nested(path).is_some())
+        .any(|path| labels.nested(path, words).is_some())
     {
         return ValidationError::Invalid(invalid);
     }
     let mut out = InvalidInput::new();
     for (path, messages) in invalid.errors() {
-        let label = labels.nested(path);
+        let label = labels.nested(path, words);
         for message in messages {
             out.add(
                 path.clone(),
-                label.map_or_else(|| message.clone(), |l| swap(message, path, l)),
+                label
+                    .as_ref()
+                    .map_or_else(|| message.clone(), |l| swap(message, path, l)),
             );
         }
     }
@@ -136,7 +167,8 @@ mod tests {
             .with("items.0.sku", "Items.0.sku must be short.")
             .with("tags.0", "The selected tags.0 is invalid.")
             .with("items.0.other", "The items.0.other field is required.");
-        let ValidationError::Invalid(out) = label_nested(ValidationError::Invalid(errors), &form())
+        let ValidationError::Invalid(out) =
+            label_nested(ValidationError::Invalid(errors), &form(), &Words::default())
         else {
             panic!("still invalid");
         };

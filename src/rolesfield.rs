@@ -23,6 +23,8 @@ pub(crate) struct RoleChoices {
 /// can't be ticked or unticked, and nobody can change their own roles.
 ///
 /// The form's input needs no field for it, and `create` and `update` leave it alone.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`RolesField`](crate::RolesField).
 pub fn roles_field<M>(label: &'static str) -> Field<M> {
     let mut f = field("checkboxes", "roles", label, |_: &M| Value::Null)
         .multiple()

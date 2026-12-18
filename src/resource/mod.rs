@@ -19,6 +19,7 @@ use crate::infolist::{Entry, InfolistItem, check_infolist, layout_infolist};
 use crate::permission::{Gate, Permission, allows};
 use crate::plugin::segment;
 use crate::relation_manager::RelationManager;
+use crate::words::Words;
 
 mod bulk;
 mod delete;
@@ -178,7 +179,7 @@ pub struct Column<M, K = Plain> {
     /// A mistake found while the column was made, reported by the panel's check.
     pub(crate) problem: Option<&'static str>,
     /// The label was made from the key, so the visitor's language may have its own: see
-    /// [`Words::label`](crate::words::Words::label).
+    /// [`Words::label`].
     pub(crate) made: bool,
 }
 
@@ -354,6 +355,9 @@ pub struct Field<M> {
     pub(crate) repeater: Option<Arc<Vec<Field<()>>>>,
     /// A roles field, whose value is kept with the roles, not in the model.
     pub(crate) roles: bool,
+    /// The label was made from the key, so the visitor's language may have its own: see
+    /// [`Words::label`].
+    pub(crate) made: bool,
 }
 
 pub(crate) fn field<M, V: Into<Value>>(
@@ -374,9 +378,13 @@ pub(crate) fn field<M, V: Into<Value>>(
         file: None,
         repeater: None,
         roles: false,
+        made: false,
     }
 }
 
+/// Edits a line of text.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`TextInput`](crate::TextInput).
 pub fn text_input<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -385,6 +393,9 @@ pub fn text_input<M, V: Into<Value>>(
     field("text", key, label, read)
 }
 
+/// Edits several lines of text.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`Textarea`](crate::Textarea).
 pub fn textarea<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -394,6 +405,8 @@ pub fn textarea<M, V: Into<Value>>(
 }
 
 /// A rich prose editor that sends sanitized HTML.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`RichEditor`](crate::RichEditor).
 pub fn rich_editor<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -403,6 +416,8 @@ pub fn rich_editor<M, V: Into<Value>>(
 }
 
 /// Edits a value with a plugin's component. `kind` is `plugin/name`.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`CustomField`](crate::CustomField).
 pub fn custom_field<M, V: Into<Value>>(
     kind: &'static str,
     key: &'static str,
@@ -414,6 +429,19 @@ pub fn custom_field<M, V: Into<Value>>(
 
 impl<M> Field<M> {
     crate::custom::custom_methods!(custom);
+
+    /// Replaces the label made from the field's key.
+    pub fn label(mut self, label: &'static str) -> Self {
+        self.label = label;
+        self.made = false;
+        self
+    }
+
+    /// The field's label in the visitor's language: one made from the key is looked up, one
+    /// written with [`label`](Field::label) or a function's label is shown as written.
+    pub(crate) fn label_in(&self, words: &Words) -> String {
+        words.label(self.key, self.label, self.made)
+    }
 
     pub(crate) fn icons(&self) -> Vec<&'static str> {
         let mut out: Vec<&'static str> = self
@@ -483,7 +511,8 @@ impl<M> Field<M> {
     }
 
     pub(crate) fn define(&self, request: &Request) -> Value {
-        let mut v = json!({ "key": self.key, "label": self.label, "type": self.kind });
+        let label = self.label_in(&crate::words::of(request));
+        let mut v = json!({ "key": self.key, "label": label, "type": self.kind });
         if !self.choosing.options.is_empty() {
             v["options"] = self.choosing.options.iter().map(Choice::define).collect();
         }
@@ -978,10 +1007,7 @@ impl<M: Model> Resource<M> {
             crate::rich::clean_rich_input(&mut request, &keys);
             Box::pin(async move {
                 let (request, copy) = crate::permission::twice(request);
-                let input = request
-                    .validate::<In>()
-                    .await
-                    .map_err(|e| crate::labels::label_nested(e, &names))?;
+                let input = crate::labels::validated::<In>(&request, &names).await?;
                 let make: Make<M> = Box::new(move || Box::pin(create(&copy, input)));
                 Ok(make)
             })
@@ -991,10 +1017,7 @@ impl<M: Model> Resource<M> {
             crate::rich::clean_rich_input(&mut request, &rich);
             Box::pin(async move {
                 let (request, copy) = crate::permission::twice(request);
-                let input = request
-                    .validate::<In>()
-                    .await
-                    .map_err(|e| crate::labels::label_nested(e, &named))?;
+                let input = crate::labels::validated::<In>(&request, &named).await?;
                 let write: Write<M> = Box::new(move |model| Box::pin(update(&copy, model, input)));
                 Ok(write)
             })

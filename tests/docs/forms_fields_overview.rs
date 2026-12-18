@@ -3,7 +3,7 @@
 // docs/forms/fields/overview.md:51
 pub mod b01 {
     // src/admin/products.rs
-    use larakit::{Resource, file_upload, text, text_input, toggle};
+    use larakit::{FileUpload, Resource, TextInput, Toggle, text};
     use laravel::model::{create, update};
 
     use crate::models::{Product, ProductInput};
@@ -18,29 +18,27 @@ pub mod b01 {
             ])
             .form(
                 [
-                    text_input("name", "Name", |p: &Product| p.name.clone())
+                    TextInput::make(Product::name)
                         .required()
                         .max_length(100)
                         .autofocus(),
-                    text_input("sku", "SKU", |p: &Product| p.sku.clone())
+                    TextInput::make(Product::sku)
+                        .label("SKU")
                         .required()
                         .mask("aaa-9999")
                         .placeholder("ABC-1234")
                         .copyable(),
-                    text_input("price", "Price", |p: &Product| p.price)
+                    TextInput::make(Product::price)
                         .integer()
                         .min(0)
                         .suffix("cents")
                         .helper("1999 is 19.99."),
-                    text_input("stock", "Stock", |p: &Product| p.stock)
-                        .integer()
-                        .min(0),
-                    toggle("active", "For sale", |p: &Product| p.active)
+                    TextInput::make(Product::stock).integer().min(0),
+                    Toggle::make(Product::active)
+                        .label("For sale")
                         .on_color("success")
                         .default_value(true),
-                    file_upload("photo", "Photo", |p: &Product| p.photo.clone())
-                        .image()
-                        .span_full(),
+                    FileUpload::make(Product::photo).image().span_full(),
                 ],
                 create_product,
                 update_product,

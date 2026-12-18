@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::column::TONES;
 use crate::form::{Allow, Group, GroupParts, OneOf, Place, When};
 use crate::resource::Read;
+use crate::words::Words;
 
 /// One item in a [`Resource::infolist`](crate::Resource::infolist): an [`Entry`] or a layout [`Group`].
 pub enum InfolistItem<M> {
@@ -50,9 +51,12 @@ pub struct Entry<M> {
     pub(crate) visible: Vec<When>,
     pub(crate) see: Option<Allow>,
     pub(crate) entries: Option<Arc<Vec<Entry<()>>>>,
+    /// The label was made from the key, so the visitor's language may have its own: see
+    /// [`Words::label`].
+    pub(crate) made: bool,
 }
 
-fn entry<M, V: Into<Value>>(
+pub(crate) fn entry<M, V: Into<Value>>(
     kind: &'static str,
     key: &'static str,
     label: &'static str,
@@ -72,10 +76,13 @@ fn entry<M, V: Into<Value>>(
         visible: Vec::new(),
         see: None,
         entries: None,
+        made: false,
     }
 }
 
 /// Shows a value as text in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`TextEntry`](crate::TextEntry).
 pub fn text_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -85,6 +92,8 @@ pub fn text_entry<M, V: Into<Value>>(
 }
 
 /// Shows a value as a badge in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`BadgeEntry`](crate::BadgeEntry).
 pub fn badge_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -94,6 +103,8 @@ pub fn badge_entry<M, V: Into<Value>>(
 }
 
 /// Shows a boolean value as a check or cross in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`BoolEntry`](crate::BoolEntry).
 pub fn bool_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -103,6 +114,8 @@ pub fn bool_entry<M, V: Into<Value>>(
 }
 
 /// Shows an icon in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`IconEntry`](crate::IconEntry).
 pub fn icon_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -112,6 +125,8 @@ pub fn icon_entry<M, V: Into<Value>>(
 }
 
 /// Shows a picture in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`ImageEntry`](crate::ImageEntry).
 pub fn image_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -121,6 +136,8 @@ pub fn image_entry<M, V: Into<Value>>(
 }
 
 /// Shows a CSS color swatch in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`ColorEntry`](crate::ColorEntry).
 pub fn color_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -130,6 +147,8 @@ pub fn color_entry<M, V: Into<Value>>(
 }
 
 /// Shows a map of string keys to values in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`KeyValueEntry`](crate::KeyValueEntry).
 pub fn key_value_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -139,6 +158,8 @@ pub fn key_value_entry<M, V: Into<Value>>(
 }
 
 /// Renders Markdown prose in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`MarkdownEntry`](crate::MarkdownEntry).
 pub fn markdown_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -148,6 +169,8 @@ pub fn markdown_entry<M, V: Into<Value>>(
 }
 
 /// Renders sanitized rich HTML prose in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`RichEntry`](crate::RichEntry).
 pub fn rich_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -157,6 +180,8 @@ pub fn rich_entry<M, V: Into<Value>>(
 }
 
 /// Shows formatted source code in an infolist.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`CodeEntry`](crate::CodeEntry).
 pub fn code_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -166,6 +191,8 @@ pub fn code_entry<M, V: Into<Value>>(
 }
 
 /// Shows a repeatable list of structured items, each using `entries`.
+///
+/// Deprecated from 0.6.0 and gone in 0.7.0: use [`RepeatableEntry`](crate::RepeatableEntry).
 pub fn repeatable_entry<M, V: Into<Value>>(
     key: &'static str,
     label: &'static str,
@@ -178,6 +205,19 @@ pub fn repeatable_entry<M, V: Into<Value>>(
 }
 
 impl<M> Entry<M> {
+    /// Replaces the label made from the entry's key.
+    pub fn label(mut self, label: &'static str) -> Self {
+        self.label = label;
+        self.made = false;
+        self
+    }
+
+    /// The entry's label in the visitor's language: one made from the key is looked up, one
+    /// written with [`label`](Entry::label) or a function's label is shown as written.
+    pub(crate) fn label_in(&self, words: &Words) -> String {
+        words.label(self.key, self.label, self.made)
+    }
+
     fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.look.insert(name.into(), value.into());
         self
@@ -316,13 +356,13 @@ impl<M> Entry<M> {
         self.set("bulleted", true)
     }
 
-    /// Custom icon shown for `true` in a [`bool_entry`].
+    /// Custom icon shown for `true` in a [`BoolEntry`](crate::BoolEntry).
     pub fn true_icon(mut self, name: &'static str) -> Self {
         self.true_icon = name;
         self
     }
 
-    /// Custom icon shown for `false` in a [`bool_entry`].
+    /// Custom icon shown for `false` in a [`BoolEntry`](crate::BoolEntry).
     pub fn false_icon(mut self, name: &'static str) -> Self {
         self.false_icon = name;
         self
@@ -475,7 +515,7 @@ impl<M> Entry<M> {
     pub(crate) fn define(&self, request: &Request) -> Value {
         let mut v = json!({
             "key": self.key,
-            "label": self.label,
+            "label": self.label_in(&crate::words::of(request)),
             "type": self.kind,
         });
         let mut look = self.look.clone();

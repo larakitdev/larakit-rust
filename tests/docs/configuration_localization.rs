@@ -51,7 +51,7 @@ pub mod b03 {
     }
 }
 
-// docs/configuration/localization.md:237
+// docs/configuration/localization.md:235
 pub mod b04 {
     // src/admin.rs
     use larakit::Panel;
