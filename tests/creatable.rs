@@ -49,6 +49,15 @@ fn not_creatable() -> Application {
         .create()
 }
 
+/// A repeater's row select asks the relation manager's own address, and a field that is no row field is not found.
+#[laravel::test(app = not_creatable)]
+async fn a_relation_manager_answers_a_row_select(app: Application) {
+    let base = "/admin/api/users/1/relations/posts/options/credits";
+    let found: Value = app.get(format!("{base}/user_id?search=lin")).await.json();
+    assert_eq!(found["options"][0]["label"], "Linus");
+    assert_eq!(app.get(format!("{base}/nope")).await.status().as_u16(), 404);
+}
+
 /// `creatable(false)`: no New button, the create addresses are not found, and editing still works.
 #[laravel::test(app = not_creatable)]
 async fn a_resource_that_is_not_creatable_only_edits(app: Application) {

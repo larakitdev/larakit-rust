@@ -125,6 +125,7 @@ fn power_posts() -> Resource<app::Post> {
             }
             let note = row.get("note").cloned().unwrap_or_default();
             create!(app::Post {
+                credits: laravel::db::Json(Vec::new()),
                 user_id: 1,
                 title,
                 status,

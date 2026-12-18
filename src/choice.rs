@@ -151,6 +151,8 @@ pub(crate) struct Choosing {
     pub remote: Option<Remote>,
     pub creating: Option<Creating>,
     pub multiple: bool,
+    /// Chooses records of a relationship, which save with the record.
+    pub linked: bool,
     searchable: bool,
     native: bool,
     clearable: bool,
@@ -364,6 +366,7 @@ pub fn select_many<M, R: Model, K: Into<Value> + Ord>(
         keys.into_iter().map(Into::into).collect::<Vec<Value>>()
     })
     .multiple()
+    .linked()
 }
 
 /// Reads nothing, for a field made with a function in a form without a model. Fields made with
@@ -423,6 +426,11 @@ impl<M> Field<M> {
     /// Puts a search box in a select.
     pub fn searchable(mut self) -> Self {
         self.choosing.searchable = true;
+        self
+    }
+
+    pub(crate) fn linked(mut self) -> Self {
+        self.choosing.linked = true;
         self
     }
 

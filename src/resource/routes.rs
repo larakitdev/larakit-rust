@@ -99,14 +99,32 @@ impl<M: Model> Resource<M> {
         route.get(
             &format!("{base}/options/{{field}}"),
             with_seen_params(&self, |s, field: String, req| async move {
-                s.choose(&field, &req).await.map(Json)
+                s.choose(None, &field, &req).await.map(Json)
             }),
         );
         route.post(
             &format!("{base}/options/{{field}}"),
             with_seen_params(&self, |s, field: String, req| async move {
-                s.add_choice(&field, req).await
+                s.add_choice(None, &field, req).await
             }),
+        );
+        route.get(
+            &format!("{base}/options/{{repeater}}/{{field}}"),
+            with_seen_params(
+                &self,
+                |s, (repeater, field): (String, String), req| async move {
+                    s.choose(Some(&repeater), &field, &req).await.map(Json)
+                },
+            ),
+        );
+        route.post(
+            &format!("{base}/options/{{repeater}}/{{field}}"),
+            with_seen_params(
+                &self,
+                |s, (repeater, field): (String, String), req| async move {
+                    s.add_choice(Some(&repeater), &field, req).await
+                },
+            ),
         );
         route.post(
             &format!("{base}/uploads/{{field}}"),

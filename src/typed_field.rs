@@ -304,11 +304,20 @@ impl Repeater {
 
 /// Chooses a record of another model, such as the author of a post, and searches its `name` as
 /// the user types: `SelectFrom::make(Post::user_id, User::query, User::name)`. `query` limits the
-/// records. The form's input must still check the value. Only a resource's form asks the server for
-/// options, so there is no `keyed`.
+/// records. The form's input must still check the value.
 pub struct SelectFrom;
 
 impl SelectFrom {
+    /// Edits the choice `key` of a repeater's rows in a resource's form. A form without a model,
+    /// such as an action's or a page's, refuses it at start-up.
+    pub fn keyed<R: Model>(
+        key: &'static str,
+        query: impl Fn() -> Builder<R> + Send + Sync + 'static,
+        name: ModelColumn<R, String>,
+    ) -> Field<()> {
+        Self::computed(key, query, name, nothing)
+    }
+
     /// Edits `column`, which holds the key of the chosen record.
     pub fn make<M: 'static, T: Serialize + 'static, R: Model>(
         column: ModelColumn<M, T>,
@@ -351,11 +360,22 @@ impl SelectMany {
 }
 
 /// Asks the server while the user types. `search` finds choices for a text, which is empty at
-/// first, and `find` the choices with these values. Both decide what this user may see. Only a
-/// resource's form asks the server for options, so there is no `keyed`.
+/// first, and `find` the choices with these values. Both decide what this user may see.
 pub struct SelectSearch;
 
 impl SelectSearch {
+    /// Edits the choice `key` of a repeater's rows in a resource's form. A form without a model,
+    /// such as an action's or a page's, refuses it at start-up.
+    pub fn keyed<S, SF, F, FF>(key: &'static str, search: S, find: F) -> Field<()>
+    where
+        S: Fn(String) -> SF + Send + Sync + 'static,
+        SF: Future<Output = laravel::Result<Vec<Choice>>> + Send + 'static,
+        F: Fn(Vec<String>) -> FF + Send + Sync + 'static,
+        FF: Future<Output = laravel::Result<Vec<Choice>>> + Send + 'static,
+    {
+        Self::computed(key, search, find, nothing)
+    }
+
     /// Edits `column`, which holds the chosen value.
     pub fn make<M, T, S, SF, F, FF>(column: ModelColumn<M, T>, search: S, find: F) -> Field<M>
     where

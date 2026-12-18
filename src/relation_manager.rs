@@ -222,6 +222,14 @@ impl SplitParent for (String, String) {
     }
 }
 
+/// The address of a row's select, `options/{repeater}/{field}`, under its parent.
+impl SplitParent for (String, String, String) {
+    type Rest = (String, String);
+    fn split_parent(self) -> (String, (String, String)) {
+        (self.0, (self.1, self.2))
+    }
+}
+
 /// An action's address, whose last parameter is the field at its `uploads/{field}` and
 /// `files/{field}`; [`crate::action::run_action`] reads it from the route.
 impl SplitParent for (String, String, Option<String>) {
@@ -388,14 +396,36 @@ impl<P: Model, C: Model> RelationOps<P> for RelationImpl<P, C> {
         route.get(
             &format!("{rel_base}/options/{{field}}"),
             wrap1(&parent, c, None, |s, field, req| async move {
-                s.choose(&field, &req).await.map(Json)
+                s.choose(None, &field, &req).await.map(Json)
             }),
         );
         route.post(
             &format!("{rel_base}/options/{{field}}"),
             wrap1(&parent, c, Some(attach), |s, field, req| async move {
-                s.add_choice(&field, req).await
+                s.add_choice(None, &field, req).await
             }),
+        );
+        route.get(
+            &format!("{rel_base}/options/{{repeater}}/{{field}}"),
+            wrap_rel::<P, C, (String, String, String), _, _, _>(
+                &parent,
+                c,
+                None,
+                |s, (repeater, field), req| async move {
+                    s.choose(Some(&repeater), &field, &req).await.map(Json)
+                },
+            ),
+        );
+        route.post(
+            &format!("{rel_base}/options/{{repeater}}/{{field}}"),
+            wrap_rel::<P, C, (String, String, String), _, _, _>(
+                &parent,
+                c,
+                Some(attach),
+                |s, (repeater, field), req| async move {
+                    s.add_choice(Some(&repeater), &field, req).await
+                },
+            ),
         );
         route.post(
             &format!("{rel_base}/uploads/{{field}}"),

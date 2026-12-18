@@ -33,6 +33,8 @@ mod configuration_sign_in;
 mod configuration_tenancy;
 #[path = "docs/forms_fields_overview.rs"]
 mod forms_fields_overview;
+#[path = "docs/forms_fields_repeater.rs"]
+mod forms_fields_repeater;
 #[path = "docs/forms_file_uploads.rs"]
 mod forms_file_uploads;
 #[path = "docs/forms_overview.rs"]

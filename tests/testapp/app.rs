@@ -6,12 +6,12 @@ mod stars;
 
 use larakit::{
     Choice, DateRange, EDIT, Layout, Link, Notification, Notifications, Page, Panel, Point,
-    Resource, ResourcePage, Series, Stat, TextColumn, Theme, Visitor, Widget, badge, bar_chart,
-    bar_series, contains, custom, custom_field, date_filter, date_picker, date_time_picker, dates,
-    file_upload, image, items, line_chart, line_series, list, nothing, radio, repeater,
-    rich_editor, section, select, select_filter, select_filter_from, select_from, select_many,
-    stats, tab, tabs, text, text_input, textarea, toggle, toggle_buttons, toggle_filter,
-    yes_no_filter,
+    Repeater, Resource, ResourcePage, SelectFrom, Series, Stat, TextColumn, TextInput, Theme,
+    Visitor, Widget, badge, bar_chart, bar_series, contains, custom, custom_field, date_filter,
+    date_picker, date_time_picker, dates, file_upload, image, items, line_chart, line_series, list,
+    nothing, radio, repeater, rich_editor, section, select, select_filter, select_filter_from,
+    select_from, select_many, stats, tab, tabs, text, text_input, textarea, toggle, toggle_buttons,
+    toggle_filter, yes_no_filter,
 };
 use laravel::Application;
 use laravel::db;
@@ -38,6 +38,7 @@ pub struct Post {
     pub rating: String,
     pub category: String,
     pub tags: Option<db::Json<Vec<String>>>,
+    pub credits: db::Json<Vec<serde_json::Value>>,
     pub featured: bool,
     pub priority: i64,
     pub visibility: String,
@@ -104,6 +105,7 @@ pub struct PostInput {
         each(one_of(["go", "rust", "php", "design", "speed", "security"]))
     )]
     pub tags: Option<Vec<String>>,
+    pub credits: Option<Vec<serde_json::Value>>,
     #[validate(max_items(5), each(exists("topics", "id")))]
     pub topics: Option<Vec<i64>>,
     #[serde(default)]
@@ -142,6 +144,12 @@ pub struct FieldsInput {
     pub items: Option<Vec<serde_json::Value>>,
     pub kind: Option<serde_json::Value>,
     pub markdown: Option<serde_json::Value>,
+}
+
+/// Adds a topic, for the selects that may create one.
+async fn add_topic(input: TopicInput) -> laravel::Result<Choice> {
+    let topic = create!(Topic { name: input.name }).await?;
+    Ok(Choice::new(topic.id, topic.name))
 }
 
 const TAGS: [&str; 6] = ["go", "rust", "php", "design", "speed", "security"];
@@ -276,13 +284,7 @@ pub fn posts() -> Resource<Post> {
                         p.topics.iter().map(|t| t.id).collect()
                     })
                     .max_items(5)
-                    .creating(
-                        [text_input("name", "Name", nothing)],
-                        |input: TopicInput| async move {
-                            let topic = create!(Topic { name: input.name }).await?;
-                            Ok(Choice::new(topic.id, topic.name))
-                        },
-                    ),
+                    .creating([text_input("name", "Name", nothing)], add_topic),
                     textarea("note", "Publishing note", |p: &Post| p.note.clone())
                         .visible_when("status", "published"),
                     custom_field("stars/stars", "rating", "Rating", |p: &Post| {
@@ -292,6 +294,14 @@ pub fn posts() -> Resource<Post> {
                     file_upload("cover", "Cover", |p: &Post| p.cover.clone())
                         .image()
                         .max_size(2048),
+                    Repeater::make(
+                        Post::credits,
+                        [
+                            SelectFrom::keyed("user_id", User::query, User::name),
+                            SelectFrom::keyed("topic_id", Topic::query, Topic::name).creating([TextInput::keyed("name")], add_topic),
+                            TextInput::keyed("role"),
+                        ],
+                    ),
                 ]
             ),
             tab(
@@ -360,6 +370,7 @@ pub fn posts() -> Resource<Post> {
                 user_id: input.user_id.unwrap_or(1),
                 category: input.category.unwrap_or_default(),
                 tags: Some(db::Json(input.tags.unwrap_or_default())),
+                credits: db::Json(input.credits.unwrap_or_default()),
                 title: input.title,
                 status: input.status,
                 note: input.note.unwrap_or_default(),
@@ -385,6 +396,7 @@ pub fn posts() -> Resource<Post> {
             let user_id = input.user_id.unwrap_or(post.user_id);
             let category = input.category.unwrap_or_default();
             let tags = Some(db::Json(input.tags.unwrap_or_default()));
+            let credits = db::Json(input.credits.unwrap_or_default());
             let visibility = input.visibility.unwrap_or_else(|| post.visibility.clone());
             let layout = input.layout.unwrap_or_else(|| post.layout.clone());
             update!(post {
@@ -400,6 +412,7 @@ pub fn posts() -> Resource<Post> {
                 user_id: user_id,
                 category: category,
                 tags: tags,
+                credits: credits,
                 title: input.title,
                 status: input.status,
                 note: note,

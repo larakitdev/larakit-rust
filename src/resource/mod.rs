@@ -501,6 +501,12 @@ impl<M> Field<M> {
                         self.key
                     ));
                 }
+                if child.choosing.linked {
+                    return Err(format!(
+                        "larakit: field {}: {} in a repeater's row can't choose from a relationship",
+                        self.key, child.key
+                    ));
+                }
                 child.check()?;
                 for list in [&child.form.visible, &child.form.needed, &child.form.locked] {
                     crate::form::When::check(list, child.key, &child_keys)?;

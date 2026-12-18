@@ -186,6 +186,7 @@ fn request_aware_closures_app() -> Application {
                 let tid = tenant_id(req).unwrap_or("global").to_owned();
                 async move {
                     laravel::model::create!(app::Post {
+                        credits: laravel::db::Json(Vec::new()),
                         user_id: 1,
                         title: format!("[{tid}] {}", input.title),
                         status: input.status,

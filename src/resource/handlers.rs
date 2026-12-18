@@ -439,21 +439,46 @@ impl<M: Model> Resource<M> {
         Ok(out)
     }
 
+    /// The select that a request names: a field of the form, or with a repeater named, a field of
+    /// that repeater's rows. The second is the field whose permissions decide, which is the
+    /// repeater for a row's select.
+    fn pick(
+        &self,
+        repeater: Option<&str>,
+        name: &str,
+    ) -> Option<(Select<'_, M>, &crate::resource::Field<M>)> {
+        let Some(repeater) = repeater else {
+            let field = self.fields.iter().find(|f| f.key == name)?;
+            return Some((Select::Own(field), field));
+        };
+        let gate = self
+            .fields
+            .iter()
+            .find(|f| f.key == repeater && f.kind == "repeater")?;
+        let row = gate.repeater.as_ref()?.iter().find(|f| f.key == name)?;
+        Some((Select::Row(row), gate))
+    }
+
     /// The choices of a select that asks the server.
-    pub(crate) async fn choose(&self, name: &str, request: &Request) -> laravel::Result<Value> {
-        let Some(field) = self.fields.iter().find(|f| f.key == name) else {
+    pub(crate) async fn choose(
+        &self,
+        repeater: Option<&str>,
+        name: &str,
+        request: &Request,
+    ) -> laravel::Result<Value> {
+        let Some((sel, gate)) = self.pick(repeater, name) else {
             return Err(laravel::abort(404));
         };
-        let Some(remote) = field.choosing.remote.as_ref() else {
+        let Some(remote) = sel.choosing().remote.as_ref() else {
             return Err(laravel::abort(404));
         };
         // The options are for those who fill in the form. Someone who only looks gets the labels
         // of what a record they may see already has, and nothing else.
-        let fills = self.may_create(request) && field.form.open(CREATE, request)
+        let fills = self.may_create(request) && gate.form.open(CREATE, request)
             || self.update.is_some()
                 && self.allows(request, "update")
-                && field.form.open(EDIT, request);
-        if !fills && !self.holds(field, request).await {
+                && gate.form.open(EDIT, request);
+        if !fills && !self.holds(&sel, gate, request).await {
             return Err(laravel::abort(403));
         }
         answer(remote, request).await
@@ -461,22 +486,29 @@ impl<M: Model> Resource<M> {
 
     /// Whether every value asked for is one that the record of `record` has in this field, and
     /// the visitor may see that record and the field.
-    async fn holds(&self, field: &crate::resource::Field<M>, request: &Request) -> bool {
+    async fn holds(
+        &self,
+        sel: &Select<'_, M>,
+        gate: &crate::resource::Field<M>,
+        request: &Request,
+    ) -> bool {
         let asked = all(request, "value");
         let Some(record) = all(request, "record").into_iter().next() else {
             return false;
         };
-        if asked.is_empty() || !field.form.seen(EDIT, request) {
+        if asked.is_empty() || !gate.form.seen(EDIT, request) {
             return false;
         }
         let Ok(m) = self.found(request, &record).await else {
             return false;
         };
-        let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
-        let has: Vec<String> = match field.value(&m) {
-            Value::Array(list) => list.iter().map(text).collect(),
-            Value::Null => Vec::new(),
-            v => vec![text(&v)],
+        let has: Vec<String> = match sel {
+            Select::Row(row) => row_values(&gate.value(&m), row.key),
+            Select::Own(field) => match field.value(&m) {
+                Value::Array(list) => list.iter().map(text).collect(),
+                Value::Null => Vec::new(),
+                v => vec![text(&v)],
+            },
         };
         asked.iter().all(|v| has.contains(v))
     }
@@ -484,16 +516,17 @@ impl<M: Model> Resource<M> {
     /// Adds an option to a select.
     pub(crate) async fn add_choice(
         &self,
+        repeater: Option<&str>,
         name: &str,
         request: Request,
     ) -> laravel::Result<Response> {
-        let Some(field) = self.fields.iter().find(|f| f.key == name) else {
+        let Some((sel, gate)) = self.pick(repeater, name) else {
             return Err(laravel::abort(404));
         };
-        let Some(new) = field.choosing.creating.as_ref() else {
+        let Some(new) = sel.choosing().creating.as_ref() else {
             return Err(laravel::abort(404));
         };
-        let open = field.form.open(CREATE, &request) || field.form.open(EDIT, &request);
+        let open = gate.form.open(CREATE, &request) || gate.form.open(EDIT, &request);
         // Adding an option writes a record, so it needs a form that this visitor may send.
         let writes =
             self.may_create(&request) || self.update.is_some() && self.allows(&request, "update");
@@ -627,5 +660,55 @@ impl<M: Model> Resource<M> {
                 Ok(Json(json!({ "id": M::META.key.get(&m).to_string() })).into_response())
             })
             .await
+    }
+}
+
+/// The select that a request asks about: a field of the form, or a field of a repeater's rows.
+enum Select<'a, M> {
+    Own(&'a crate::resource::Field<M>),
+    Row(&'a crate::resource::Field<()>),
+}
+
+impl<M> Select<'_, M> {
+    fn choosing(&self) -> &crate::choice::Choosing {
+        match self {
+            Select::Own(field) => &field.choosing,
+            Select::Row(field) => &field.choosing,
+        }
+    }
+}
+
+fn text(v: &Value) -> String {
+    v.as_str().map_or_else(|| v.to_string(), str::to_owned)
+}
+
+/// Reads one key of every row of a repeater's value. A row without the key or with null adds
+/// nothing, and a list adds each of its items. Numbers are their text.
+fn row_values(value: &Value, key: &str) -> Vec<String> {
+    let Some(rows) = value.as_array() else {
+        return Vec::new();
+    };
+    rows.iter()
+        .filter_map(|row| row.get(key))
+        .flat_map(|v| match v {
+            Value::Null => Vec::new(),
+            Value::Array(list) => list.iter().map(text).collect(),
+            v => vec![text(v)],
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::row_values;
+
+    #[test]
+    fn row_values_reads_one_key_of_every_row() {
+        let rows =
+            json!([{"user_id": 2}, {"user_id": "3"}, {}, {"user_id": null}, {"user_id": [4, 5]}]);
+        assert_eq!(row_values(&rows, "user_id"), ["2", "3", "4", "5"]);
+        assert!(row_values(&json!(null), "user_id").is_empty());
     }
 }

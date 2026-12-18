@@ -330,6 +330,36 @@ fn action_form_file_in_repeater_is_refused() {
     assert!(problem.contains("file"), "{problem}");
 }
 
+/// A select of a relationship can't be in a repeater's row, as it saves with the record.
+#[test]
+fn relationship_select_in_a_row_is_refused() {
+    let items = larakit::items![larakit::repeater::<app::Post, _>(
+        "items",
+        "",
+        [larakit::select_many(
+            "topics",
+            "Topics",
+            app::Topic::query,
+            app::Topic::name,
+            |_: &()| Vec::<i64>::new(),
+        )],
+        |_: &app::Post| Value::Null,
+    )];
+    let resource = larakit::Resource::new("posts", "Posts", app::Post::query).form(
+        items,
+        |_: app::NoteInput| async { app::Post::query().first_or_fail().await },
+        |post: app::Post, _: app::NoteInput| async { Ok(post) },
+    );
+    let problem = Panel::new("Larakit", "/admin", |_| true)
+        .screen(resource)
+        .check()
+        .unwrap_err();
+    assert_eq!(
+        problem,
+        "larakit: field items: topics in a repeater's row can't choose from a relationship"
+    );
+}
+
 /// What someone might do to get more than they were given.
 #[laravel::test(app = with_role_screen)]
 async fn attacks(app: Application) {
@@ -1535,6 +1565,63 @@ async fn can_opens_one_permission(app: Application) {
     );
 }
 
+/// A select in a repeater's row asks at options/{repeater}/{field}. The Go test is the same.
+#[laravel::test(app = create)]
+async fn options_of_a_row_select(app: Application) {
+    let got: Value = app
+        .get("/admin/api/posts/options/credits/user_id?search=lin")
+        .await
+        .json();
+    assert_eq!(got["options"][0]["label"], "Linus");
+    for path in ["credits/role", "credits/nope", "title/user_id"] {
+        let status = app
+            .get(format!("/admin/api/posts/options/{path}"))
+            .await
+            .status()
+            .as_u16();
+        assert_eq!(status, 404, "{path}");
+    }
+    let created = app
+        .post("/admin/api/posts/options/credits/topic_id")
+        .json(serde_json::json!({ "name": "Row topic" }))
+        .await;
+    assert_eq!(created.status().as_u16(), 201);
+    let created: Value = created.json();
+    assert_eq!(created["option"]["label"], "Row topic");
+    let status = app
+        .post("/admin/api/posts/options/credits/user_id")
+        .json(serde_json::json!({ "name": "Eve" }))
+        .await
+        .status()
+        .as_u16();
+    assert_eq!(status, 404, "add to a select that can't");
+    // The other routes of a record are still there.
+    let status = app
+        .post("/admin/api/posts/1/actions/nope")
+        .json(serde_json::json!({}))
+        .await
+        .status()
+        .as_u16();
+    assert_ne!(status, 405);
+}
+
+#[laravel::test(app = with_roles)]
+async fn viewer_gets_labels_held_in_rows(app: Application) {
+    larakit::save_role(&role("viewer", "Viewer", &["posts.view"]))
+        .await
+        .unwrap();
+    larakit::give_role("2", "viewer").await.unwrap();
+    let options = |query: &'static str| {
+        app.get(format!("/admin/api/posts/options/credits/user_id?{query}"))
+            .header("x-user", "2")
+    };
+    let got: Value = options("value=2&record=2").await.json();
+    assert_eq!(got["options"][0]["label"], "Linus");
+    for query in ["value=1&record=2", "value=2&record=1"] {
+        assert_eq!(options(query).await.status().as_u16(), 403, "{query}");
+    }
+}
+
 /// What the demo panel lets people do. The Go test has the same list.
 #[test]
 fn permissions_come_from_the_panel() {
@@ -2474,6 +2561,7 @@ fn empty_filter_app() -> Application {
             ],
             |input: app::PostInput| async move {
                 laravel::model::create!(app::Post {
+                    credits: laravel::db::Json(Vec::new()),
                     user_id: 1,
                     title: input.title,
                     status: input.status,

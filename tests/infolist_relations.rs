@@ -67,6 +67,7 @@ fn child_posts_resource() -> Resource<app::Post> {
             ],
             |input: ChildPostInput| async move {
                 create!(app::Post {
+                    credits: laravel::db::Json(Vec::new()),
                     user_id: input.user_id,
                     title: input.title,
                     status: input.status,

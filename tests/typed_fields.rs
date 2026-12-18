@@ -2,11 +2,11 @@
 #[allow(dead_code)]
 mod app;
 
-use app::{Post, Topic};
+use app::{Post, Topic, User};
 use larakit::action::Action;
 use larakit::{
-    Choice, HookItem, Page, Panel, RepeatableEntry, Repeater, Resource, SelectMany, TextEntry,
-    TextInput, Textarea, infolist_items, items, section,
+    Choice, HookItem, Page, Panel, RepeatableEntry, Repeater, Resource, SelectFrom, SelectMany,
+    SelectSearch, TextEntry, TextInput, Textarea, infolist_items, items, section,
 };
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -86,6 +86,25 @@ fn posts() -> Resource<Post> {
     .header_actions([ask("header")])
 }
 
+fn credits() -> Resource<Post> {
+    Resource::new("credits", "Credits", Post::query).form(
+        items![Repeater::computed(
+            "lines",
+            [
+                SelectFrom::keyed("user_id", User::query, User::name),
+                SelectSearch::keyed(
+                    "owner_id",
+                    |_: String| async { Ok(Vec::<Choice>::new()) },
+                    |_: Vec<String>| async { Ok(Vec::<Choice>::new()) },
+                ),
+            ],
+            |_: &Post| Value::Null
+        )],
+        |_: MadeInput| async { Post::query().first_or_fail().await },
+        |post: Post, _: MadeInput| async { Ok(post) },
+    )
+}
+
 /// A panel with a field or an entry named once in every place that sends one.
 fn create() -> Application {
     let page = Page::new("made", "Made")
@@ -97,6 +116,7 @@ fn create() -> Application {
         .actions([ask("page")]);
     let panel = Panel::new("Larakit", "/admin", |_| true)
         .screen(posts())
+        .screen(credits())
         .page(page)
         .topbar_action(ask("topbar"))
         .render_hook("content.start", HookItem::action(ask("hook")))
@@ -224,4 +244,23 @@ async fn nested_errors_use_the_translated_label(app: Application) {
             );
         }
     }
+}
+
+/// A select with a key reads nothing and asks the server, as the one of a resource's form does.
+#[laravel::test(app = create)]
+async fn keyed_selects_are_remote_rows(app: Application) {
+    let panel = panel_in(&app, "en").await;
+    for (path, key) in [
+        ("/resources/1/fields/0/look/fields/0", "user_id"),
+        ("/resources/1/fields/0/look/fields/1", "owner_id"),
+    ] {
+        let field = panel.pointer(path).unwrap_or_else(|| panic!("{path}"));
+        assert_eq!(field["key"], json!(key), "{path}");
+        assert_eq!(field["type"], json!("select"), "{path}");
+        assert_eq!(field["select"]["remote"], json!(true), "{path}");
+    }
+    assert_eq!(
+        panel.pointer("/resources/1/fields/0/look/fields/0/label"),
+        Some(&json!("User id"))
+    );
 }

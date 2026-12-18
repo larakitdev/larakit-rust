@@ -129,6 +129,7 @@ pub struct Order {
     pub updated_at: Timestamp,
     #[belongs_to]
     pub customer: BelongsTo<Customer>,
+    pub items: Option<Json<Vec<serde_json::Value>>>,
 }
 
 /// Something for sale. `price` is in cents.
@@ -239,6 +240,8 @@ pub struct OrderInput {
     pub status: String,
     #[validate(min_value(0))]
     pub total: i64,
+    #[serde(default)]
+    pub items: Option<Vec<serde_json::Value>>,
 }
 
 /// What the product form sends.
