@@ -23,7 +23,7 @@ fn database() -> String {
 struct ChildPostInput {
     #[validate(required, max_length(120))]
     title: String,
-    #[validate(required, one_of("draft", "published"))]
+    #[validate(required, one_of(["draft", "published"]))]
     status: String,
     user_id: i64,
 }

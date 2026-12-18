@@ -88,20 +88,20 @@ pub struct UserInput {
 pub struct PostInput {
     #[validate(required, max_length(120))]
     pub title: String,
-    #[validate(required, one_of("draft", "published"))]
+    #[validate(required, one_of(["draft", "published"]))]
     pub status: String,
     // Laravel turns an empty string into null before validation.
     #[validate(max_length(500))]
     pub note: Option<String>,
-    #[validate(one_of("0", "1", "2", "3", "4", "5"))]
+    #[validate(one_of(["0", "1", "2", "3", "4", "5"]))]
     pub rating: Option<String>,
     #[validate(exists("users", "id"))]
     pub user_id: Option<i64>,
-    #[validate(one_of("guide", "story", "fix", "feature"))]
+    #[validate(one_of(["guide", "story", "fix", "feature"]))]
     pub category: Option<String>,
     #[validate(
         max_items(3),
-        each(one_of("go", "rust", "php", "design", "speed", "security"))
+        each(one_of(["go", "rust", "php", "design", "speed", "security"]))
     )]
     pub tags: Option<Vec<String>>,
     #[validate(max_items(5), each(exists("topics", "id")))]
@@ -110,9 +110,9 @@ pub struct PostInput {
     pub featured: bool,
     #[validate(min_value(0), max_value(10))]
     pub priority: Option<i64>,
-    #[validate(one_of("everyone", "members", "nobody"))]
+    #[validate(one_of(["everyone", "members", "nobody"]))]
     pub visibility: Option<String>,
-    #[validate(one_of("narrow", "wide"))]
+    #[validate(one_of(["narrow", "wide"]))]
     pub layout: Option<String>,
     pub publish_on: Option<civil::Date>,
     pub remind_at: Option<Timestamp>,

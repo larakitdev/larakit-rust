@@ -169,7 +169,7 @@ pub struct PostInput {
     #[serde(default)]
     #[validate(max_length(5000))]
     pub body: String,
-    #[validate(required, one_of("draft", "published"))]
+    #[validate(required, one_of(["draft", "published"]))]
     pub status: String,
     #[serde(default)]
     pub featured: bool,
@@ -235,7 +235,7 @@ pub struct OrderInput {
     pub customer_id: i64,
     #[validate(required, max_length(20))]
     pub number: String,
-    #[validate(required, one_of("new", "paid", "shipped", "cancelled"))]
+    #[validate(required, one_of(["new", "paid", "shipped", "cancelled"]))]
     pub status: String,
     #[validate(min_value(0))]
     pub total: i64,

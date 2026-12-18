@@ -74,7 +74,7 @@ pub mod b04 {
         pub title: String,
         #[validate(required, max_length(5000))]
         pub body: String,
-        #[validate(required, one_of("draft", "published"))]
+        #[validate(required, one_of(["draft", "published"]))]
         pub status: String,
         #[validate(required, exists("users", "id"))]
         pub user_id: u64,
