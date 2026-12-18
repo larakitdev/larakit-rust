@@ -63,7 +63,7 @@ pub mod b03 {
     }
 }
 
-// docs/guides/first-resource.md:320
+// docs/guides/first-resource.md:323
 pub mod b04 {
     // src/models/post_input.rs
     /// What the post form sends.
@@ -81,7 +81,7 @@ pub mod b04 {
     }
 }
 
-// docs/guides/first-resource.md:352
+// docs/guides/first-resource.md:355
 pub mod b05 {
     // src/admin/posts.rs
     use larakit::{Resource, badge, items, select, select_from, text, text_input, textarea};
@@ -132,7 +132,7 @@ pub mod b05 {
     }
 }
 
-// docs/guides/first-resource.md:595
+// docs/guides/first-resource.md:601
 pub mod b06 {
     // src/admin/posts.rs
     use larakit::action::Action;
