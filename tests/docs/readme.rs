@@ -5,8 +5,8 @@ pub mod b01 {
     // src/admin.rs
     use larakit::action::Action;
     use larakit::{
-        Choice, Panel, Resource, Select, SelectFrom, Stat, TextInput, badge, items, select_filter, stats,
-        text,
+        Choice, Panel, Resource, Select, SelectFrom, Stat, TextColumn, TextInput, items, select_filter,
+        stats,
     };
     use laravel::model::{create, update};
 
@@ -30,15 +30,15 @@ pub mod b01 {
             .icon("file")
             .globally_searchable()
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone())
-                    .sortable(Post::title)
-                    .searchable(Post::title),
-                text("user.name", "Author", |p: &Post| p.user.name.clone()),
-                badge("status", "Status", |p: &Post| p.status.clone())
+                TextColumn::make(Post::title).sortable().searchable(),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
+                TextColumn::make(Post::status)
+                    .badge()
                     .colors([("draft", "warning"), ("published", "success")]),
-                text("created_at", "Created", |p: &Post| p.created_at.to_string())
+                TextColumn::make(Post::created_at)
+                    .label("Created")
                     .date_time()
-                    .sortable(Post::created_at),
+                    .sortable(),
             ])
             .default_sort("-created_at")
             .filters([select_filter(
