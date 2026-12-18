@@ -3,7 +3,7 @@
 // docs/resources/listing-records.md:42
 pub mod b01 {
     // src/admin/my_posts.rs
-    use larakit::{Resource, text};
+    use larakit::{Resource, TextColumn};
 
     use crate::models::Post;
 
@@ -14,6 +14,6 @@ pub mod b01 {
                 let id = larakit::user_id(request).and_then(|id| id.parse::<i64>().ok());
                 q.filter(Post::user_id.eq(id.unwrap_or_default()))
             })
-            .columns([text("title", "Title", |p: &Post| p.title.clone()).searchable(Post::title)])
+            .columns([TextColumn::make(Post::title).searchable()])
     }
 }

@@ -3,7 +3,7 @@
 // docs/widgets/overview.md:70
 pub mod b01 {
     // src/admin.rs
-    use larakit::{Panel, Point, Stat, bar_chart, list, stats, text};
+    use larakit::{Panel, Point, Stat, TextColumn, bar_chart, list, stats};
 
     use crate::models::{Post, User};
 
@@ -31,8 +31,8 @@ pub mod b01 {
                     5,
                     || Post::query().with(Post::user).order_by(Post::created_at.desc()),
                     [
-                        text("title", "Title", |p: &Post| p.title.clone()),
-                        text("user.name", "Author", |p: &Post| p.user.name.clone()),
+                        TextColumn::make(Post::title),
+                        TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
                     ],
                 )
                 .link("View all", "posts"),

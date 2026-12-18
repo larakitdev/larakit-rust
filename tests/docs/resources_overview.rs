@@ -4,7 +4,7 @@
 pub mod b01 {
     // src/admin/posts.rs
     use larakit::{
-        Choice, Resource, Select, SelectFrom, TextInput, Textarea, badge, select_filter, text,
+        Choice, Resource, Select, SelectFrom, TextColumn, TextInput, Textarea, select_filter,
     };
     use laravel::model::{create, update};
 
@@ -16,17 +16,12 @@ pub mod b01 {
             .icon("file")
             .group("Blog")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone())
-                    .sortable(Post::title)
-                    .searchable(Post::title),
-                text("user.name", "Author", |p: &Post| p.user.name.clone()),
-                badge("status", "Status", |p: &Post| p.status.clone())
+                TextColumn::make(Post::title).sortable().searchable(),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
+                TextColumn::make(Post::status)
+                    .badge()
                     .colors([("draft", "warning"), ("published", "success")]),
-                text("published_at", "Published", |p: &Post| {
-                    p.published_at.map(|t| t.to_string())
-                })
-                .date()
-                .sortable(Post::published_at),
+                TextColumn::make(Post::published_at).label("Published").date().sortable(),
             ])
             .default_sort("-published_at")
             .filters([select_filter(

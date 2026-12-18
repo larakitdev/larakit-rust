@@ -3,7 +3,7 @@
 // docs/tables/grouping.md:69
 pub mod b01 {
     // src/admin/categories.rs
-    use larakit::{Resource, text};
+    use larakit::{Resource, TextColumn};
 
     use crate::models::Category;
 
@@ -12,9 +12,9 @@ pub mod b01 {
         Resource::new("categories", "Categories", Category::query)
             .icon("folder")
             .columns([
-                text("name", "Name", |c: &Category| c.name.clone()).searchable(Category::name),
-                text("slug", "Slug", |c: &Category| c.slug.clone()),
-                text("sort", "Order", |c: &Category| c.sort).sortable(Category::sort),
+                TextColumn::make(Category::name).searchable(),
+                TextColumn::make(Category::slug),
+                TextColumn::make(Category::sort).label("Order").sortable(),
             ])
             .default_sort("sort")
             .per_page([500])

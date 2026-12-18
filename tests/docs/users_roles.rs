@@ -3,7 +3,7 @@
 // docs/users/roles.md:122
 pub mod b01 {
     // src/admin.rs
-    use larakit::{Panel, Resource, Roles, RolesScreen, text};
+    use larakit::{Panel, Resource, Roles, RolesScreen, TextColumn};
 
     use crate::models::{Post, User};
 
@@ -18,7 +18,7 @@ pub mod b01 {
     pub fn posts() -> Resource<Post> {
         Resource::new("posts", "Posts", Post::query)
             .icon("file")
-            .columns([text("title", "Title", |p: &Post| p.title.clone())])
+            .columns([TextColumn::make(Post::title)])
     }
 
     #[test]

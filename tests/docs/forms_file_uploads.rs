@@ -3,7 +3,7 @@
 // docs/forms/file-uploads.md:52
 pub mod b01 {
     // src/admin/products.rs
-    use larakit::{FileUpload, Resource, TextInput, Toggle, image, text};
+    use larakit::{FileUpload, ImageColumn, Resource, TextColumn, TextInput, Toggle};
     use laravel::model::{create, update};
 
     use crate::models::{Product, ProductInput};
@@ -13,9 +13,9 @@ pub mod b01 {
         Resource::new("products", "Products", Product::query)
             .icon("package")
             .columns([
-                image("photo", "Photo", |p: &Product| p.photo.clone()),
-                text("name", "Name", |p: &Product| p.name.clone()),
-                text("sku", "SKU", |p: &Product| p.sku.clone()),
+                ImageColumn::make(Product::photo),
+                TextColumn::make(Product::name),
+                TextColumn::make(Product::sku).label("SKU"),
             ])
             .form(
                 [

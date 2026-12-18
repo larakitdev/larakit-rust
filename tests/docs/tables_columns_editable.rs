@@ -3,7 +3,7 @@
 // docs/tables/columns/editable.md:40
 pub mod b01 {
     // src/admin/products.rs
-    use larakit::{Resource, boolean, text};
+    use larakit::{IconColumn, Resource, TextColumn};
     use laravel::model::update;
 
     use crate::models::Product;
@@ -13,25 +13,22 @@ pub mod b01 {
         Resource::new("products", "Products", Product::query)
             .icon("tag")
             .columns([
-                text("name", "Name", |p: &Product| p.name.clone())
-                    .sortable(Product::name)
-                    .searchable(Product::name)
+                TextColumn::make(Product::name)
+                    .sortable()
+                    .searchable()
                     .editable_text(|mut product: Product, name: String| async move {
                         update!(product { name: name }).await?;
                         Ok(product)
                     }),
-                text("sku", "SKU", |p: &Product| p.sku.clone()).copyable(),
-                text("price", "Price", |p: &Product| p.price)
-                    .money("EUR")
-                    .cents()
-                    .end(),
-                text("stock", "Stock", |p: &Product| p.stock)
+                TextColumn::make(Product::sku).label("SKU").copyable(),
+                TextColumn::make(Product::price).money("EUR").cents().end(),
+                TextColumn::make(Product::stock)
                     .end()
                     .editable_number(|mut product: Product, stock: f64| async move {
                         update!(product { stock: stock as i64 }).await?;
                         Ok(product)
                     }),
-                boolean("active", "Active", |p: &Product| p.active)
+                IconColumn::make(Product::active)
                     .editable_toggle(|mut product: Product, active: bool| async move {
                         update!(product { active: active }).await?;
                         Ok(product)

@@ -3,7 +3,7 @@
 // docs/tables/columns/overview.md:48
 pub mod b01 {
     // src/admin/posts.rs
-    use larakit::{Resource, Summary, badge, boolean, image, text};
+    use larakit::{IconColumn, ImageColumn, Resource, Summary, TextColumn};
 
     use crate::models::Post;
 
@@ -14,40 +14,38 @@ pub mod b01 {
         })
         .icon("file")
         .columns([
-            image("cover", "Cover", |p: &Post| p.cover.clone()).size(48),
-            text("title", "Title", |p: &Post| p.title.clone())
-                .sortable(Post::title)
-                .searchable(Post::title)
+            ImageColumn::make(Post::cover).size(48),
+            TextColumn::make(Post::title)
+                .sortable()
+                .searchable()
                 .limit(40)
                 .description(|p: &Post| p.slug.clone()),
-            text("user.name", "Author", |p: &Post| p.user.name.clone()).icon("user"),
-            text("category.name", "Category", |p: &Post| {
+            TextColumn::computed("user.name", |p: &Post| p.user.name.clone())
+                .label("Author")
+                .icon("user"),
+            TextColumn::computed("category.name", |p: &Post| {
                 p.category.as_ref().map(|c| c.name.clone())
             })
+            .label("Category")
             .placeholder("None"),
-            badge("status", "Status", |p: &Post| p.status.clone())
+            TextColumn::make(Post::status)
+                .badge()
                 .colors([("draft", "warning"), ("published", "success")])
                 .labels([("draft", "Draft"), ("published", "Published")]),
-            boolean("featured", "Featured", |p: &Post| p.featured).center(),
-            text("views", "Views", |p: &Post| p.views)
+            IconColumn::make(Post::featured).center(),
+            TextColumn::make(Post::views)
                 .number(0)
                 .end()
-                .sortable(Post::views)
+                .sortable()
                 .summarize([Summary::sum().label("Total")]),
-            text("published_at", "Published", |p: &Post| {
-                p.published_at.map(|t| t.to_string())
-            })
-            .date()
-            .sortable(Post::published_at),
-            text("updated_at", "Updated", |p: &Post| p.updated_at.to_string())
-                .since()
-                .hidden(),
+            TextColumn::make(Post::published_at).label("Published").date().sortable(),
+            TextColumn::make(Post::updated_at).label("Updated").since().hidden(),
         ])
         .default_sort("-published_at")
     }
 }
 
-// docs/tables/columns/overview.md:155
+// docs/tables/columns/overview.md:154
 pub mod b02 {
     // src/admin/posts.rs
     use larakit::{IconColumn, ImageColumn, Resource, TextColumn};
@@ -63,10 +61,7 @@ pub mod b02 {
                 .badge()
                 .colors([("draft", "warning"), ("published", "success")]),
             IconColumn::make(Post::featured).center(),
-            TextColumn::make(Post::published_at)
-                .label("Published")
-                .since()
-                .sortable(),
+            TextColumn::make(Post::published_at).label("Published").since().sortable(),
             TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
         ])
     }

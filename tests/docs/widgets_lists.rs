@@ -3,7 +3,7 @@
 // docs/widgets/lists.md:37
 pub mod b01 {
     // src/admin/latest_posts.rs
-    use larakit::{Widget, badge, list, text};
+    use larakit::{TextColumn, Widget, list};
 
     use crate::models::Post;
 
@@ -15,11 +15,12 @@ pub mod b01 {
             5,
             || Post::query().with(Post::user).order_by(Post::created_at.desc()),
             [
-                text("title", "Title", |p: &Post| p.title.clone()),
-                text("user.name", "Author", |p: &Post| p.user.name.clone()),
-                badge("status", "Status", |p: &Post| p.status.clone())
+                TextColumn::make(Post::title),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
+                TextColumn::make(Post::status)
+                    .badge()
                     .colors([("draft", "warning"), ("published", "success")]),
-                text("created_at", "Written", |p: &Post| p.created_at.to_string()).since(),
+                TextColumn::make(Post::created_at).label("Written").since(),
             ],
         )
         .screen("posts")

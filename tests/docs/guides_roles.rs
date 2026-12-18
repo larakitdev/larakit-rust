@@ -15,7 +15,7 @@ pub mod b01 {
 // docs/guides/roles.md:232
 pub mod b02 {
     // src/admin/users.rs
-    use larakit::{Resource, RolesField, TextInput, items, text};
+    use larakit::{Resource, RolesField, TextColumn, TextInput, items};
     use laravel::model::update;
 
     use crate::models::{User, UserInput};
@@ -25,8 +25,8 @@ pub mod b02 {
         Resource::new("users", "Users", User::query)
             .icon("user")
             .columns([
-                text("name", "Name", |u: &User| u.name.clone()).searchable(User::name),
-                text("email", "Email", |u: &User| u.email.clone()),
+                TextColumn::make(User::name).searchable(),
+                TextColumn::make(User::email),
             ])
             // People are added with npx larakit make user, not here.
             .allow_create(|_| false)

@@ -3,7 +3,7 @@
 // docs/configuration/tenancy.md:83
 pub mod b01 {
     // src/admin.rs
-    use larakit::{Panel, Resource, Tenant, TextInput, text};
+    use larakit::{Panel, Resource, Tenant, TextColumn, TextInput};
     use laravel::http::Request;
     use laravel::model::{create, update};
 
@@ -45,8 +45,8 @@ pub mod b01 {
             .icon("users")
             .query(|request, q| q.filter(Customer::team_id.eq(team_of(request))))
             .columns([
-                text("name", "Name", |c: &Customer| c.name.clone()),
-                text("email", "Email", |c: &Customer| c.email.clone()),
+                TextColumn::make(Customer::name),
+                TextColumn::make(Customer::email),
             ])
             .form_with_request(
                 [

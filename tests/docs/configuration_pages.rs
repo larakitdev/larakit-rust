@@ -4,7 +4,7 @@
 pub mod b01 {
     // src/admin.rs
     use larakit::action::Action;
-    use larakit::{Page, Panel, Resource, Stat, TextInput, stats, text};
+    use larakit::{Page, Panel, Resource, Stat, TextColumn, TextInput, stats};
 
     use crate::models::Post;
 
@@ -19,8 +19,8 @@ pub mod b01 {
             .icon("file")
             .group("Blog")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                text("status", "Status", |p: &Post| p.status.clone()),
+                TextColumn::make(Post::title),
+                TextColumn::make(Post::status),
             ])
     }
 

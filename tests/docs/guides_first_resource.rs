@@ -46,7 +46,7 @@ pub mod b02 {
 // docs/guides/first-resource.md:211
 pub mod b03 {
     // src/admin/posts.rs
-    use larakit::{Resource, badge, text};
+    use larakit::{Resource, TextColumn};
 
     use crate::models::Post;
 
@@ -55,15 +55,15 @@ pub mod b03 {
         Resource::new("posts", "Posts", || Post::query().with(Post::user))
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                text("user.name", "Author", |p: &Post| p.user.name.clone()),
-                badge("status", "Status", |p: &Post| p.status.clone()),
-                text("created_at", "Created", |p: &Post| p.created_at.to_string()).date_time(),
+                TextColumn::make(Post::title),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
+                TextColumn::make(Post::status).badge(),
+                TextColumn::make(Post::created_at).label("Created").date_time(),
             ])
     }
 }
 
-// docs/guides/first-resource.md:323
+// docs/guides/first-resource.md:324
 pub mod b04 {
     // src/models/post_input.rs
     /// What the post form sends.
@@ -81,10 +81,10 @@ pub mod b04 {
     }
 }
 
-// docs/guides/first-resource.md:355
+// docs/guides/first-resource.md:356
 pub mod b05 {
     // src/admin/posts.rs
-    use larakit::{Choice, Resource, Select, SelectFrom, TextInput, Textarea, badge, items, text};
+    use larakit::{Choice, Resource, Select, SelectFrom, TextColumn, TextInput, Textarea, items};
     use laravel::model::{create, update};
 
     use crate::models::{Post, PostInput, User};
@@ -94,10 +94,10 @@ pub mod b05 {
         Resource::new("posts", "Posts", || Post::query().with(Post::user))
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                text("user.name", "Author", |p: &Post| p.user.name.clone()),
-                badge("status", "Status", |p: &Post| p.status.clone()),
-                text("created_at", "Created", |p: &Post| p.created_at.to_string()).date_time(),
+                TextColumn::make(Post::title),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
+                TextColumn::make(Post::status).badge(),
+                TextColumn::make(Post::created_at).label("Created").date_time(),
             ])
             .form(
                 items![
@@ -137,12 +137,12 @@ pub mod b05 {
     }
 }
 
-// docs/guides/first-resource.md:606
+// docs/guides/first-resource.md:604
 pub mod b06 {
     // src/admin/posts.rs
     use larakit::action::Action;
     use larakit::{
-        Choice, Resource, Select, SelectFrom, TextInput, Textarea, badge, items, select_filter, text,
+        Choice, Resource, Select, SelectFrom, TextColumn, TextInput, Textarea, items, select_filter,
     };
     use laravel::model::{create, update};
     use laravel::time::Timestamp;
@@ -155,15 +155,12 @@ pub mod b06 {
             .icon("file")
             .globally_searchable()
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone())
-                    .sortable(Post::title)
-                    .searchable(Post::title),
-                text("user.name", "Author", |p: &Post| p.user.name.clone()),
-                badge("status", "Status", |p: &Post| p.status.clone())
+                TextColumn::make(Post::title).sortable().searchable(),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
+                TextColumn::make(Post::status)
+                    .badge()
                     .colors([("draft", "warning"), ("published", "success")]),
-                text("created_at", "Created", |p: &Post| p.created_at.to_string())
-                    .since()
-                    .sortable(Post::created_at),
+                TextColumn::make(Post::created_at).label("Created").since().sortable(),
             ])
             .default_sort("-created_at")
             .filters([select_filter(

@@ -5,7 +5,7 @@ pub mod b01 {
     // src/admin.rs
     use std::time::Duration;
 
-    use larakit::{Link, Notification, Notifications, Panel, Resource, Visitor, text};
+    use larakit::{Link, Notification, Notifications, Panel, Resource, TextColumn, Visitor};
     use laravel::http::Request;
 
     use crate::models::{Comment, Post, User};
@@ -60,15 +60,15 @@ pub mod b01 {
         Resource::new("posts", "Posts", Post::query)
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                text("status", "Status", |p: &Post| p.status.clone()),
+                TextColumn::make(Post::title),
+                TextColumn::make(Post::status),
             ])
     }
 
     pub fn comments() -> Resource<Comment> {
         Resource::new("comments", "Comments", Comment::query)
             .icon("message")
-            .columns([text("body", "Comment", |c: &Comment| c.body.clone())])
+            .columns([TextColumn::make(Comment::body).label("Comment")])
     }
 
     #[test]

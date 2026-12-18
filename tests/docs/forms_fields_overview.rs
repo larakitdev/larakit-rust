@@ -3,7 +3,7 @@
 // docs/forms/fields/overview.md:51
 pub mod b01 {
     // src/admin/products.rs
-    use larakit::{FileUpload, Resource, TextInput, Toggle, text};
+    use larakit::{FileUpload, Resource, TextColumn, TextInput, Toggle};
     use laravel::model::{create, update};
 
     use crate::models::{Product, ProductInput};
@@ -13,8 +13,8 @@ pub mod b01 {
         Resource::new("products", "Products", Product::query)
             .icon("package")
             .columns([
-                text("name", "Name", |p: &Product| p.name.clone()),
-                text("sku", "SKU", |p: &Product| p.sku.clone()),
+                TextColumn::make(Product::name),
+                TextColumn::make(Product::sku).label("SKU"),
             ])
             .form(
                 [

@@ -3,7 +3,7 @@
 // docs/forms/selects/overview.md:73
 pub mod b01 {
     // src/admin/posts.rs
-    use larakit::{Choice, Resource, Select, SelectFrom, SelectMany, TextInput, text};
+    use larakit::{Choice, Resource, Select, SelectFrom, SelectMany, TextColumn, TextInput};
     use laravel::model::{create, update};
 
     use crate::models::{Category, Post, PostInput, Tag, TagInput, User};
@@ -13,8 +13,8 @@ pub mod b01 {
         Resource::new("posts", "Posts", || Post::query().with(Post::tags))
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                text("status", "Status", |p: &Post| p.status.clone()),
+                TextColumn::make(Post::title),
+                TextColumn::make(Post::status),
             ])
             .form(
                 [

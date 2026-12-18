@@ -4,8 +4,8 @@
 pub mod b01 {
     // src/admin/posts.rs
     use larakit::{
-        Choice, DateTimePicker, FileUpload, Resource, Select, SelectFrom, SelectMany, TextInput,
-        Textarea, Toggle, badge, items, section, text,
+        Choice, DateTimePicker, FileUpload, Resource, Select, SelectFrom, SelectMany, TextColumn,
+        TextInput, Textarea, Toggle, items, section,
     };
     use laravel::model::{create, update};
 
@@ -16,8 +16,9 @@ pub mod b01 {
         Resource::new("posts", "Posts", || Post::query().with(Post::tags))
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                badge("status", "Status", |p: &Post| p.status.clone())
+                TextColumn::make(Post::title),
+                TextColumn::make(Post::status)
+                    .badge()
                     .colors([("draft", "warning"), ("published", "success")]),
             ])
             .form(

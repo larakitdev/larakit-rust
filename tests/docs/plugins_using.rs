@@ -3,7 +3,7 @@
 // docs/plugins/using.md:104
 pub mod b01 {
     // src/admin/posts.rs
-    use larakit::{Resource, custom, text};
+    use larakit::{Resource, TextColumn, custom};
     use serde_json::json;
 
     use crate::models::Post;
@@ -11,7 +11,7 @@ pub mod b01 {
     /// The list of posts, with their rating as stars.
     pub fn posts() -> Resource<Post> {
         Resource::new("posts", "Posts", Post::query).columns([
-            text("title", "Title", |p: &Post| p.title.clone()),
+            TextColumn::make(Post::title).into(),
             custom("stars/stars", "rating", "Rating", |p: &Post| p.rating).props(json!({ "max": 5 })),
         ])
     }

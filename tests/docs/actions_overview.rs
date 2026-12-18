@@ -4,7 +4,7 @@
 pub mod b01 {
     // src/admin/posts.rs
     use larakit::action::{Action, Bulk};
-    use larakit::{Resource, Textarea, badge, text};
+    use larakit::{Resource, TextColumn, Textarea};
     use laravel::http::Request;
     use laravel::model::update;
 
@@ -23,8 +23,8 @@ pub mod b01 {
         Resource::new("posts", "Posts", Post::query)
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                badge("status", "Status", |p: &Post| p.status.clone()).colors([
+                TextColumn::make(Post::title),
+                TextColumn::make(Post::status).badge().colors([
                     ("draft", "warning"),
                     ("published", "success"),
                     ("archived", "gray"),

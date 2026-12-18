@@ -3,7 +3,7 @@
 // docs/resources/relation-managers.md:100
 pub mod b01 {
     // src/admin/customers.rs
-    use larakit::{Choice, Resource, Select, TextInput, badge, has_many, text};
+    use larakit::{Choice, Resource, Select, TextColumn, TextInput, has_many};
     use laravel::model::{create, update};
     use laravel::time::Timestamp;
     use serde_json::json;
@@ -15,13 +15,9 @@ pub mod b01 {
         Resource::new("customers", "Customers", Customer::query)
             .icon("users")
             .columns([
-                text("name", "Name", |c: &Customer| c.name.clone())
-                    .sortable(Customer::name)
-                    .searchable(Customer::name),
-                text("email", "Email", |c: &Customer| c.email.clone())
-                    .searchable(Customer::email)
-                    .copyable(),
-                text("country", "Country", |c: &Customer| c.country.clone()),
+                TextColumn::make(Customer::name).sortable().searchable(),
+                TextColumn::make(Customer::email).searchable().copyable(),
+                TextColumn::make(Customer::country),
             ])
             .form(
                 [
@@ -68,19 +64,14 @@ pub mod b01 {
     fn orders() -> Resource<Order> {
         Resource::new("orders", "Orders", Order::query)
             .columns([
-                text("number", "Number", |o: &Order| o.number.clone()).searchable(Order::number),
-                badge("status", "Status", |o: &Order| o.status.clone()).colors([
+                TextColumn::make(Order::number).searchable(),
+                TextColumn::make(Order::status).badge().colors([
                     ("new", "info"),
                     ("paid", "success"),
                     ("cancelled", "danger"),
                 ]),
-                text("total", "Total", |o: &Order| o.total)
-                    .money("EUR")
-                    .cents()
-                    .end(),
-                text("placed_at", "Placed", |o: &Order| o.placed_at.to_string())
-                    .date_time()
-                    .sortable(Order::placed_at),
+                TextColumn::make(Order::total).money("EUR").cents().end(),
+                TextColumn::make(Order::placed_at).label("Placed").date_time().sortable(),
             ])
             .default_sort("-placed_at")
             .form(

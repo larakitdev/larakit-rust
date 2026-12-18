@@ -3,7 +3,7 @@
 // docs/forms/selects/search.md:78
 pub mod b01 {
     // src/admin/customers.rs
-    use larakit::{Choice, Resource, SelectSearch, TextInput, text};
+    use larakit::{Choice, Resource, SelectSearch, TextColumn, TextInput};
     use laravel::model::{create, update};
 
     use crate::models::{Customer, CustomerInput};
@@ -21,8 +21,8 @@ pub mod b01 {
         Resource::new("customers", "Customers", Customer::query)
             .icon("users")
             .columns([
-                text("name", "Name", |c: &Customer| c.name.clone()),
-                text("country", "Country", |c: &Customer| c.country.clone()),
+                TextColumn::make(Customer::name),
+                TextColumn::make(Customer::country),
             ])
             .form(
                 [

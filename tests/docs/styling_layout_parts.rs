@@ -25,7 +25,7 @@ pub mod b01 {
 // docs/styling/layout-parts.md:302
 pub mod b02 {
     // src/admin/posts.rs
-    use larakit::{Resource, text};
+    use larakit::{Resource, TextColumn};
     use serde_json::json;
 
     use crate::models::Post;
@@ -33,10 +33,9 @@ pub mod b02 {
     /// The posts screen. Its title column is drawn by resources/js/larakit/components/posts/Title.tsx.
     pub fn posts() -> Resource<Post> {
         Resource::new("posts", "Posts", Post::query).columns([
-            text("title", "Title", |p: &Post| p.title.clone())
-                .component("posts/Title")
+            TextColumn::make(Post::title).component("posts/Title")
                 .props(json!({ "max": 40 })),
-            text("status", "Status", |p: &Post| p.status.clone()),
+            TextColumn::make(Post::status),
         ])
     }
 }

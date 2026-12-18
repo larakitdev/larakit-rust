@@ -16,7 +16,7 @@ pub mod b01 {
 // docs/resources/pages.md:198
 pub mod b02 {
     // src/admin.rs
-    use larakit::{MarkdownEntry, Panel, Resource, ResourcePage, TextEntry, text};
+    use larakit::{MarkdownEntry, Panel, Resource, ResourcePage, TextColumn, TextEntry};
     use serde_json::json;
 
     use crate::models::Post;
@@ -30,8 +30,8 @@ pub mod b02 {
             .icon("file")
             .viewable()
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                text("status", "Status", |p: &Post| p.status.clone()),
+                TextColumn::make(Post::title),
+                TextColumn::make(Post::status),
             ])
             .infolist([
                 TextEntry::make(Post::title),
@@ -58,7 +58,7 @@ pub mod b02 {
 pub mod b03 {
     // src/admin.rs
     use larakit::action::Action;
-    use larakit::{Page, Panel, Resource, Stat, stats, text};
+    use larakit::{Page, Panel, Resource, Stat, TextColumn, stats};
 
     use crate::models::Post;
 
@@ -69,7 +69,7 @@ pub mod b03 {
     pub fn posts() -> Resource<Post> {
         Resource::new("posts", "Posts", Post::query)
             .icon("file")
-            .columns([text("title", "Title", |p: &Post| p.title.clone())])
+            .columns([TextColumn::make(Post::title)])
             .record_pages([history()])
     }
 

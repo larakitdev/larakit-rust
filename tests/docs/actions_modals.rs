@@ -4,7 +4,7 @@
 pub mod b01 {
     // src/admin/products.rs
     use larakit::action::Action;
-    use larakit::{FileUpload, Resource, text};
+    use larakit::{FileUpload, Resource, TextColumn};
     use laravel::model::update;
 
     use crate::models::Product;
@@ -22,8 +22,8 @@ pub mod b01 {
         Resource::new("products", "Products", Product::query)
             .icon("package")
             .columns([
-                text("name", "Name", |p: &Product| p.name.clone()),
-                text("sku", "SKU", |p: &Product| p.sku.clone()),
+                TextColumn::make(Product::name),
+                TextColumn::make(Product::sku).label("SKU"),
             ])
             .actions([Action::ask(
                 "photo",

@@ -4,7 +4,7 @@
 pub mod b01 {
     // src/admin.rs
     use larakit::action::Action;
-    use larakit::{Choice, Panel, Resource, Select, SelectFrom, TextInput, Toggle, items, text};
+    use larakit::{Choice, Panel, Resource, Select, SelectFrom, TextColumn, TextInput, Toggle, items};
     use laravel::http::Request;
     use laravel::model::{create, update};
 
@@ -32,8 +32,8 @@ pub mod b01 {
         Resource::new("posts", "Posts", Post::query)
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone()),
-                text("status", "Status", |p: &Post| p.status.clone()),
+                TextColumn::make(Post::title),
+                TextColumn::make(Post::status),
             ])
             .form(
                 items![

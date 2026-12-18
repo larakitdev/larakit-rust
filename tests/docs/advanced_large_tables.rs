@@ -26,7 +26,7 @@ pub mod b01 {
 // docs/advanced/large-tables.md:125
 pub mod b02 {
     // src/admin/posts.rs
-    use larakit::{Choice, Resource, badge, select_filter, text};
+    use larakit::{Choice, Resource, TextColumn, select_filter};
 
     use crate::models::Post;
 
@@ -35,15 +35,11 @@ pub mod b02 {
         Resource::new("posts", "Posts", || Post::query().with(Post::user))
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone())
-                    .sortable(Post::title)
-                    .searchable(Post::title),
-                badge("status", "Status", |p: &Post| p.status.clone()),
+                TextColumn::make(Post::title).sortable().searchable(),
+                TextColumn::make(Post::status).badge(),
                 // Shown, but not sortable or searchable: see Related columns.
-                text("user.name", "Author", |p: &Post| p.user.name.clone()),
-                text("created_at", "Created", |p: &Post| p.created_at.to_string())
-                    .date_time()
-                    .sortable(Post::created_at),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone()).label("Author"),
+                TextColumn::make(Post::created_at).label("Created").date_time().sortable(),
             ])
             .filters([select_filter(
                 "status",
@@ -65,7 +61,7 @@ pub mod b02 {
     }
 }
 
-// docs/advanced/large-tables.md:206
+// docs/advanced/large-tables.md:202
 pub mod b03 {
     // database/migrations/2026_01_02_000000_add_search_to_posts_table.rs
     use laravel::db::Transaction;
@@ -81,7 +77,7 @@ pub mod b03 {
     }
 }
 
-// docs/advanced/large-tables.md:284
+// docs/advanced/large-tables.md:280
 pub mod b04 {
     // src/admin/widgets.rs
     use larakit::{Stat, Widget, stats};

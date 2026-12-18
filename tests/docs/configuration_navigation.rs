@@ -3,7 +3,7 @@
 // docs/configuration/navigation.md:76
 pub mod b01 {
     // src/admin.rs
-    use larakit::{Panel, Resource, text};
+    use larakit::{Panel, Resource, TextColumn};
 
     use crate::models::{Category, Comment, Post, User};
 
@@ -19,14 +19,14 @@ pub mod b01 {
         Resource::new("posts", "Posts", Post::query)
             .icon("file")
             .group("Blog")
-            .columns([text("title", "Title", |p: &Post| p.title.clone())])
+            .columns([TextColumn::make(Post::title)])
     }
 
     pub fn categories() -> Resource<Category> {
         Resource::new("categories", "Categories", Category::query)
             .icon("folder")
             .group("Blog")
-            .columns([text("name", "Name", |c: &Category| c.name.clone())])
+            .columns([TextColumn::make(Category::name)])
     }
 
     pub fn comments() -> Resource<Comment> {
@@ -39,7 +39,7 @@ pub mod b01 {
                     .count()
                     .await
             })
-            .columns([text("body", "Comment", |c: &Comment| c.body.clone())])
+            .columns([TextColumn::make(Comment::body).label("Comment")])
     }
 
     pub fn users() -> Resource<User> {
@@ -47,8 +47,8 @@ pub mod b01 {
             .icon("users")
             .group("Team")
             .columns([
-                text("name", "Name", |u: &User| u.name.clone()),
-                text("email", "Email", |u: &User| u.email.clone()),
+                TextColumn::make(User::name),
+                TextColumn::make(User::email),
             ])
     }
 
@@ -61,7 +61,7 @@ pub mod b01 {
 // docs/configuration/navigation.md:249
 pub mod b02 {
     // src/admin.rs
-    use larakit::{Panel, Resource, text};
+    use larakit::{Panel, Resource, TextColumn};
 
     use crate::models::Post;
 
@@ -71,7 +71,7 @@ pub mod b02 {
             .screen(
                 Resource::new("posts", "Posts", Post::query)
                     .icon("pen")
-                    .columns([text("title", "Title", |p: &Post| p.title.clone())]),
+                    .columns([TextColumn::make(Post::title)]),
             )
     }
 

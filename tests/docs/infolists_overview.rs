@@ -4,8 +4,8 @@
 pub mod b01 {
     // src/admin/posts.rs
     use larakit::{
-        BadgeEntry, BoolEntry, ImageEntry, MarkdownEntry, RepeatableEntry, Resource, TextEntry, badge,
-        section, text,
+        BadgeEntry, BoolEntry, ImageEntry, MarkdownEntry, RepeatableEntry, Resource, TextColumn,
+        TextEntry, section,
     };
 
     use crate::models::Post;
@@ -20,8 +20,8 @@ pub mod b01 {
         })
         .icon("file")
         .columns([
-            text("title", "Title", |p: &Post| p.title.clone()).searchable(Post::title),
-            badge("status", "Status", |p: &Post| p.status.clone()),
+            TextColumn::make(Post::title).searchable(),
+            TextColumn::make(Post::status).badge(),
         ])
         .infolist([
             section(

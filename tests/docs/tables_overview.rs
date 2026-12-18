@@ -3,7 +3,7 @@
 // docs/tables/overview.md:66
 pub mod b01 {
     // src/admin/posts.rs
-    use larakit::{GroupBy, Resource, Tab, badge, contains, text};
+    use larakit::{GroupBy, Resource, Tab, TextColumn, contains};
     use laravel::db;
     use laravel::model::Relation;
 
@@ -14,30 +14,21 @@ pub mod b01 {
         Resource::new("posts", "Posts", || Post::query().with(Post::user))
             .icon("file")
             .columns([
-                text("title", "Title", |p: &Post| p.title.clone())
-                    .sortable(Post::title)
-                    .searchable(Post::title),
-                text("user.name", "Author", |p: &Post| p.user.name.clone())
+                TextColumn::make(Post::title).sortable().searchable(),
+                TextColumn::computed("user.name", |p: &Post| p.user.name.clone())
+                    .label("Author")
                     .sortable_by(|| {
                         db::table("users")
                             .select([User::name])
                             .filter(User::id.eq(Post::user_id))
                     })
                     .searchable_by(|text| Post::user.exists_where(contains(User::name, text))),
-                badge("status", "Status", |p: &Post| p.status.clone())
+                TextColumn::make(Post::status)
+                    .badge()
                     .colors([("draft", "warning"), ("published", "success")]),
-                text("views", "Views", |p: &Post| p.views)
-                    .number(0)
-                    .end()
-                    .sortable(Post::views),
-                text("published_at", "Published", |p: &Post| {
-                    p.published_at.map(|t| t.to_string())
-                })
-                .date()
-                .sortable(Post::published_at),
-                text("created_at", "Created", |p: &Post| p.created_at.to_string())
-                    .date_time()
-                    .hidden(),
+                TextColumn::make(Post::views).number(0).end().sortable(),
+                TextColumn::make(Post::published_at).label("Published").date().sortable(),
+                TextColumn::make(Post::created_at).label("Created").date_time().hidden(),
             ])
             .default_sort("-published_at")
             .per_page([25, 50, 100])

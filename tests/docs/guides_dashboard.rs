@@ -64,7 +64,7 @@ pub mod b02 {
 // docs/guides/dashboard.md:261
 pub mod b03 {
     // src/admin/widgets/latest_posts.rs
-    use larakit::{Widget, badge, list, text};
+    use larakit::{TextColumn, Widget, list};
 
     use crate::models::Post;
 
@@ -72,8 +72,8 @@ pub mod b03 {
     pub fn widget() -> Widget {
         let newest = || Post::query().order_by(Post::created_at.desc());
         let columns = [
-            text("title", "Title", |p: &Post| p.title.clone()),
-            badge("status", "Status", |p: &Post| p.status.clone()),
+            TextColumn::make(Post::title),
+            TextColumn::make(Post::status).badge(),
         ];
         list("latest", "Latest posts", 5, newest, columns)
             .screen("posts")
