@@ -29,10 +29,10 @@ fn check_fields(name: &str, fields: &[Field<()>]) -> Result<(), String> {
         if let Some(children) = &f.repeater {
             for child in children.iter() {
                 let odd = child.choosing.remote.is_some() || child.choosing.creating.is_some();
-                if odd || child.kind == "hidden" || child.file.is_some() {
+                if odd || child.kind == "hidden" {
                     return Err(format!(
-                        "larakit: action {name}: field {} of an action's form can't be remote, create options, be hidden or upload files",
-                        child.key
+                        "larakit: action {name}: field {}.{} of an action's form can't be remote, create options or be hidden",
+                        f.key, child.key
                     ));
                 }
             }

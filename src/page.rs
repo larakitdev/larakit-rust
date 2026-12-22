@@ -388,8 +388,8 @@ impl Page {
                             child.choosing.remote.is_some() || child.choosing.creating.is_some();
                         if odd || child.kind == "hidden" {
                             return Err(format!(
-                                "larakit: page {}: a field of a page's form can't be remote, create options, be hidden or upload files",
-                                self.name
+                                "larakit: page {}: field {}.{} of a page's form can't be remote, create options, be hidden or upload files",
+                                self.name, f.key, child.key
                             ));
                         }
                         installed.check("field", child.kind)?;

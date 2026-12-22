@@ -356,8 +356,70 @@ fn relationship_select_in_a_row_is_refused() {
         .unwrap_err();
     assert_eq!(
         problem,
-        "larakit: field items: topics in a repeater's row can't choose from a relationship"
+        "larakit: field items.topics in a repeater's row can't choose from a relationship"
     );
+}
+
+/// A field of a repeater's row that the form of an action or a page can't hold is named with its repeater.
+#[test]
+fn rows_of_action_and_page_forms_name_the_row_field() {
+    use larakit::action::Action;
+    use larakit::{Choice, Page, hidden_field, nothing, repeater, select_from, text_input};
+
+    let none = |_: app::TopicInput| async { Ok(Choice::new(1, "a")) };
+    let user = || {
+        select_from(
+            "user_id",
+            "User",
+            app::User::query,
+            app::User::name,
+            nothing,
+        )
+    };
+    let rows = || {
+        [
+            ("user_id", user()),
+            (
+                "user_id",
+                user().creating([text_input("name", "Name", nothing)], none),
+            ),
+            ("h", hidden_field("h", nothing)),
+        ]
+    };
+    for (key, row) in rows() {
+        let action = Action::ask(
+            "x",
+            "X",
+            [repeater("items", "", [row], |_: &()| Value::Null)],
+            |_: (), _: app::NoteInput| async { Ok(String::new()) },
+        );
+        let problem = Panel::new("x", "/admin", |_| true)
+            .topbar_action(action)
+            .check()
+            .unwrap_err();
+        assert_eq!(
+            problem,
+            format!(
+                "larakit: action x: field items.{key} of an action's form can't be remote, create options or be hidden"
+            )
+        );
+    }
+    for (key, row) in rows() {
+        let problem = Panel::new("x", "/admin", |_| true)
+            .page(Page::new("made", "Made").form(
+                [repeater("lines", "", [row], |_: &()| Value::Null)],
+                || async { Ok(serde_json::json!({})) },
+                |_: app::FieldsInput| async { Ok(String::new()) },
+            ))
+            .check()
+            .unwrap_err();
+        assert_eq!(
+            problem,
+            format!(
+                "larakit: page made: field lines.{key} of a page's form can't be remote, create options, be hidden or upload files"
+            )
+        );
+    }
 }
 
 /// What someone might do to get more than they were given.

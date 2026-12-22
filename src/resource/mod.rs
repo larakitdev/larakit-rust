@@ -503,7 +503,7 @@ impl<M> Field<M> {
                 }
                 if child.choosing.linked {
                     return Err(format!(
-                        "larakit: field {}: {} in a repeater's row can't choose from a relationship",
+                        "larakit: field {}.{} in a repeater's row can't choose from a relationship",
                         self.key, child.key
                     ));
                 }
