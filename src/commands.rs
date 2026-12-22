@@ -48,6 +48,9 @@ pub(crate) struct MakeUser {
     /// process list, the environment doesn't.
     #[arg(long)]
     password: Option<String>,
+    /// Give the user who has the email a new password, in place of adding someone.
+    #[arg(long)]
+    reset: bool,
 }
 
 fn check_name(name: &str) -> Result<(), String> {
@@ -92,8 +95,13 @@ impl MakeUser {
             );
             return Ok(1);
         };
+        if self.reset && self.name.is_some() {
+            console.error("--reset changes only the password: leave --name out");
+            return Ok(1);
+        }
         let name = match self.name {
             Some(name) => name,
+            None if self.reset => String::new(),
             None => {
                 console
                     .ask("Name")
@@ -110,35 +118,69 @@ impl MakeUser {
                     .await?
             }
         };
+        let (name, email) = (name.trim().to_string(), email.trim().to_string());
+        let named = if self.reset {
+            Ok(())
+        } else {
+            check_name(&name)
+        };
+        if let Err(problem) = named.and_then(|()| check_email(&email)) {
+            console.error(problem);
+            return Ok(1);
+        }
         // Programs that make users, such as larakit install, hand the password over in the environment: unlike a
         // flag, it doesn't show in the process list.
         let from_env = std::env::var(USER_PASSWORD_ENV)
             .ok()
             .filter(|v| !v.is_empty());
-        let password = match self.password.or(from_env) {
+        let given = self.password.or(from_env);
+        let owner = auth.owner(&email).await?;
+        let mut reset = self.reset;
+        if reset && owner.is_none() {
+            console.error(format!("no account uses {email}"));
+            return Ok(1);
+        }
+        if let Some(owner) = owner.filter(|_| !reset) {
+            // Someone who types the password can still choose; a program that passed it gets the error.
+            if given.is_none() {
+                reset = console
+                    .confirm(format!(
+                        "{email} has an account already. Give it a new password?"
+                    ))
+                    .default(false)
+                    .await?;
+            }
+            if !reset {
+                console.info("To give that account a new password, run larakit:user --reset.");
+                // The id lets larakit install make that account the first super admin.
+                console.error(format!(
+                    "another account uses {email}. Their id is {owner}."
+                ));
+                return Ok(1);
+            }
+        }
+        let password = match given {
             Some(password) => password,
             None => {
                 console
-                    .password("Password")
+                    .password(if reset { "New password" } else { "Password" })
                     .validate(|v: &String| check_password(v))
                     .await?
             }
         };
-        let (name, email) = (name.trim().to_string(), email.trim().to_string());
-        let problem = check_name(&name)
-            .and_then(|()| check_email(&email))
-            .and_then(|()| check_password(&password));
-        if let Err(problem) = problem {
+        if let Err(problem) = check_password(&password) {
             console.error(problem);
             return Ok(1);
         }
-        // The id lets larakit install make that account the first super admin.
-        if let Some(owner) = auth.owner(&email).await? {
-            console.error(format!("another account uses {email}. Their id is {owner}."));
-            return Ok(1);
+        let login = setup.login.clone().unwrap_or_default();
+        if let Some(owner) = owner.filter(|_| reset) {
+            auth.set_password(owner, &password).await?;
+            console.success(format!(
+                "{email} has a new password and can sign in at {login}. Their id is {owner}."
+            ));
+            return Ok(0);
         }
         let id = auth.create(&name, &email, &password).await?;
-        let login = setup.login.clone().unwrap_or_default();
         console.success(format!("{email} can sign in at {login}. Their id is {id}."));
         if setup.roles {
             console.info(format!(
@@ -456,16 +498,30 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
     {
         return out;
     }
+    // A password written to the table by hand, not hashed, never matches at sign-in.
+    let (plain, ids) = auth.unhashed().await.unwrap_or_default();
+    if plain > 0 {
+        let mut ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
+        if plain > ids.len() as u64 {
+            ids.push("...".into());
+        }
+        out.push(Finding::Warning(format!(
+            "{} can't sign in, as their password isn't hashed (id {}). Give them a new one with larakit:user --reset.",
+            plural(plain, "person", "people"),
+            ids.join(", ")
+        )));
+    }
     match auth.count().await {
         Err(e) => out.push(Finding::Problem(format!("The users can't be read: {e}"))),
         Ok(0) => out.push(Finding::Warning(
             "Nobody can sign in yet. Add someone with larakit:user.".into(),
         )),
-        Ok(n) => out.push(Finding::Ok(format!(
+        Ok(n) if n > plain => out.push(Finding::Ok(format!(
             "{} can sign in at {}.",
-            plural(n, "person", "people"),
+            plural(n - plain, "person", "people"),
             setup.login.clone().unwrap_or_default()
         ))),
+        Ok(_) => {}
     }
     if auth.no_reset {
         return out;

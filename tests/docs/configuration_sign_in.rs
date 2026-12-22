@@ -21,7 +21,7 @@ pub mod b01 {
     }
 }
 
-// docs/configuration/sign-in.md:224
+// docs/configuration/sign-in.md:229
 pub mod b02 {
     // src/admin.rs
     use larakit::Panel;
@@ -50,7 +50,7 @@ pub mod b02 {
     }
 }
 
-// docs/configuration/sign-in.md:295
+// docs/configuration/sign-in.md:300
 pub mod b03 {
     // src/admin.rs
     use larakit::{Panel, Visitor};

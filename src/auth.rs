@@ -78,8 +78,13 @@ trait Users: Send + Sync {
         email: String,
         password: String,
     ) -> BoxFuture<laravel::Result<i64>>;
+    /// Gives the user with this id a new password, hashed, which ends the sessions they have.
+    fn set_password(&self, id: i64, password: String) -> BoxFuture<laravel::Result<()>>;
     /// How many users there are.
     fn count(&self) -> BoxFuture<laravel::Result<u64>>;
+    /// How many users have a password that isn't a hash, so that nobody can sign in with it, and
+    /// the ids of the first of them.
+    fn unhashed(&self) -> BoxFuture<laravel::Result<(u64, Vec<i64>)>>;
     /// The table of the users.
     fn table(&self) -> &'static str;
     /// The type of the users.
@@ -286,8 +291,41 @@ where
         })
     }
 
+    fn set_password(&self, id: i64, password: String) -> BoxFuture<laravel::Result<()>> {
+        Box::pin(async move {
+            let hashed = laravel::hash::make(&password).await?;
+            let mut row = Values::new().set("password", hashed.into_string());
+            if let Some(stamp) = &U::META.updated_at {
+                row = row.set(stamp.name, laravel::time::Timestamp::now());
+            }
+            connection_of::<U>()?
+                .table(U::META.table)
+                .filter(db::col(U::META.key.name()).eq(id))
+                .update(row)
+                .await?;
+            Ok(())
+        })
+    }
+
     fn count(&self) -> BoxFuture<laravel::Result<u64>> {
         Box::pin(async move { connection_of::<U>()?.table(U::META.table).count().await })
+    }
+
+    fn unhashed(&self) -> BoxFuture<laravel::Result<(u64, Vec<i64>)>> {
+        Box::pin(async move {
+            // Every hash the framework reads is bcrypt's. An empty password is that of someone
+            // who signs in another way.
+            let plain = connection_of::<U>()?
+                .table(U::META.table)
+                .filter(db::col("password").ne(""))
+                .filter(!db::col("password").like("$2%"));
+            let n = plain.clone().count().await?;
+            if n == 0 {
+                return Ok((0, Vec::new()));
+            }
+            let key = U::META.key.name();
+            Ok((n, plain.order_by(key).limit(3).pluck::<i64>(key).await?))
+        })
     }
 
     fn table(&self) -> &'static str {
@@ -545,6 +583,16 @@ impl AuthPages {
                 password.to_string(),
             )
             .await
+    }
+
+    /// Gives the user with this id a new password.
+    pub(crate) async fn set_password(&self, id: i64, password: &str) -> laravel::Result<()> {
+        self.users.set_password(id, password.to_string()).await
+    }
+
+    /// How many users have a password that isn't a hash, and the ids of the first of them.
+    pub(crate) async fn unhashed(&self) -> laravel::Result<(u64, Vec<i64>)> {
+        self.users.unhashed().await
     }
 
     /// How many users there are.

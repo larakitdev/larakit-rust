@@ -3972,6 +3972,120 @@ async fn make_user_checks_the_answers(app: Application) {
     }
 }
 
+#[laravel::test(app = with_auth)]
+async fn make_user_offers_a_new_password_when_the_email_is_taken(app: Application) {
+    seed_members().await;
+    app.command("larakit:user")
+        .expects_question("Name", "Ada")
+        .expects_question("Email", "ada@example.com")
+        .expects_confirmation(
+            "ada@example.com has an account already. Give it a new password?",
+            true,
+        )
+        .expects_password("New password", "new-password")
+        .await
+        .assert_successful()
+        .assert_error_output_contains(
+            "ada@example.com has a new password and can sign in at /admin/login. Their id is 1.",
+        );
+    app.post("/admin/api/auth/login")
+        .json(serde_json::json!({ "email": "ada@example.com", "password": "new-password" }))
+        .await
+        .assert_status(200);
+    app.command("larakit:user")
+        .expects_question("Name", "Bob")
+        .expects_question("Email", "bob@example.com")
+        .expects_confirmation(
+            "bob@example.com has an account already. Give it a new password?",
+            false,
+        )
+        .await
+        .assert_failed()
+        .assert_error_output_contains("another account uses bob@example.com. Their id is 2.");
+}
+
+#[laravel::test(app = with_auth)]
+async fn reset_user(app: Application) {
+    seed_members().await;
+    let login = async |password: &str| {
+        app.post("/admin/api/auth/login")
+            .json(serde_json::json!({ "email": "ada@example.com", "password": password }))
+            .await
+    };
+    let signed = login("password").await;
+    signed.assert_status(200);
+    app.command("larakit:user --reset --email ada@example.com --password new-password")
+        .await
+        .assert_successful()
+        .assert_error_output_contains(
+            "ada@example.com has a new password and can sign in at /admin/login. Their id is 1.",
+        );
+    // Whoever was signed in with the old password no longer is.
+    app.get("/admin/api/panel")
+        .with_cookies_from(&signed)
+        .await
+        .assert_status(401);
+    login("password").await.assert_status(422);
+    let signed = login("new-password").await;
+    signed.assert_status(200);
+    app.get("/admin/api/panel")
+        .with_cookies_from(&signed)
+        .await
+        .assert_json_path("user.name", "Ada");
+}
+
+#[laravel::test(app = with_auth)]
+async fn reset_user_checks_the_answers(app: Application) {
+    seed_members().await;
+    for (line, problem) in [
+        (
+            "--email cy@example.com --password long-enough",
+            "no account uses cy@example.com",
+        ),
+        (
+            "--email ada@example.com --password short",
+            "at least 8 characters",
+        ),
+        (
+            "--name Eve --email ada@example.com --password long-enough",
+            "leave --name out",
+        ),
+    ] {
+        app.command(&format!("larakit:user --reset {line}"))
+            .await
+            .assert_failed()
+            .assert_error_output_contains(problem);
+    }
+}
+
+#[laravel::test(app = with_auth)]
+async fn doctor_finds_passwords_that_are_not_hashed(app: Application) {
+    const WARNING: &str = "can't sign in, as their password isn't hashed";
+    seed_members().await;
+    app.command("larakit:doctor")
+        .await
+        .assert_error_output_missing(WARNING);
+    // An empty password is that of someone who signs in another way.
+    for (email, password) in [("ada@example.com", "password"), ("bob@example.com", "")] {
+        laravel::db::table("members")
+            .filter(laravel::db::col("email").eq(email))
+            .update(laravel::db::Values::new().set("password", password))
+            .await
+            .unwrap();
+    }
+    app.command("larakit:doctor")
+        .await
+        .assert_error_output_contains(&format!("1 person {WARNING} (id 1)."))
+        .assert_error_output_contains("1 person can sign in at /admin/login.");
+    app.command("larakit:user --reset --email ada@example.com --password new-password")
+        .await
+        .assert_successful();
+    app.command("larakit:doctor")
+        .await
+        .assert_error_output_missing(WARNING)
+        .assert_error_output_contains("2 people can sign in at /admin/login.");
+}
+
 #[laravel::test(app = create)]
 async fn make_user_needs_auth(app: Application) {
     app.command("larakit:user --name Di --email di@example.com --password long-enough")
