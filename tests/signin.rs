@@ -308,3 +308,25 @@ async fn the_default_sign_in_needs_only_the_user_model(app: Application) {
         .await
         .assert_status(200);
 }
+
+/// Someone with an IPv6 /64 network has more addresses than anyone could count: they are one for the limits.
+#[laravel::test(app = pages_app)]
+async fn the_sign_in_limit_counts_an_ipv6_network_once(app: Application) {
+    seed_members().await;
+    let sign_in = |ip: &str, password: &str| {
+        app.post("/admin/api/auth/login")
+            .with_ip(ip.parse::<std::net::IpAddr>().unwrap())
+            .json(serde_json::json!({"email": "ada@example.com", "password": password}))
+    };
+    for i in 1..=5 {
+        sign_in(&format!("2001:db8:1:2::{i}"), "guess")
+            .await
+            .assert_status(422);
+    }
+    sign_in("2001:db8:1:2:8000::9", "password")
+        .await
+        .assert_status(429);
+    sign_in("2001:db8:1:3::1", "password")
+        .await
+        .assert_status(200);
+}

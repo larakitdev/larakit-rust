@@ -1,6 +1,6 @@
 [package]
 name = "larakit"
-version = "0.6.3"
+version = "0.6.4"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -16,8 +16,8 @@ include = ["src/**", "locales/**", "migrations/**", "build.rs", "README.md", "LI
 cargo-args = ["--features", "laravel-rust/database-sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.4", default-features = false, features = ["database", "inertia"] }
-laravel_http = { package = "laravel-rust-http", version = "0.4", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.5", default-features = false, features = ["database", "inertia"] }
+laravel_http = { package = "laravel-rust-http", version = "0.5", default-features = false, features = ["database"] }
 # The Inertia crate laravel-rust renders with, only to tell whether the application's error page drew an error.
 inertia_core = { package = "inertia-laravel-rust", version = "0.1.2", default-features = false, features = ["axum"] }
 serde = { version = "1", features = ["derive"] }
@@ -28,7 +28,7 @@ tokio = { version = "1", default-features = false, features = ["rt"] }
 ammonia = "4"
 
 [dev-dependencies]
-laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql", "minijinja"] }
+laravel-rust = { version = "0.5", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql", "minijinja"] }
 brotli-decompressor = "5"
 boon = "0.6.1"
 

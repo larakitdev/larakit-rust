@@ -789,8 +789,12 @@ impl AuthPages {
         if input.password.as_deref().unwrap_or_default().is_empty() {
             return Err(invalid("password", words.say("auth.passwordRequired", &[])));
         }
-        // Five tries a minute for an email from one address, so nobody can guess a password.
-        let key = format!("larakit:login:{}|{}", email.to_lowercase(), request.ip());
+        // Five tries a minute for an email from one IPv4 address or IPv6 /64 network, so nobody can guess a password.
+        let key = format!(
+            "larakit:login:{}|{}",
+            email.to_lowercase(),
+            request.ip_network()
+        );
         if let Err(wait) = rate_limit::check(&key, TRIES).await? {
             return Ok(too_many(&words, "email", &wait));
         }
@@ -853,7 +857,7 @@ impl AuthPages {
             return Err(invalid("email", words.say("auth.emailInvalid", &[])));
         }
         if let Err(wait) =
-            rate_limit::attempt(&format!("larakit:forgot:{}", request.ip()), TRIES).await?
+            rate_limit::attempt(&format!("larakit:forgot:{}", request.ip_network()), TRIES).await?
         {
             return Ok(too_many(&words, "email", &wait));
         }
