@@ -204,6 +204,7 @@ pub const LAYOUT_PARTS: [&str; 24] = [
 impl Middleware for Guard {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let mut request = permission::log_in(request).await;
+        form::clean_nul(&mut request);
         let (_, _, _, messages) = self.locale.resolve(Some(&request));
         request
             .extensions_mut()

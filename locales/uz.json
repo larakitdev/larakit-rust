@@ -195,6 +195,7 @@
   "server.tenYears": "Bu 10 yildan ortiq.",
   "server.notSize": "Bu o'lchamlardan biri emas.",
   "server.notSortable": "Bu ustunni saralab bo'lmaydi.",
+  "server.taken": "Bu qiymat allaqachon ishlatilgan.",
   "server.changed": "Bu yozuvni boshqa kishi o'zgartirdi.",
   "server.notFile": "Bu fayl emas.",
   "server.tooManyFiles": "Fayllar juda ko'p.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Parolingiz o‘zgartirildi.",
   "auth.showPassword": "Parolni ko‘rsatish",
   "auth.hidePassword": "Parolni yashirish",
+  "page.offline": "Serverga ulanib bo‘lmadi. Aloqani tekshirib, qaytadan urinib ko‘ring.",
   "page.serverError": "Serverda xatolik yuz berdi. Qaytadan urinib ko‘ring.",
   "page.sessionExpired": "Seansingiz muddati tugadi. Sahifani qayta yuklab, yana urinib ko‘ring."
 }

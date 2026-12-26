@@ -195,6 +195,7 @@
   "server.tenYears": "超过了 10 年。",
   "server.notSize": "这不是可选的尺寸之一。",
   "server.notSortable": "此列无法排序。",
+  "server.taken": "该值已被使用。",
   "server.changed": "其他人已更改此记录。",
   "server.notFile": "这不是文件。",
   "server.tooManyFiles": "文件太多。",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "密码已修改。",
   "auth.showPassword": "显示密码",
   "auth.hidePassword": "隐藏密码",
+  "page.offline": "无法连接到服务器。请检查网络连接后重试。",
   "page.serverError": "服务器出了点问题。请重试。",
   "page.sessionExpired": "您的会话已过期。请重新加载页面后再试。"
 }

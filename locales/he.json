@@ -195,6 +195,7 @@
   "server.tenYears": "זה יותר מ-10 שנים.",
   "server.notSize": "זה אינו אחד מהגדלים.",
   "server.notSortable": "לא ניתן למיין עמודה זו.",
+  "server.taken": "הערך הזה כבר בשימוש.",
   "server.changed": "מישהו אחר שינה רשומה זו.",
   "server.notFile": "זה אינו קובץ.",
   "server.tooManyFiles": "יש יותר מדי קבצים.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "הסיסמה שלכם שונתה.",
   "auth.showPassword": "הצגת הסיסמה",
   "auth.hidePassword": "הסתרת הסיסמה",
+  "page.offline": "לא ניתן להגיע לשרת. בדקו את החיבור ונסו שוב.",
   "page.serverError": "משהו השתבש בשרת. נסו שוב.",
   "page.sessionExpired": "פג תוקף ההפעלה שלך. טענו מחדש את הדף ונסו שוב."
 }

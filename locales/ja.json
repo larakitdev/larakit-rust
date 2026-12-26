@@ -195,6 +195,7 @@
   "server.tenYears": "10年を超えています。",
   "server.notSize": "選択できるサイズではありません。",
   "server.notSortable": "この列は並べ替えできません。",
+  "server.taken": "この値はすでに使用されています。",
   "server.changed": "このレコードは他のユーザーによって変更されました。",
   "server.notFile": "ファイルではありません。",
   "server.tooManyFiles": "ファイルが多すぎます。",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "パスワードを変更しました。",
   "auth.showPassword": "パスワードを表示",
   "auth.hidePassword": "パスワードを非表示",
+  "page.offline": "サーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
   "page.serverError": "サーバーで問題が発生しました。もう一度お試しください。",
   "page.sessionExpired": "セッションの有効期限が切れました。ページを再読み込みして、もう一度お試しください。"
 }

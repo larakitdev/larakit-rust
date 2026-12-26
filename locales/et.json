@@ -195,6 +195,7 @@
   "server.tenYears": "See on üle 10 aasta.",
   "server.notSize": "See pole üks suurustest.",
   "server.notSortable": "Seda veergu ei saa sortida.",
+  "server.taken": "See väärtus on juba kasutusel.",
   "server.changed": "Keegi teine muutis seda kirjet.",
   "server.notFile": "See pole fail.",
   "server.tooManyFiles": "Liiga palju faile.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Sinu parool on muudetud.",
   "auth.showPassword": "Näita parooli",
   "auth.hidePassword": "Peida parool",
+  "page.offline": "Serveriga ei saanud ühendust. Kontrollige ühendust ja proovige uuesti.",
   "page.serverError": "Serveris läks midagi valesti. Proovige uuesti.",
   "page.sessionExpired": "Teie seanss on aegunud. Laadige leht uuesti ja proovige uuesti."
 }

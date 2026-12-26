@@ -195,6 +195,7 @@
   "server.tenYears": "Això és més de 10 anys.",
   "server.notSize": "Això no és cap de les mides.",
   "server.notSortable": "Aquesta columna no es pot ordenar.",
+  "server.taken": "Aquest valor ja està en ús.",
   "server.changed": "Una altra persona ha canviat aquest registre.",
   "server.notFile": "Això no és un fitxer.",
   "server.tooManyFiles": "Són massa fitxers.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "La contrasenya s'ha canviat.",
   "auth.showPassword": "Mostra la contrasenya",
   "auth.hidePassword": "Amaga la contrasenya",
+  "page.offline": "No s'ha pogut contactar amb el servidor. Comproveu la connexió i torneu-ho a provar.",
   "page.serverError": "Alguna cosa ha anat malament al servidor. Torneu-ho a provar.",
   "page.sessionExpired": "La vostra sessió ha caducat. Torneu a carregar la pàgina i proveu-ho de nou."
 }

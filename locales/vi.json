@@ -195,6 +195,7 @@
   "server.tenYears": "Khoảng này dài hơn 10 năm.",
   "server.notSize": "Đây không phải là một trong các kích thước.",
   "server.notSortable": "Không thể sắp xếp cột này.",
+  "server.taken": "Giá trị này đã được sử dụng.",
   "server.changed": "Người khác đã thay đổi bản ghi này.",
   "server.notFile": "Đây không phải là tệp.",
   "server.tooManyFiles": "Có quá nhiều tệp.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Mật khẩu của bạn đã được đổi.",
   "auth.showPassword": "Hiện mật khẩu",
   "auth.hidePassword": "Ẩn mật khẩu",
+  "page.offline": "Không thể kết nối tới máy chủ. Hãy kiểm tra kết nối và thử lại.",
   "page.serverError": "Đã xảy ra lỗi trên máy chủ. Vui lòng thử lại.",
   "page.sessionExpired": "Phiên của bạn đã hết hạn. Hãy tải lại trang và thử lại."
 }

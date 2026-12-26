@@ -195,6 +195,7 @@
   "server.tenYears": "Dit is meer dan 10 jaar.",
   "server.notSize": "Dit is geen van de formaten.",
   "server.notSortable": "Deze kolom kan niet worden gesorteerd.",
+  "server.taken": "Deze waarde is al in gebruik.",
   "server.changed": "Iemand anders heeft dit record gewijzigd.",
   "server.notFile": "Dit is geen bestand.",
   "server.tooManyFiles": "Dit zijn te veel bestanden.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Je wachtwoord is gewijzigd.",
   "auth.showPassword": "Wachtwoord tonen",
   "auth.hidePassword": "Wachtwoord verbergen",
+  "page.offline": "De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
   "page.serverError": "Er is iets misgegaan op de server. Probeer het opnieuw.",
   "page.sessionExpired": "Je sessie is verlopen. Laad de pagina opnieuw en probeer het nog eens."
 }

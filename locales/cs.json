@@ -195,6 +195,7 @@
   "server.tenYears": "To je více než 10 let.",
   "server.notSize": "Toto není jedna z velikostí.",
   "server.notSortable": "Tento sloupec nelze řadit.",
+  "server.taken": "Tato hodnota se již používá.",
   "server.changed": "Tento záznam změnil někdo jiný.",
   "server.notFile": "Toto není soubor.",
   "server.tooManyFiles": "Souborů je příliš mnoho.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Heslo bylo změněno.",
   "auth.showPassword": "Zobrazit heslo",
   "auth.hidePassword": "Skrýt heslo",
+  "page.offline": "Server není dostupný. Zkontrolujte připojení a zkuste to znovu.",
   "page.serverError": "Na serveru se něco pokazilo. Zkuste to prosím znovu.",
   "page.sessionExpired": "Vaše relace vypršela. Načtěte stránku znovu a zkuste to znovu."
 }

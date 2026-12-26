@@ -195,6 +195,7 @@
   "server.tenYears": "Higit ito sa 10 taon.",
   "server.notSize": "Hindi ito isa sa mga laki.",
   "server.notSortable": "Hindi maaaring pagsunud-sunurin ang column na ito.",
+  "server.taken": "Ginagamit na ang halagang ito.",
   "server.changed": "May ibang taong nagbago sa rekord na ito.",
   "server.notFile": "Hindi ito file.",
   "server.tooManyFiles": "Masyadong marami ang mga file.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Napalitan na ang iyong password.",
   "auth.showPassword": "Ipakita ang password",
   "auth.hidePassword": "Itago ang password",
+  "page.offline": "Hindi maabot ang server. Suriin ang iyong koneksyon at subukang muli.",
   "page.serverError": "May nagkaproblema sa server. Pakisubukang muli.",
   "page.sessionExpired": "Nag-expire na ang iyong session. I-reload ang pahina at subukang muli."
 }

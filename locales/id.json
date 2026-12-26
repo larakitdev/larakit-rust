@@ -195,6 +195,7 @@
   "server.tenYears": "Ini lebih dari 10 tahun.",
   "server.notSize": "Ini bukan salah satu ukuran.",
   "server.notSortable": "Kolom ini tidak dapat diurutkan.",
+  "server.taken": "Nilai ini sudah digunakan.",
   "server.changed": "Orang lain telah mengubah data ini.",
   "server.notFile": "Ini bukan file.",
   "server.tooManyFiles": "File-nya terlalu banyak.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Kata sandi Anda telah diubah.",
   "auth.showPassword": "Tampilkan kata sandi",
   "auth.hidePassword": "Sembunyikan kata sandi",
+  "page.offline": "Server tidak dapat dijangkau. Periksa koneksi Anda dan coba lagi.",
   "page.serverError": "Terjadi kesalahan di server. Silakan coba lagi.",
   "page.sessionExpired": "Sesi Anda telah berakhir. Muat ulang halaman dan coba lagi."
 }

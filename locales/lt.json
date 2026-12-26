@@ -195,6 +195,7 @@
   "server.tenYears": "Tai daugiau nei 10 metų.",
   "server.notSize": "Tai nėra vienas iš dydžių.",
   "server.notSortable": "Šio stulpelio negalima rikiuoti.",
+  "server.taken": "Ši reikšmė jau naudojama.",
   "server.changed": "Kažkas kitas pakeitė šį įrašą.",
   "server.notFile": "Tai ne failas.",
   "server.tooManyFiles": "Per daug failų.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Slaptažodis pakeistas.",
   "auth.showPassword": "Rodyti slaptažodį",
   "auth.hidePassword": "Slėpti slaptažodį",
+  "page.offline": "Nepavyko pasiekti serverio. Patikrinkite ryšį ir bandykite dar kartą.",
   "page.serverError": "Serveryje įvyko klaida. Bandykite dar kartą.",
   "page.sessionExpired": "Jūsų sesija baigėsi. Iš naujo įkelkite puslapį ir bandykite dar kartą."
 }

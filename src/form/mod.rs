@@ -16,7 +16,7 @@ pub use field::{
     markdown_editor, one_time_code, radio, repeater, slider, tags_input, time_picker, toggle,
     toggle_buttons,
 };
-pub(crate) use guard::{guard, is_json};
+pub(crate) use guard::{clean_nul, guard, is_json, without_nul};
 pub use layout::{Group, Item, callout, fieldset, grid, section, step, tab, tabs, wizard};
 pub(crate) use layout::{GroupParts, Place, check, layout};
 

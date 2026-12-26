@@ -195,6 +195,7 @@
   "server.tenYears": "Isto é mais de 10 anos.",
   "server.notSize": "Isto não é um dos tamanhos.",
   "server.notSortable": "Esta coluna não pode ser ordenada.",
+  "server.taken": "Este valor já está em uso.",
   "server.changed": "Outra pessoa alterou este registro.",
   "server.notFile": "Isto não é um arquivo.",
   "server.tooManyFiles": "São arquivos demais.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Sua senha foi alterada.",
   "auth.showPassword": "Mostrar senha",
   "auth.hidePassword": "Ocultar senha",
+  "page.offline": "Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.",
   "page.serverError": "Algo deu errado no servidor. Tente novamente.",
   "page.sessionExpired": "Sua sessão expirou. Recarregue a página e tente novamente."
 }

@@ -195,6 +195,7 @@
   "server.tenYears": "Tämä on yli 10 vuotta.",
   "server.notSize": "Tämä ei ole yksi kooista.",
   "server.notSortable": "Tätä saraketta ei voi lajitella.",
+  "server.taken": "Tämä arvo on jo käytössä.",
   "server.changed": "Joku muu muutti tätä tietuetta.",
   "server.notFile": "Tämä ei ole tiedosto.",
   "server.tooManyFiles": "Liikaa tiedostoja.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Salasanasi on vaihdettu.",
   "auth.showPassword": "Näytä salasana",
   "auth.hidePassword": "Piilota salasana",
+  "page.offline": "Palvelimeen ei saatu yhteyttä. Tarkista yhteytesi ja yritä uudelleen.",
   "page.serverError": "Palvelimella tapahtui virhe. Yritä uudelleen.",
   "page.sessionExpired": "Istuntosi on vanhentunut. Lataa sivu uudelleen ja yritä uudelleen."
 }

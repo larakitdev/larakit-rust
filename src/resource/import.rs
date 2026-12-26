@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Arc;
 
+use laravel::db::{self, DatabaseError};
 use laravel::http::{IntoResponse, Json, Request, Response, UploadedFile};
 use laravel::model::Model;
 use laravel::validation::InvalidInput;
@@ -9,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::Resource;
 use crate::action::BoxFuture;
+use crate::words::{self, Words};
 
 const MAX_IMPORT_ROWS: usize = 5000;
 const MAX_IMPORT_BYTES: u64 = 10 * 1024 * 1024;
@@ -181,6 +183,7 @@ impl<M: Model> Resource<M> {
             return Err(laravel::abort(403));
         }
 
+        let words = words::of(&request);
         let upload: ImportUpload = request.validate().await?;
         if upload.file.size() > MAX_IMPORT_BYTES {
             return Err(InvalidInput::new()
@@ -193,6 +196,9 @@ impl<M: Model> Resource<M> {
             })?;
         let text = String::from_utf8(bytes)
             .map_err(|_| InvalidInput::new().with("file", "The CSV file must be valid UTF-8."))?;
+
+        // No database keeps a NUL in a text, and PostgreSQL refuses it.
+        let text = text.replace('\0', "");
 
         let mut rows = parse_csv(&text).map_err(|msg| InvalidInput::new().with("file", msg))?;
         if rows.is_empty() {
@@ -262,7 +268,7 @@ impl<M: Model> Resource<M> {
                     failed += 1;
                     errors.push(json!({
                         "row": row_num,
-                        "message": err.to_string(),
+                        "message": row_message(&words, err),
                     }));
                 }
             }
@@ -275,4 +281,17 @@ impl<M: Model> Resource<M> {
         }))
         .into_response())
     }
+}
+
+/// What a row that was not imported says. The database's own words, with its tables, are not for the visitor, so they
+/// go to the log.
+fn row_message(words: &Words, error: laravel::Error) -> String {
+    if error.downcast_ref::<DatabaseError>().is_none() {
+        return error.to_string();
+    }
+    if db::is_unique_violation(&error) {
+        return words.say("server.taken", &[]);
+    }
+    laravel::report(error);
+    words.say("page.wentWrong", &[])
 }

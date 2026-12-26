@@ -195,6 +195,7 @@
   "server.tenYears": "Das sind mehr als 10 Jahre.",
   "server.notSize": "Das ist keine der Größen.",
   "server.notSortable": "Diese Spalte kann nicht sortiert werden.",
+  "server.taken": "Dieser Wert wird bereits verwendet.",
   "server.changed": "Jemand anderes hat diesen Datensatz geändert.",
   "server.notFile": "Das ist keine Datei.",
   "server.tooManyFiles": "Das sind zu viele Dateien.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Ihr Passwort wurde geändert.",
   "auth.showPassword": "Passwort anzeigen",
   "auth.hidePassword": "Passwort verbergen",
+  "page.offline": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   "page.serverError": "Auf dem Server ist etwas schiefgelaufen. Bitte versuchen Sie es erneut.",
   "page.sessionExpired": "Ihre Sitzung ist abgelaufen. Laden Sie die Seite neu und versuchen Sie es erneut."
 }

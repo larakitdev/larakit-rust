@@ -195,6 +195,7 @@
   "server.tenYears": "Det här är mer än 10 år.",
   "server.notSize": "Det här är inte en av storlekarna.",
   "server.notSortable": "Den här kolumnen kan inte sorteras.",
+  "server.taken": "Det här värdet används redan.",
   "server.changed": "Någon annan har ändrat den här posten.",
   "server.notFile": "Det här är inte en fil.",
   "server.tooManyFiles": "Det är för många filer.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Ditt lösenord har ändrats.",
   "auth.showPassword": "Visa lösenord",
   "auth.hidePassword": "Dölj lösenord",
+  "page.offline": "Det gick inte att nå servern. Kontrollera anslutningen och försök igen.",
   "page.serverError": "Något gick fel på servern. Försök igen.",
   "page.sessionExpired": "Din session har gått ut. Ladda om sidan och försök igen."
 }

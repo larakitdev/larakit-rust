@@ -195,6 +195,7 @@
   "server.tenYears": "Dette er mere end 10 år.",
   "server.notSize": "Dette er ikke en af størrelserne.",
   "server.notSortable": "Denne kolonne kan ikke sorteres.",
+  "server.taken": "Denne værdi er allerede i brug.",
   "server.changed": "En anden har ændret denne række.",
   "server.notFile": "Dette er ikke en fil.",
   "server.tooManyFiles": "Det er for mange filer.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Din adgangskode er ændret.",
   "auth.showPassword": "Vis adgangskode",
   "auth.hidePassword": "Skjul adgangskode",
+  "page.offline": "Serveren kunne ikke nås. Tjek din forbindelse, og prøv igen.",
   "page.serverError": "Noget gik galt på serveren. Prøv igen.",
   "page.sessionExpired": "Din session er udløbet. Genindlæs siden, og prøv igen."
 }

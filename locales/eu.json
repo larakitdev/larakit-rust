@@ -195,6 +195,7 @@
   "server.tenYears": "Hau 10 urte baino gehiago da.",
   "server.notSize": "Hau ez da tamainetako bat.",
   "server.notSortable": "Zutabe hau ezin da ordenatu.",
+  "server.taken": "Balio hori dagoeneko erabiltzen ari da.",
   "server.changed": "Beste norbaitek aldatu du erregistro hau.",
   "server.notFile": "Hau ez da fitxategi bat.",
   "server.tooManyFiles": "Fitxategi gehiegi dira.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Zure pasahitza aldatu da.",
   "auth.showPassword": "Erakutsi pasahitza",
   "auth.hidePassword": "Ezkutatu pasahitza",
+  "page.offline": "Ezin izan da zerbitzariarekin konektatu. Egiaztatu konexioa eta saiatu berriro.",
   "page.serverError": "Zerbaitek huts egin du zerbitzarian. Saiatu berriro.",
   "page.sessionExpired": "Saioa iraungi da. Kargatu berriro orria eta saiatu berriro."
 }

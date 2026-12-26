@@ -195,6 +195,7 @@
   "server.tenYears": "Ovo je više od 10 godina.",
   "server.notSize": "Ovo nije jedna od veličina.",
   "server.notSortable": "Ovaj se stupac ne može razvrstati.",
+  "server.taken": "Ova se vrijednost već koristi.",
   "server.changed": "Netko drugi je promijenio ovaj zapis.",
   "server.notFile": "Ovo nije datoteka.",
   "server.tooManyFiles": "Previše je datoteka.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Lozinka je promijenjena.",
   "auth.showPassword": "Prikaži lozinku",
   "auth.hidePassword": "Sakrij lozinku",
+  "page.offline": "Poslužitelj nije dostupan. Provjerite vezu i pokušajte ponovno.",
   "page.serverError": "Nešto je pošlo po zlu na poslužitelju. Pokušajte ponovno.",
   "page.sessionExpired": "Vaša je sesija istekla. Ponovno učitajte stranicu i pokušajte ponovno."
 }

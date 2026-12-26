@@ -671,7 +671,9 @@ impl Middleware for Speak {
         request
             .extensions_mut()
             .insert(Words(Some(Arc::new(messages))));
-        Ok(next.run(Request::from_http(request)).await)
+        let mut request = Request::from_http(request);
+        crate::form::clean_nul(&mut request);
+        Ok(next.run(request).await)
     }
 }
 

@@ -195,6 +195,7 @@
   "server.tenYears": "Tas ir vairāk nekā 10 gadi.",
   "server.notSize": "Tas nav neviens no izmēriem.",
   "server.notSortable": "Šo kolonnu nevar kārtot.",
+  "server.taken": "Šī vērtība jau tiek izmantota.",
   "server.changed": "Kāds cits mainīja šo ierakstu.",
   "server.notFile": "Tas nav fails.",
   "server.tooManyFiles": "Pārāk daudz failu.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Parole ir nomainīta.",
   "auth.showPassword": "Rādīt paroli",
   "auth.hidePassword": "Slēpt paroli",
+  "page.offline": "Neizdevās sasniegt serveri. Pārbaudiet savienojumu un mēģiniet vēlreiz.",
   "page.serverError": "Serverī radās kļūda. Lūdzu, mēģiniet vēlreiz.",
   "page.sessionExpired": "Jūsu sesija ir beigusies. Pārlādējiet lapu un mēģiniet vēlreiz."
 }

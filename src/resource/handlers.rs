@@ -20,7 +20,8 @@ struct List {
 
 fn pairs(request: &Request) -> impl Iterator<Item = (String, String)> {
     let query = request.uri().query().unwrap_or("").to_owned();
-    let pairs: Vec<_> = form_urlencoded::parse(query.as_bytes())
+    // A search or a filter with a NUL finds nothing, and PostgreSQL refuses it.
+    let pairs: Vec<_> = form_urlencoded::parse(query.replace("%00", "").as_bytes())
         .into_owned()
         .collect();
     pairs.into_iter()
@@ -571,7 +572,7 @@ impl<M: Model> Resource<M> {
         let (request, visitor) = twice(request);
         let make = create(request).await?;
         // The record and what it links to are written together or not at all.
-        let m = connection::<M>()?
+        let made = connection::<M>()?
             .transaction(async |_| {
                 let m = make().await?;
                 if let Some((key, sent)) = &sent {
@@ -580,7 +581,11 @@ impl<M: Model> Resource<M> {
                 }
                 Ok(m)
             })
-            .await?;
+            .await;
+        let m = match made {
+            Ok(m) => m,
+            Err(e) => return Err(self.failed(&visitor, CREATE, e).await),
+        };
         Ok(Json(json!({ "id": M::META.key.get(&m).to_string() }))
             .into_response()
             .with_status(201))
@@ -632,7 +637,7 @@ impl<M: Model> Resource<M> {
         let connection = connection::<M>()?;
         let kept = self.kept();
         // The lock keeps other writers out between the check and the write.
-        connection
+        let saved = connection
             .transaction(async |tx| {
                 lock_sqlite::<M>(tx).await?;
                 let m = self.find(&visitor, key, true).await?;
@@ -659,7 +664,11 @@ impl<M: Model> Resource<M> {
                 upload::let_go(had, upload::stored(&kept, &m)).await?;
                 Ok(Json(json!({ "id": M::META.key.get(&m).to_string() })).into_response())
             })
-            .await
+            .await;
+        match saved {
+            Ok(response) => Ok(response),
+            Err(e) => Err(self.failed(&visitor, EDIT, e).await),
+        }
     }
 }
 

@@ -195,6 +195,7 @@
   "server.tenYears": "Hei hi kum 10 aia tam a ni.",
   "server.notSize": "Hei hi size thlan tur zinga mi a ni lo.",
   "server.notSortable": "He column hi indawt theih a ni lo.",
+  "server.taken": "He value hi hman a ni tawh.",
   "server.changed": "Mi dangin he record hi an thlâk tawh.",
   "server.notFile": "Hei hi file a ni lo.",
   "server.tooManyFiles": "File a tam lutuk.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "I password a danglam tawh.",
   "auth.showPassword": "Password lantir rawh",
   "auth.hidePassword": "Password thup rawh",
+  "page.offline": "Server hi a pawh theih loh. I connection enfiah la, ti nawn leh rawh.",
   "page.serverError": "Server-ah thil diklo a awm. Khawngaihin i han ti nawn leh rawh.",
   "page.sessionExpired": "I session a tawp tawh. Phek hi load nawn la, i han ti nawn leh rawh."
 }

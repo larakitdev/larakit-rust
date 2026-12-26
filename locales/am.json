@@ -195,6 +195,7 @@
   "server.tenYears": "ይህ ከ10 ዓመት በላይ ነው።",
   "server.notSize": "ይህ ከመጠኖቹ አንዱ አይደለም።",
   "server.notSortable": "ይህ አምድ ሊደረደር አይችልም።",
+  "server.taken": "ይህ እሴት አስቀድሞ ጥቅም ላይ ውሏል።",
   "server.changed": "ሌላ ሰው ይህን መዝገብ ቀይሮታል።",
   "server.notFile": "ይህ ፋይል አይደለም።",
   "server.tooManyFiles": "ፋይሎቹ በጣም ብዙ ናቸው።",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "የይለፍ ቃልዎ ተቀይሯል።",
   "auth.showPassword": "የይለፍ ቃል አሳይ",
   "auth.hidePassword": "የይለፍ ቃል ደብቅ",
+  "page.offline": "አገልጋዩን ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
   "page.serverError": "በአገልጋዩ ላይ የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
   "page.sessionExpired": "ክፍለ ጊዜዎ አብቅቷል። ገጹን እንደገና ይጫኑ እና እንደገና ይሞክሩ።"
 }

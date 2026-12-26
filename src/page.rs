@@ -380,6 +380,7 @@ impl Page {
                         self.name
                     ));
                 }
+                f.check_row_secrets()?;
                 f.choosing.check(f.key, f.kind)?;
                 installed.check("field", f.kind)?;
                 if let Some(children) = &f.repeater {

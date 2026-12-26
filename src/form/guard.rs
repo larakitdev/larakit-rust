@@ -13,6 +13,22 @@ pub(crate) fn is_json(request: &Request) -> bool {
         })
 }
 
+/// Takes the NUL characters out of the texts of a value.
+pub(crate) fn without_nul(value: &mut Value) {
+    match value {
+        Value::String(text) if text.contains('\0') => *text = text.replace('\0', ""),
+        Value::Array(list) => list.iter_mut().for_each(without_nul),
+        Value::Object(map) => map.values_mut().for_each(without_nul),
+        _ => {}
+    }
+}
+
+/// Takes the NUL characters out of the input the visitor sends. No text needs one, and PostgreSQL refuses it, which
+/// would be an error of the server.
+pub(crate) fn clean_nul(request: &mut Request) {
+    request.transform_input(|input| input.values_mut().for_each(without_nul));
+}
+
 /// Puts the server's own values in place of what was sent for these fields. A field without a
 /// value is as if nothing had been sent.
 ///

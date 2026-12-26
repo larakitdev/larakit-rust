@@ -195,6 +195,7 @@
   "server.tenYears": "Depășește 10 ani.",
   "server.notSize": "Aceasta nu este una dintre dimensiuni.",
   "server.notSortable": "Această coloană nu poate fi sortată.",
+  "server.taken": "Această valoare este deja folosită.",
   "server.changed": "Altcineva a modificat această înregistrare.",
   "server.notFile": "Acesta nu este un fișier.",
   "server.tooManyFiles": "Sunt prea multe fișiere.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Parola a fost schimbată.",
   "auth.showPassword": "Afișează parola",
   "auth.hidePassword": "Ascunde parola",
+  "page.offline": "Serverul nu a putut fi contactat. Verificați conexiunea și încercați din nou.",
   "page.serverError": "Ceva nu a mers bine pe server. Vă rugăm să încercați din nou.",
   "page.sessionExpired": "Sesiunea a expirat. Reîncărcați pagina și încercați din nou."
 }

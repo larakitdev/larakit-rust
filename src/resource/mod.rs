@@ -34,6 +34,7 @@ mod routes;
 mod search;
 mod summaries;
 mod tabs;
+mod taken;
 mod upload;
 
 pub(crate) use export::{csv_line, csv_value, export_columns, format_export_cell};
@@ -507,6 +508,14 @@ impl<M> Field<M> {
                         self.key, child.key
                     ));
                 }
+                // Rows are read and saved whole. A row that was moved, added or taken out has no old one to take a
+                // value back from, so the server can't hold a visitor to a rule about one field of them.
+                if !child.form.plain() {
+                    return Err(format!(
+                        "larakit: field {}.{} in a repeater's row can't have allow_see, allow_change, hidden, hidden_on, visible_on, disabled or disabled_on: rows are read and saved whole, so give the rule to {}",
+                        self.key, child.key, self.key
+                    ));
+                }
                 child.check()?;
                 for list in [&child.form.visible, &child.form.needed, &child.form.locked] {
                     crate::form::When::check(list, child.key, &child_keys)?;
@@ -514,6 +523,19 @@ impl<M> Field<M> {
             }
         }
         Ok(())
+    }
+
+    /// Refuses a password in a repeater's row, in a form that starts with saved values: the rows are sent whole, the
+    /// password with them.
+    pub(crate) fn check_row_secrets(&self) -> Result<(), String> {
+        let rows = self.repeater.iter().flat_map(|r| r.iter());
+        match rows.into_iter().find(|c| c.form.secret()) {
+            Some(child) => Err(format!(
+                "larakit: field {}.{} in a repeater's row can't be a password: rows are sent to the form whole",
+                self.key, child.key
+            )),
+            None => Ok(()),
+        }
     }
 
     pub(crate) fn define(&self, request: &Request) -> Value {
@@ -1459,6 +1481,9 @@ impl<M: Model> Screen for Resource<M> {
                 self.name,
                 self.size()
             ));
+        }
+        for f in &self.fields {
+            f.check_row_secrets()?;
         }
         crate::input::check(self.name, self.input, &self.fields)
     }

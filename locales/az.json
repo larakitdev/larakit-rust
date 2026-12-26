@@ -195,6 +195,7 @@
   "server.tenYears": "Bu 10 ildən çoxdur.",
   "server.notSize": "Bu ölçülərdən biri deyil.",
   "server.notSortable": "Bu sütun sıralana bilməz.",
+  "server.taken": "Bu dəyər artıq istifadə olunur.",
   "server.changed": "Bu qeydi başqası dəyişib.",
   "server.notFile": "Bu fayl deyil.",
   "server.tooManyFiles": "Fayllar həddən çoxdur.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Parolunuz dəyişdirildi.",
   "auth.showPassword": "Parolu göstər",
   "auth.hidePassword": "Parolu gizlət",
+  "page.offline": "Serverə qoşulmaq olmadı. Bağlantınızı yoxlayıb yenidən cəhd edin.",
   "page.serverError": "Serverdə nəsə səhv getdi. Yenidən cəhd edin.",
   "page.sessionExpired": "Sessiyanızın vaxtı bitib. Səhifəni yeniləyin və yenidən cəhd edin."
 }

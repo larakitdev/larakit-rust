@@ -195,6 +195,7 @@
   "server.tenYears": "ئەمە لە ١٠ ساڵ زیاترە.",
   "server.notSize": "ئەمە یەکێک لە قەبارەکان نییە.",
   "server.notSortable": "ئەم ستوونە ڕیز ناکرێت.",
+  "server.taken": "Ev nirx jixwe tê bikaranîn.",
   "server.changed": "کەسێکی تر ئەم تۆمارەی گۆڕیوە.",
   "server.notFile": "ئەمە فایل نییە.",
   "server.tooManyFiles": "ژمارەی فایلەکان زۆرە.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "وشەی نهێنییەکەت گۆڕدرا.",
   "auth.showPassword": "پیشاندانی وشەی نهێنی",
   "auth.hidePassword": "شاردنەوەی وشەی نهێنی",
+  "page.offline": "Bi serverê re têkilî çênebû. Girêdana xwe kontrol bike û dîsa biceribîne.",
   "page.serverError": "Li ser serverê tiştek çewt çû. Ji kerema xwe dîsa biceribîne.",
   "page.sessionExpired": "Danişîna te qediya. Rûpelê ji nû ve bar bike û dîsa biceribîne."
 }

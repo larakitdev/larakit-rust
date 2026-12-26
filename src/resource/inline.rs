@@ -7,11 +7,12 @@ use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
 use super::handlers::{connection, lock_sqlite};
+use super::taken::taken_columns;
 use super::{Column, RecordRule, Resource};
 use crate::action::BoxFuture;
 use crate::choice::Choice;
 use crate::column::cells;
-use crate::form::is_json;
+use crate::form::{is_json, without_nul};
 use crate::permission::twice;
 
 type SaveCell<M> = Arc<dyn Fn(M, Value) -> BoxFuture<laravel::Result<M>> + Send + Sync>;
@@ -265,9 +266,10 @@ impl<M: Model> Resource<M> {
             .column
             .filter(|s| !s.is_empty())
             .ok_or_else(|| InvalidInput::new().with("column", "Choose a column."))?;
-        let value = body
+        let mut value = body
             .value
             .ok_or_else(|| InvalidInput::new().with("value", "Provide a value."))?;
+        without_nul(&mut value);
 
         let Some(col) = self.columns.iter().find(|c| c.key == column_name) else {
             return Err(InvalidInput::new()
@@ -289,7 +291,7 @@ impl<M: Model> Resource<M> {
         let allow = editable.allow.clone();
         let col_key = col.key;
 
-        let updated = connection::<M>()?
+        let updated = match connection::<M>()?
             .transaction(async |tx| {
                 lock_sqlite::<M>(tx).await?;
                 let m = self.find(&visitor, key, true).await?;
@@ -304,7 +306,16 @@ impl<M: Model> Resource<M> {
                 }
                 save(m, value).await
             })
-            .await?;
+            .await
+        {
+            Ok(m) => m,
+            Err(e) if taken_columns::<M>(&e).await.is_some() => {
+                return Err(InvalidInput::new()
+                    .with("value", crate::words::say(&visitor, "server.taken"))
+                    .into());
+            }
+            Err(e) => return Err(e),
+        };
 
         let row_cells = cells(&self.columns, &updated);
         let cell_value = row_cells.get(col_key).cloned().unwrap_or(Value::Null);

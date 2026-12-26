@@ -195,6 +195,7 @@
   "server.tenYears": "Kjo është më shumë se 10 vjet.",
   "server.notSize": "Kjo nuk është një nga madhësitë.",
   "server.notSortable": "Kjo kolonë nuk mund të renditet.",
+  "server.taken": "Kjo vlerë është tashmë në përdorim.",
   "server.changed": "Dikush tjetër e ndryshoi këtë regjistrim.",
   "server.notFile": "Ky nuk është skedar.",
   "server.tooManyFiles": "Këta janë shumë skedarë.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Fjalëkalimi juaj u ndryshua.",
   "auth.showPassword": "Shfaq fjalëkalimin",
   "auth.hidePassword": "Fshih fjalëkalimin",
+  "page.offline": "Serveri nuk u arrit. Kontrolloni lidhjen dhe provoni përsëri.",
   "page.serverError": "Diçka shkoi keq në server. Ju lutemi provoni përsëri.",
   "page.sessionExpired": "Sesioni juaj ka skaduar. Ringarkoni faqen dhe provoni përsëri."
 }

@@ -195,6 +195,7 @@
   "server.tenYears": "超過 10 年。",
   "server.notSize": "這不是可選的尺寸。",
   "server.notSortable": "此欄位無法排序。",
+  "server.taken": "此值已被使用。",
   "server.changed": "其他人已變更此記錄。",
   "server.notFile": "這不是檔案。",
   "server.tooManyFiles": "檔案太多了。",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "密碼已變更。",
   "auth.showPassword": "顯示密碼",
   "auth.hidePassword": "隱藏密碼",
+  "page.offline": "無法連線到伺服器。請檢查網路連線後再試一次。",
   "page.serverError": "伺服器發生問題。請再試一次。",
   "page.sessionExpired": "您的工作階段已過期。請重新載入頁面後再試一次。"
 }

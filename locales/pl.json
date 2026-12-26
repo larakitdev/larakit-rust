@@ -195,6 +195,7 @@
   "server.tenYears": "To więcej niż 10 lat.",
   "server.notSize": "To nie jest żaden z rozmiarów.",
   "server.notSortable": "Tej kolumny nie można sortować.",
+  "server.taken": "Ta wartość jest już używana.",
   "server.changed": "Ktoś inny zmienił ten rekord.",
   "server.notFile": "To nie jest plik.",
   "server.tooManyFiles": "Za dużo plików.",
@@ -326,6 +327,7 @@
   "auth.passwordSaved": "Hasło zostało zmienione.",
   "auth.showPassword": "Pokaż hasło",
   "auth.hidePassword": "Ukryj hasło",
+  "page.offline": "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
   "page.serverError": "Na serwerze wystąpił błąd. Spróbuj ponownie.",
   "page.sessionExpired": "Twoja sesja wygasła. Odśwież stronę i spróbuj ponownie."
 }

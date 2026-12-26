@@ -210,6 +210,89 @@ async fn tenant_conformance(app: Application) {
     run_cases_keeping(&app, "../protocol/conformance/tenant.json", true).await;
 }
 
+#[laravel::input]
+#[validate(anyone)]
+struct MemberInput {
+    #[validate(required)]
+    name: String,
+    /// Has no rule that it is free, so only the database's unique index can tell.
+    email: Option<String>,
+}
+
+/// Members, whose emails are unique. `X-Blind` hides the email field.
+fn with_members() -> Application {
+    use laravel::model::{create, update};
+    use members::Member;
+    let new = |name: String, email: String| async move {
+        create!(Member {
+            name,
+            email,
+            password: laravel::hash::make("password").await?,
+            remember_token: None,
+        })
+        .await
+    };
+    let members = larakit::Resource::new("members", "Members", Member::query)
+        .columns([
+            text("name", "Name", |m: &Member| m.name.clone()).searchable(Member::name),
+            text("email", "Email", |m: &Member| m.email.clone()).editable_text(
+                |mut m: Member, email: String| async move {
+                    update!(m { email }).await?;
+                    Ok(m)
+                },
+            ),
+        ])
+        .form(
+            [
+                larakit::text_input("name", "Name", |m: &Member| m.name.clone()),
+                larakit::text_input("email", "Email", |m: &Member| m.email.clone())
+                    .allow_see(|r| r.header("x-blind").is_none()),
+            ],
+            move |input: MemberInput| {
+                new(
+                    input.name,
+                    input.email.unwrap_or_else(|| "ada@example.com".into()),
+                )
+            },
+            |mut m: Member, input: MemberInput| async move {
+                let email = input.email.unwrap_or_else(|| m.email.clone());
+                update!(m { name: input.name, email }).await?;
+                Ok(m)
+            },
+        )
+        .importable(
+            [larakit::ImportColumn::new("email", "Email")],
+            move |row| async move {
+                new("New".into(), row["email"].clone()).await?;
+                Ok(())
+            },
+        );
+    app::configure_with(
+        Panel::new("Larakit", "/admin", |_| true)
+            .plugin(app::stars())
+            .screen(app::posts())
+            .screen(members),
+    )
+    .with_middleware(|middleware, _| with_inertia(middleware))
+    .with_migrations(member_migrations())
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+/// A value that a unique index has already is an error of its field, and a NUL never reaches the database.
+#[laravel::test(app = with_members)]
+async fn taken_conformance(app: Application) {
+    for (name, email) in [("Ada", "ada@example.com"), ("Bob", "bob@example.com")] {
+        app.post("/admin/api/members")
+            .json(serde_json::json!({ "name": name, "email": email }))
+            .await
+            .assert_created();
+    }
+    run_cases(&app, "../protocol/conformance/taken.json").await;
+}
+
 /// What the action forms of conformance/action-uploads.json ask for.
 #[laravel::input]
 #[validate(anyone)]
@@ -4367,4 +4450,66 @@ async fn pages_without_a_load_have_no_data(app: Application) {
         .await
         .assert_inertia()
         .missing("data");
+}
+
+/// What a form with a repeater of items sends.
+#[laravel::input]
+#[validate(anyone)]
+struct RowsInput {
+    #[serde(default)]
+    #[allow(dead_code)]
+    items: Vec<std::collections::HashMap<String, String>>,
+}
+
+/// A repeater's rows are read and saved whole, so a rule about who sees or changes one field of them would do nothing.
+#[test]
+fn rules_of_a_row_field_are_refused() {
+    use larakit::{CREATE, EDIT, Field, Page, nothing, repeater, text_input};
+
+    let refused = "larakit: field items.cost in a repeater's row can't have allow_see, allow_change, hidden, hidden_on, visible_on, disabled or disabled_on: rows are read and saved whole, so give the rule to items";
+    let secret = "larakit: field items.cost in a repeater's row can't be a password: rows are sent to the form whole";
+    let field = || -> Field<()> { text_input("cost", "Cost", nothing) };
+    type Rule = fn(Field<()>) -> Field<()>;
+    let cases: [(&str, Rule, &str); 11] = [
+        ("allow_see", |f| f.allow_see(|_| false), refused),
+        ("allow_change", |f| f.allow_change(|_| false), refused),
+        ("hidden", |f| f.hidden(), refused),
+        ("hidden_on", |f| f.hidden_on(EDIT), refused),
+        ("visible_on", |f| f.visible_on(CREATE), refused),
+        ("disabled", |f| f.disabled(), refused),
+        ("disabled_on", |f| f.disabled_on(EDIT), refused),
+        ("password", |f| f.password(), secret),
+        ("visible_on both", |f| f.visible_on([CREATE, EDIT]), ""),
+        ("disabled_when", |f| f.disabled_when("cost", "x"), ""),
+        ("without such rules", |f| f, ""),
+    ];
+    for (name, rule, want) in cases {
+        let resource = larakit::Resource::new("posts", "Posts", app::Post::query).form(
+            [repeater(
+                "items",
+                "Items",
+                [rule(field())],
+                |_: &app::Post| Value::Null,
+            )],
+            |_: RowsInput| async { app::Post::query().first_or_fail().await },
+            |post: app::Post, _: RowsInput| async { Ok(post) },
+        );
+        let page = Page::new("made", "Made").form(
+            [repeater("items", "Items", [rule(field())], |_: &()| {
+                Value::Null
+            })],
+            || async { Ok(serde_json::json!({})) },
+            |_: RowsInput| async { Ok(String::new()) },
+        );
+        for (kind, panel) in [
+            (
+                "resource",
+                Panel::new("x", "/admin", |_| true).screen(resource),
+            ),
+            ("page", Panel::new("x", "/admin", |_| true).page(page)),
+        ] {
+            let got = panel.check().err().unwrap_or_default();
+            assert_eq!(got, want, "{name} in a row of a {kind}");
+        }
+    }
 }
