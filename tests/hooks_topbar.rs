@@ -1,6 +1,8 @@
 #[path = "../tests/testapp/app.rs"]
 #[allow(dead_code)]
 mod app;
+#[path = "support/sso.rs"]
+mod sso;
 
 use larakit::action::Action;
 use larakit::{HOOKS, HookItem, Link, PARTS, Panel, Plugin, nothing, text_input};
@@ -66,7 +68,7 @@ fn rich_panel_app() -> Application {
     });
 
     let plugin = Plugin::new(
-        r#"{"id":"hooked","name":"Hooked","version":"1.0.0","protocol":1,"languages":["rust"],"ui":"ui","hooks":["topbar.start","content.end"],"replaces":["tenantSwitcher"]}"#,
+        r#"{"id":"hooked","name":"Hooked","version":"1.0.0","protocol":1,"languages":["rust"],"ui":"ui","hooks":["topbar.start","content.end","auth.login.after"],"replaces":["tenantSwitcher"]}"#,
     );
 
     let panel = Panel::new("Rich", "/admin", |_| true)
@@ -166,7 +168,7 @@ fn parts_and_hooks_match_protocol_lists() {
         );
     }
 
-    assert_eq!(HOOKS.len(), 22);
+    assert_eq!(HOOKS.len(), 24);
     for expected in [
         "topbar.start",
         "topbar.before-search",
@@ -190,6 +192,8 @@ fn parts_and_hooks_match_protocol_lists() {
         "infolist.after",
         "body.start",
         "body.end",
+        "auth.login.before",
+        "auth.login.after",
     ] {
         assert!(HOOKS.contains(&expected), "missing hook {expected}");
     }
@@ -243,7 +247,7 @@ async fn rich_links_and_plugin_hooks_serialize_cleanly(app: Application) {
 
     assert_eq!(
         body["plugins"][0]["hooks"],
-        json!(["topbar.start", "content.end"])
+        json!(["topbar.start", "content.end", "auth.login.after"])
     );
 }
 
@@ -655,4 +659,166 @@ fn validation_catches_invalid_links_hooks_actions_and_plugin_manifests() {
             .unwrap_err()
             .contains("twice")
     );
+}
+
+fn sync(answer: &'static str) -> HookItem {
+    HookItem::action(Action::new("sync", "Sync", move |_: ()| async move {
+        Ok(answer.to_owned())
+    }))
+}
+
+const SSO: &str =
+    r#"{"id":"sso","name":"SSO","version":"1.0.0","protocol":1,"languages":["rust"]}"#;
+
+fn plugin_items_panel() -> Panel {
+    // The plugins come first here: their items still go after the panel's own.
+    Panel::new("Joined", "/admin", |_| true)
+        .plugin(
+            Plugin::new(r#"{"id":"first","name":"First","version":"1.0.0","protocol":1,"languages":["rust"]}"#)
+                .render_hook("topbar.end", HookItem::text("b")),
+        )
+        .plugin(
+            Plugin::new(r#"{"id":"second","name":"Second","version":"1.0.0","protocol":1,"languages":["rust"]}"#)
+                .render_hook("topbar.end", HookItem::text("c"))
+                .render_hook("body.end", sync("Synced")),
+        )
+        .render_hook("topbar.end", HookItem::text("a"))
+}
+
+fn plugin_items_app() -> Application {
+    app::configure_with(plugin_items_panel())
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .create()
+}
+
+#[laravel::test(app = plugin_items_app)]
+async fn plugin_hook_items_join_the_panels(app: Application) {
+    let body: Value = app.get("/admin/api/panel").await.json();
+    let texts: Vec<_> = body["hooks"]["topbar.end"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(texts, ["a", "b", "c"]);
+    assert!(
+        plugin_items_panel()
+            .permissions()
+            .iter()
+            .any(|p| p.name == "hook.action.sync")
+    );
+    let res = app
+        .post("/admin/api/hooks/actions/sync")
+        .json(json!({}))
+        .await;
+    assert_eq!(res.status().as_u16(), 200);
+    assert_eq!(res.json()["message"], "Synced");
+}
+
+fn refusable_plugin_app() -> Application {
+    let item = sync("Synced").allow(|req: &Request| req.header("x-role") != Some("guest"));
+    let panel = Panel::new("Refusable", "/admin", |_| true)
+        .can(|req, perm| req.header("x-deny-perm") != Some(perm))
+        .plugin(Plugin::new(SSO).render_hook("body.end", item));
+    app::configure_with(panel)
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("DATABASE_URL", database())
+        .create()
+}
+
+/// Checks that the plugin's action is there and runs, and that a request with the header is refused it.
+async fn assert_sync_refused_with(app: &Application, header: &'static str, value: &'static str) {
+    let shown: Value = app.get("/admin/api/panel").await.json();
+    assert_eq!(shown["hooks"]["body.end"][0]["action"]["name"], "sync");
+    let ran = app
+        .post("/admin/api/hooks/actions/sync")
+        .json(json!({}))
+        .await;
+    assert_eq!(ran.status().as_u16(), 200);
+
+    let hidden = app.get("/admin/api/panel").header(header, value).await;
+    assert_eq!(hidden.status().as_u16(), 200);
+    let hidden: Value = hidden.json();
+    assert!(hidden["hooks"].get("body.end").is_none(), "{hidden}");
+    let refused = app
+        .post("/admin/api/hooks/actions/sync")
+        .header(header, value)
+        .json(json!({}))
+        .await;
+    assert_eq!(refused.status().as_u16(), 403);
+}
+
+#[laravel::test(app = refusable_plugin_app)]
+async fn plugin_hook_action_is_refused_by_its_allow(app: Application) {
+    assert_sync_refused_with(&app, "x-role", "guest").await;
+}
+
+#[laravel::test(app = refusable_plugin_app)]
+async fn plugin_hook_action_is_refused_by_its_permission(app: Application) {
+    assert_sync_refused_with(&app, "x-deny-perm", "hook.action.sync").await;
+}
+
+#[test]
+fn plugin_hook_items_are_checked() {
+    let sso = || Plugin::new(SSO);
+    for (plugin, want) in [
+        (
+            sso().render_hook("not.a.hook", HookItem::text("hi")),
+            r#"larakit: plugin sso: unknown render hook "not.a.hook""#,
+        ),
+        (
+            sso().render_hook("topbar.end", HookItem::text("hi").icon("nope")),
+            r#"larakit: plugin sso: unknown icon "nope""#,
+        ),
+        (
+            sso()
+                .render_hook("topbar.end", HookItem::text("hi"))
+                .render_hook("topbar.end", HookItem::text("hi").icon("nope")),
+            r#"larakit: plugin sso: unknown icon "nope""#,
+        ),
+        (
+            sso().render_hook("topbar.end", sync("")),
+            r#"larakit: plugin sso: render hooks have two actions named "sync""#,
+        ),
+    ] {
+        let err = Panel::new("Test", "/admin", |_| true)
+            .render_hook("body.end", sync(""))
+            .plugin(plugin)
+            .check()
+            .unwrap_err();
+        assert!(err.starts_with(want), "{err}, want {want}");
+    }
+}
+
+#[test]
+fn login_hooks_take_no_action() {
+    let panel = || Panel::new("Test", "/admin", |_| true);
+    for hook in ["auth.login.before", "auth.login.after"] {
+        let problem =
+            format!("hook {hook:?} can't have an action, since nobody is signed in there");
+        assert_eq!(
+            panel().render_hook(hook, sync("")).check().unwrap_err(),
+            format!("larakit: {problem}")
+        );
+        assert_eq!(
+            panel()
+                .plugin(Plugin::new(SSO).render_hook(hook, sync("")))
+                .check()
+                .unwrap_err(),
+            format!("larakit: plugin sso: {problem}")
+        );
+    }
+}
+
+#[test]
+fn login_hooks_without_sign_in_pages() {
+    let panel = || {
+        Panel::new("Test", "/admin", |_| true)
+            .icon("example", "M4 4h16v16H4z")
+            .plugin(sso::sso("example"))
+    };
+    panel().auth(larakit::app_auth("/login")).check().unwrap();
+    panel().check().unwrap();
+    sso::sso("").check().unwrap();
 }

@@ -2,10 +2,13 @@
 #[path = "../tests/testapp/app.rs"]
 #[allow(dead_code)]
 mod app;
+#[path = "support/sso.rs"]
+mod sso;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
+use larakit::{HookItem, Panel, Plugin};
 use laravel::auth::Auth;
 use laravel::axum::extract::FromRequestParts;
 use laravel::hash::Password;
@@ -13,7 +16,7 @@ use laravel::http::{IntoResponse, Redirect, Request, Response};
 use laravel::inertia::{self, RootPage};
 use laravel::testing::prelude::*;
 use laravel::view::Html;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 mod members {
     use laravel::auth::{Authenticatable, RememberToken};
@@ -89,6 +92,15 @@ async fn sign_out(request: Request) -> laravel::Result<Response> {
     Ok(Redirect::to("/login").into_response())
 }
 
+/// The application's sign-in turns someone away, with the framework's own flash.
+async fn refuse(_: Request) -> laravel::Result<Response> {
+    inertia::flash(
+        "larakit",
+        json!({ "type": "danger", "message": "Only people of Example may sign in." }),
+    )?;
+    Ok(Redirect::to("/admin/login").into_response())
+}
+
 fn pages_app() -> Application {
     sign_in_app("pages")
 }
@@ -101,10 +113,32 @@ fn none_app() -> Application {
     sign_in_app("none")
 }
 
+fn hooks_app() -> Application {
+    sign_in_app("hooks")
+}
+
 /// A test app of conformance/signin.json.
 fn sign_in_app(name: &str) -> Application {
-    // Everyone signed in but Bob.
-    let panel = app::panel_of(
+    let panel = members_panel();
+    app_with(match name {
+        "pages" => panel.auth(larakit::auth::<Member>()),
+        "app" => panel.auth(larakit::app_auth("/login").logout("/logout")),
+        "none" => panel,
+        "hooks" => panel
+            .auth(larakit::auth::<Member>())
+            .icon("example", "M4 4h16v16H4z")
+            .render_hook("auth.login.before", HookItem::text("Staff only"))
+            .plugin(sso::sso("example"))
+            .plugin(Plugin::new(
+                r#"{"id":"badge","name":"Badge","version":"2.0.0","protocol":1,"languages":["go","rust"],"ui":"ui","hooks":["auth.login.after","topbar.end"]}"#,
+            )),
+        other => panic!("signin.json names the app {other:?}"),
+    })
+}
+
+/// The test panel, for everyone signed in but Bob.
+fn members_panel() -> Panel {
+    app::panel_of(
         |r| {
             larakit::user_id(r).is_some_and(|id| {
                 !BOB.lock()
@@ -115,13 +149,11 @@ fn sign_in_app(name: &str) -> Application {
         },
         false,
     )
-    .user_menu([]);
-    let panel = match name {
-        "pages" => panel.auth(larakit::auth::<Member>()),
-        "app" => panel.auth(larakit::app_auth("/login").logout("/logout")),
-        "none" => panel,
-        other => panic!("signin.json names the app {other:?}"),
-    };
+    .user_menu([])
+}
+
+/// An application with the panel, members, and routes of its own to sign in and out.
+fn app_with(panel: Panel) -> Application {
     app::configure_with(panel)
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
@@ -134,6 +166,7 @@ fn sign_in_app(name: &str) -> Application {
                     "The application's sign-in page"
                 });
                 route.post("/login", sign_in);
+                route.get("/auth/example/refuse", refuse);
                 route.post("/logout", sign_out);
             });
         })
@@ -187,8 +220,12 @@ fn path_of(v: &str) -> String {
     }
 }
 
-/// Reads "userMenu.0.href" from a JSON answer.
+/// Reads "userMenu.0.href" from a JSON answer. A path that starts with / is a JSON Pointer (RFC 6901), whose keys
+/// may have dots.
 fn dig<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
+    if path.starts_with('/') {
+        return v.pointer(path);
+    }
     path.split('.')
         .try_fold(v, |v, key| match key.parse::<usize>() {
             Ok(i) => v.get(i),
@@ -290,6 +327,47 @@ async fn the_applications_sign_in(app: Application) {
 #[laravel::test(app = none_app)]
 async fn no_sign_in(app: Application) {
     run(&app, "none").await;
+}
+
+#[laravel::test(app = hooks_app)]
+async fn render_hooks_around_the_sign_in_form(app: Application) {
+    run(&app, "hooks").await;
+}
+
+fn icons_app() -> Application {
+    app_with(
+        members_panel()
+            .auth(larakit::auth::<Member>())
+            .icon("secret", "M1 1h2")
+            .icon("unused", "M2 2h2")
+            .render_hook(
+                "auth.login.after",
+                HookItem::text("Secret")
+                    .icon("secret")
+                    .allow(|r: &Request| r.header("x-visible") == Some("1")),
+            )
+            .render_hook("topbar.end", HookItem::text("Inside").icon("unused")),
+    )
+}
+
+/// A guest gets only the icons of the items they see, and nothing of what the panel has elsewhere.
+#[laravel::test(app = icons_app)]
+async fn the_sign_in_page_has_only_the_icons_of_visible_items(app: Application) {
+    let page = || app.get("/admin/login").header("x-inertia", "true");
+    let hidden = page().await;
+    hidden.assert_status(200);
+    let hidden: Value = hidden.json();
+    let auth = hidden["props"]["auth"].as_object().unwrap();
+    for key in ["hooks", "icons", "plugins"] {
+        assert!(!auth.contains_key(key), "with nothing visible: {key}");
+    }
+    let shown: Value = page().header("x-visible", "1").await.json();
+    let auth = &shown["props"]["auth"];
+    assert_eq!(auth["icons"], json!({ "secret": "M1 1h2" }));
+    assert_eq!(
+        auth["hooks"],
+        json!({ "auth.login.after": [{ "type": "text", "text": "Secret", "icon": "secret" }] })
+    );
 }
 
 /// The default the installer writes, Larakit's own pages, needs the user model and nothing else: the pages, the

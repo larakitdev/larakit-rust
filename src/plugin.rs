@@ -6,6 +6,7 @@ use laravel::routing::Router;
 use serde::Deserialize;
 
 use crate::dashboard::Widget;
+use crate::hooks::HookItem;
 use crate::page::Page;
 use crate::resource::Screen;
 use crate::theme::Tokens;
@@ -27,6 +28,7 @@ pub struct Plugin {
     pub(crate) screens: Vec<Arc<dyn Screen>>,
     pub(crate) widgets: Vec<Widget>,
     pub(crate) pages: Vec<Page>,
+    pub(crate) hooks: BTreeMap<&'static str, Vec<HookItem>>,
     presets: BTreeMap<&'static str, Preset>,
     pub(crate) routes: Option<Routes>,
     pub(crate) boot: Option<Boot>,
@@ -102,6 +104,7 @@ impl Plugin {
             screens: Vec::new(),
             widgets: Vec::new(),
             pages: Vec::new(),
+            hooks: BTreeMap::new(),
             presets: BTreeMap::new(),
             routes: None,
             boot: None,
@@ -121,6 +124,13 @@ impl Plugin {
     /// Adds a page to the menu, after the screens.
     pub fn page(mut self, page: Page) -> Self {
         self.pages.push(page);
+        self
+    }
+
+    /// Adds a native item at a render hook (see [`HOOKS`](crate::HOOKS)), after the panel's own and in the order of
+    /// the panel's plugins.
+    pub fn render_hook(mut self, hook: &'static str, item: impl Into<HookItem>) -> Self {
+        self.hooks.entry(hook).or_default().push(item.into());
         self
     }
 

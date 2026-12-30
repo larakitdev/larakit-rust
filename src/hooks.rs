@@ -9,9 +9,9 @@ use serde_json::{Value, json};
 use crate::action::{Action, check_panel_action, run_panel_action};
 use crate::bar::{ButtonStyle, Icons, check_icon, check_tone, good_href};
 use crate::permission::{Gate, allows};
-use crate::plugin::Installed;
+use crate::plugin::{Installed, Manifest, Plugin};
 
-/// The 22 canonical render hook slots supported by Larakit panels.
+/// The 24 canonical render hook slots supported by Larakit panels.
 pub const HOOKS: &[&str] = &[
     "topbar.start",
     "topbar.before-search",
@@ -35,7 +35,13 @@ pub const HOOKS: &[&str] = &[
     "infolist.after",
     "body.start",
     "body.end",
+    "auth.login.before",
+    "auth.login.after",
 ];
+
+/// The render hooks around the panel's own sign-in form. Guests see them, so they are on the sign-in page and not in
+/// the definition of the panel.
+pub(crate) const LOGIN_HOOKS: [&str; 2] = ["auth.login.before", "auth.login.after"];
 
 type Allow = Arc<dyn Fn(&Request) -> bool + Send + Sync>;
 
@@ -286,6 +292,17 @@ impl HookItem {
         }
     }
 
+    /// The name of its icon, empty without one. An action has its own.
+    fn icon_name(&self) -> &'static str {
+        match &self.kind {
+            HookKind::Button { style, .. } => style.icon,
+            HookKind::Badge { icon, .. }
+            | HookKind::Banner { icon, .. }
+            | HookKind::Text { icon, .. } => icon,
+            HookKind::Action(_) => "",
+        }
+    }
+
     fn allowed(&self, gate: &Gate, request: &Request) -> bool {
         if !(self.allow)(request) {
             return false;
@@ -299,7 +316,7 @@ impl HookItem {
         }
     }
 
-    fn check(&self, icons: &Icons, installed: &Installed) -> Result<(), String> {
+    fn check(&self, hook: &str, icons: &Icons, installed: &Installed) -> Result<(), String> {
         if let Some(problem) = self.wrong {
             return Err(format!("larakit: hook item: {problem}"));
         }
@@ -312,6 +329,9 @@ impl HookItem {
                 }
                 style.check("hook button", label, href, icons)
             }
+            HookKind::Action(_) if LOGIN_HOOKS.contains(&hook) => Err(format!(
+                "larakit: hook {hook:?} can't have an action, since nobody is signed in there"
+            )),
             HookKind::Action(action) => check_panel_action("hook action", action, icons, installed),
             HookKind::Badge {
                 label,
@@ -413,18 +433,36 @@ fn write_str(obj: &mut Value, key: &str, value: &str) {
     }
 }
 
+/// Checks the panel's items, then each plugin's, whose errors name the plugin.
 pub(crate) fn check_hooks(
     hooks: &BTreeMap<&'static str, Vec<HookItem>>,
+    plugins: &[Plugin],
     icons: &Icons,
     installed: &Installed,
 ) -> Result<(), String> {
     let mut action_names = HashSet::new();
+    check_hook_items(hooks, &mut action_names, icons, installed)?;
+    for (plugin, manifest) in plugins.iter().zip(&installed.manifests) {
+        check_hook_items(&plugin.hooks, &mut action_names, icons, installed).map_err(|e| {
+            let problem = e.strip_prefix("larakit: ").unwrap_or(&e);
+            format!("larakit: plugin {}: {problem}", manifest.id)
+        })?;
+    }
+    Ok(())
+}
+
+fn check_hook_items(
+    hooks: &BTreeMap<&'static str, Vec<HookItem>>,
+    action_names: &mut HashSet<&'static str>,
+    icons: &Icons,
+    installed: &Installed,
+) -> Result<(), String> {
     for (hook, items) in hooks {
         if !HOOKS.contains(hook) {
             return Err(format!("larakit: unknown render hook {hook:?}"));
         }
         for item in items {
-            item.check(icons, installed)?;
+            item.check(hook, icons, installed)?;
             if let Some(action) = item.action_ref()
                 && !action_names.insert(action.name)
             {
@@ -445,6 +483,9 @@ pub(crate) fn define_hooks(
 ) -> serde_json::Map<String, Value> {
     let mut out = serde_json::Map::new();
     for (hook, items) in hooks {
+        if LOGIN_HOOKS.contains(hook) {
+            continue;
+        }
         let defined: Vec<Value> = items
             .iter()
             .filter(|item| item.allowed(gate, request))
@@ -455,6 +496,51 @@ pub(crate) fn define_hooks(
         }
     }
     out
+}
+
+/// The items around the sign-in form that this guest may see, and those of the panel's own icons that they name.
+pub(crate) fn define_guest_hooks(
+    hooks: &BTreeMap<&'static str, Vec<HookItem>>,
+    icons: &Icons,
+    request: &Request,
+) -> (
+    serde_json::Map<String, Value>,
+    serde_json::Map<String, Value>,
+) {
+    let (mut out, mut named) = (serde_json::Map::new(), serde_json::Map::new());
+    for hook in LOGIN_HOOKS {
+        let mut defined = Vec::new();
+        // No item here is an action, so there is no permission to ask for.
+        for item in hooks.get(hook).into_iter().flatten() {
+            if !(item.allow)(request) {
+                continue;
+            }
+            defined.push(item.define(request));
+            if let Some((name, path)) = icons.get_key_value(item.icon_name()) {
+                named.insert((*name).into(), (*path).into());
+            }
+        }
+        if !defined.is_empty() {
+            out.insert(hook.into(), Value::Array(defined));
+        }
+    }
+    (out, named)
+}
+
+/// The plugins whose React draws around the sign-in form: their ids and which of the two hooks, and nothing else
+/// about them.
+pub(crate) fn guest_plugins(manifests: &[Manifest]) -> Value {
+    manifests
+        .iter()
+        .filter_map(|m| {
+            let hooks: Vec<&String> = m
+                .hooks
+                .iter()
+                .filter(|hook| LOGIN_HOOKS.contains(&hook.as_str()))
+                .collect();
+            (!hooks.is_empty()).then(|| json!({ "id": m.id, "hooks": hooks }))
+        })
+        .collect()
 }
 
 pub(crate) async fn execute_hook_action(

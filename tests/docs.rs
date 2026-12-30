@@ -55,6 +55,8 @@ mod guides_roles;
 mod infolists_overview;
 #[path = "docs/introduction_manual_installation.rs"]
 mod introduction_manual_installation;
+#[path = "docs/plugins_server_part.rs"]
+mod plugins_server_part;
 #[path = "docs/plugins_using.rs"]
 mod plugins_using;
 #[path = "docs/readme.rs"]

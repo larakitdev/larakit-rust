@@ -495,7 +495,7 @@ impl Panel {
                 "Topbar",
             ));
         }
-        for items in self.hooks.values() {
+        for items in self.all_hooks().values() {
             for item in items {
                 if let Some(a) = item.action_ref() {
                     list.push(Permission::new(
@@ -691,7 +691,7 @@ impl Panel {
             }
             action::check_panel_action("topbar action", a, &self.icons, &installed)?;
         }
-        hooks::check_hooks(&self.hooks, &self.icons, &installed)?;
+        hooks::check_hooks(&self.hooks, &self.plugins, &self.icons, &installed)?;
         for path in [self.logo, self.logo_dark] {
             if !path.is_empty() && !bar::good_path(path) {
                 return Err(format!(
@@ -981,7 +981,7 @@ impl ServiceProvider for Panel {
         }
         let (user_menu, links) = (self.user_menu.clone(), self.links.clone());
         let topbar_actions = Arc::new(self.topbar_actions.clone());
-        let hooks = Arc::new(self.hooks.clone());
+        let hooks = Arc::new(self.all_hooks());
         // Larakit signs out of its own sign-in; the application's sign-out route is the application's.
         let (logout, gone) = (
             auth_pages.as_ref().map(|a| a.sign_out()),
@@ -1024,6 +1024,7 @@ impl ServiceProvider for Panel {
             csp: self.csp.as_str().into(),
         });
         let (auth_locale, auth_theme, auth_name) = (locale.clone(), theme.clone(), name.clone());
+        let auth_plugins = hooks::guest_plugins(&manifests);
         app.routing().web(move |route| {
             if let Some(pages) = &auth_pages {
                 auth_routes(route, pages, &path, AuthLook {
@@ -1032,6 +1033,9 @@ impl ServiceProvider for Panel {
                     logo,
                     logo_dark,
                     locale: auth_locale.clone(),
+                    hooks: hooks.clone(),
+                    icons: icons.clone(),
+                    plugins: auth_plugins,
                 });
             }
             if let Some(logout) = &logout {
@@ -1280,13 +1284,22 @@ impl Panel {
         self.auth.as_ref().map(|a| a.login_path(&self.path))
     }
 
+    /// The items at each render hook: the panel's, then each plugin's in the order of the plugins.
+    fn all_hooks(&self) -> BTreeMap<&'static str, Vec<HookItem>> {
+        let mut all = self.hooks.clone();
+        for (hook, items) in self.plugins.iter().flat_map(|p| &p.hooks) {
+            all.entry(hook).or_default().extend(items.iter().cloned());
+        }
+        all
+    }
+
     /// Larakit's own sign-in pages, if the panel has them.
     fn pages(&self) -> Option<&AuthPages> {
         self.auth.as_ref().and_then(auth::SignIn::pages)
     }
 }
 
-/// How the pages of a guest look.
+/// How the pages of a guest look, and what render hooks add around the form of the sign-in page.
 #[derive(Clone)]
 struct AuthLook {
     name: String,
@@ -1294,6 +1307,10 @@ struct AuthLook {
     logo: &'static str,
     logo_dark: &'static str,
     locale: locale::LocaleConfig,
+    hooks: Arc<BTreeMap<&'static str, Vec<HookItem>>>,
+    icons: bar::Icons,
+    /// The plugins that draw there, an array.
+    plugins: serde_json::Value,
 }
 
 /// The pages of a guest: signing in, and the forms of a forgotten password.
@@ -1311,7 +1328,7 @@ fn auth_routes(
         let reset = !pages.no_reset;
         let info = {
             let (look, home, login) = (look.clone(), path.clone(), login.clone());
-            Arc::new(move |request: &Request| {
+            Arc::new(move |kind: &str, request: &Request| {
                 let (locale, _, dir, messages) = look.locale.resolve(Some(request));
                 let mut info = json!({
                     "protocol": 1, "name": look.name, "logo": look.logo, "logoDark": look.logo_dark,
@@ -1320,6 +1337,19 @@ fn auth_routes(
                 });
                 if let Some(mode) = crate::mode::visitor_mode(request) {
                     info["mode"] = json!(mode);
+                }
+                if kind != "login" {
+                    return info;
+                }
+                let (hooks, icons) = hooks::define_guest_hooks(&look.hooks, &look.icons, request);
+                if !hooks.is_empty() {
+                    info["hooks"] = hooks.into();
+                }
+                if !icons.is_empty() {
+                    info["icons"] = icons.into();
+                }
+                if look.plugins.as_array().is_some_and(|p| !p.is_empty()) {
+                    info["plugins"] = look.plugins.clone();
                 }
                 info
             })
@@ -1332,7 +1362,7 @@ fn auth_routes(
                     if kind == "login" && AuthPages::signed_in(&request).await {
                         return laravel::http::Redirect::to(&home).into_response();
                     }
-                    inertia_pages::auth_page(kind, info(&request), &request)
+                    inertia_pages::auth_page(kind, info(kind, &request), &request)
                         .with_header("cache-control", "no-store")
                 }
             }

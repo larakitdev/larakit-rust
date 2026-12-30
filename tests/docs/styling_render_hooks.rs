@@ -66,7 +66,7 @@ pub mod b02 {
     }
 }
 
-// docs/styling/render-hooks.md:274
+// docs/styling/render-hooks.md:277
 pub mod b03 {
     // src/admin.rs
     use larakit::action::Action;
@@ -103,6 +103,33 @@ pub mod b03 {
                     .icon("code")
                     .color("gray")
                     .allow(|request| larakit::user_id(request) == Some("1")),
+            )
+    }
+
+    #[test]
+    fn the_panel_passes_its_checks() {
+        panel().check().unwrap();
+    }
+}
+
+// docs/styling/render-hooks.md:365
+pub mod b04 {
+    // src/admin.rs
+    use larakit::{HookItem, Panel};
+
+    use crate::models::User;
+
+    pub fn panel() -> Panel {
+        Panel::new("Admin", "/admin", |request| larakit::user_id(request).is_some())
+            .auth(larakit::auth::<User>())
+            .render_hook(
+                "auth.login.before",
+                HookItem::text("For the people of the shop."),
+            )
+            .render_hook("auth.login.after", HookItem::text("or"))
+            .render_hook(
+                "auth.login.after",
+                HookItem::button("Sign in with Google", "/auth/google/redirect").outline(),
             )
     }
 
