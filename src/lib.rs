@@ -137,6 +137,8 @@ pub struct Panel {
     menu_groups: Vec<&'static str>,
     dates: u32,
     plugins: Vec<Plugin>,
+    /// Marks the panel in which [`Plugin::check`] tests a plugin, which has no sign-in.
+    plugin_alone: bool,
     user: Option<FindVisitor>,
     user_menu: Vec<Link>,
     links: Vec<Link>,
@@ -328,6 +330,7 @@ impl Panel {
             menu_groups: Vec::new(),
             dates: 0,
             plugins: Vec::new(),
+            plugin_alone: false,
             user: None,
             user_menu: Vec::new(),
             links: Vec::new(),
@@ -666,6 +669,16 @@ impl Panel {
             }
         }
         let installed = Installed::new(&self.plugins)?;
+        if self.pages().is_none() && !self.plugin_alone {
+            for (plugin, manifest) in self.plugins.iter().zip(&installed.manifests) {
+                if plugin.no_password {
+                    return Err(format!(
+                        "larakit: plugin {}: it turns passwords off, which needs a panel with sign-in pages of its own",
+                        manifest.id
+                    ));
+                }
+            }
+        }
         self.theme.resolve(&installed.presets)?;
         self.layout.check()?;
         self.locale.check()?;
@@ -874,9 +887,11 @@ impl ServiceProvider for Panel {
         if let Err(problem) = self.check() {
             panic!("{problem}");
         }
+        let passwords_off = self.passwords_off();
         app.instance(commands::Setup {
             login: self.login_path(),
             auth: self.pages().cloned(),
+            passwords_off,
             gated: self.can.is_some(),
             roles: self.roles.is_some(),
             csp: self.csp.clone(),
@@ -1036,7 +1051,7 @@ impl ServiceProvider for Panel {
                     hooks: hooks.clone(),
                     icons: icons.clone(),
                     plugins: auth_plugins,
-                });
+                }, passwords_off);
             }
             if let Some(logout) = &logout {
                 let (logout, gone) = (logout.clone(), gone.clone());
@@ -1248,7 +1263,7 @@ impl ServiceProvider for Panel {
                     }
                 });
                 if let Some(pages) = auth_pages.as_ref().filter(|a| !a.no_profile) {
-                    profile_routes(route, pages, &path);
+                    profile_routes(route, pages, &path, passwords_off);
                 }
                 for screen in &screens {
                     screen.clone().routes(route, &path);
@@ -1293,6 +1308,11 @@ impl Panel {
         all
     }
 
+    /// Whether a plugin turned passwords off for the panel.
+    fn passwords_off(&self) -> bool {
+        self.plugins.iter().any(|p| p.no_password)
+    }
+
     /// Larakit's own sign-in pages, if the panel has them.
     fn pages(&self) -> Option<&AuthPages> {
         self.auth.as_ref().and_then(auth::SignIn::pages)
@@ -1319,13 +1339,14 @@ fn auth_routes(
     pages: &Arc<AuthPages>,
     path: &str,
     look: AuthLook,
+    passwords_off: bool,
 ) {
     let login = pages.login_path(path);
     let look = Arc::new(look);
     let speak = auth::Speak(look.locale.clone());
     let path = path.to_owned();
     route.middleware(speak).group(|route| {
-        let reset = !pages.no_reset;
+        let reset = !pages.no_reset && !passwords_off;
         let info = {
             let (look, home, login) = (look.clone(), path.clone(), login.clone());
             Arc::new(move |kind: &str, request: &Request| {
@@ -1335,6 +1356,9 @@ fn auth_routes(
                     "theme": look.theme, "locale": locale, "dir": dir, "messages": messages,
                     "login": login, "home": home, "reset": reset,
                 });
+                if passwords_off {
+                    info["passwords"] = json!(false);
+                }
                 if let Some(mode) = crate::mode::visitor_mode(request) {
                     info["mode"] = json!(mode);
                 }
@@ -1370,6 +1394,20 @@ fn auth_routes(
         route.get(&login, page("login"));
         // The form, sent before the scripts run.
         route.post(&login, inertia_pages::early_form);
+        if passwords_off {
+            if !pages.no_reset {
+                // An old link, such as one in an email, still leads somewhere. The session doesn't keep its address, so
+                // that nobody goes back to it once they are signed in.
+                for old in ["forgot-password", "reset-password/{token}"] {
+                    let login = login.clone();
+                    route.get(&format!("{path}/{old}"), move |_: Request| {
+                        let login = login.clone();
+                        async move { laravel::http::Redirect::to(&login).into_response() }
+                    });
+                }
+            }
+            return;
+        }
         let (signs, home) = (pages.clone(), path.clone());
         route.post(
             &format!("{path}/api/auth/login"),
@@ -1410,17 +1448,25 @@ fn auth_routes(
 }
 
 /// The profile of who is signed in, behind the panel's guard.
-fn profile_routes(route: &mut laravel::routing::Router, pages: &Arc<AuthPages>, path: &str) {
+fn profile_routes(
+    route: &mut laravel::routing::Router,
+    pages: &Arc<AuthPages>,
+    path: &str,
+    passwords_off: bool,
+) {
     let shows = pages.clone();
     route.get(&format!("{path}/api/profile"), move |request: Request| {
         let pages = shows.clone();
-        async move { pages.profile(request).await.map(Json) }
+        async move { pages.profile(request, passwords_off).await.map(Json) }
     });
     let saves = pages.clone();
     route.post(&format!("{path}/api/profile"), move |request: Request| {
         let pages = saves.clone();
         async move { pages.save_profile(request).await.map(Json) }
     });
+    if passwords_off {
+        return;
+    }
     let changes = pages.clone();
     route.post(
         &format!("{path}/api/profile/password"),

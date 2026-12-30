@@ -292,6 +292,10 @@ impl HookItem {
         }
     }
 
+    pub(crate) fn is_button(&self) -> bool {
+        matches!(self.kind, HookKind::Button { .. })
+    }
+
     /// The name of its icon, empty without one. An action has its own.
     fn icon_name(&self) -> &'static str {
         match &self.kind {

@@ -13,6 +13,8 @@ use crate::auth::AuthPages;
 pub(crate) struct Setup {
     pub(crate) login: Option<String>,
     pub(crate) auth: Option<AuthPages>,
+    /// Whether a plugin turned passwords off.
+    pub(crate) passwords_off: bool,
     pub(crate) gated: bool,
     pub(crate) roles: bool,
     pub(crate) csp: String,
@@ -499,7 +501,11 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
         return out;
     }
     // A password written to the table by hand, not hashed, never matches at sign-in.
-    let (plain, ids) = auth.unhashed().await.unwrap_or_default();
+    let (plain, ids) = if setup.passwords_off {
+        (0, Vec::new())
+    } else {
+        auth.unhashed().await.unwrap_or_default()
+    };
     if plain > 0 {
         let mut ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
         if plain > ids.len() as u64 {
@@ -513,6 +519,12 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
     }
     match auth.count().await {
         Err(e) => out.push(Finding::Problem(format!("The users can't be read: {e}"))),
+        // The table doesn't say who the plugin signs in, or whether it adds people itself.
+        Ok(n) if setup.passwords_off => out.push(Finding::Ok(format!(
+            "Passwords are off: a plugin signs people in at {}. The users' table has {}.",
+            setup.login.clone().unwrap_or_default(),
+            plural(n, "person", "people")
+        ))),
         Ok(0) => out.push(Finding::Warning(
             "Nobody can sign in yet. Add someone with larakit:user.".into(),
         )),
@@ -523,7 +535,7 @@ async fn findings(setup: &Setup) -> Vec<Finding> {
         ))),
         Ok(_) => {}
     }
-    if auth.no_reset {
+    if auth.no_reset || setup.passwords_off {
         return out;
     }
     if let Some(ConnectionConfig::Database(queue)) =

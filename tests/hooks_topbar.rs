@@ -10,6 +10,27 @@ use laravel::http::Request;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+mod members {
+    use laravel::auth::{Authenticatable, RememberToken};
+    use laravel::hash::PasswordHash;
+    use laravel::model::model;
+
+    /// Someone who signs in to a panel with sign-in pages of its own.
+    #[model]
+    #[derive(Authenticatable)]
+    pub struct Member {
+        pub id: i64,
+        pub name: String,
+        pub email: String,
+        #[serde(skip)]
+        pub password: PasswordHash,
+        #[serde(skip)]
+        pub remember_token: Option<RememberToken>,
+    }
+}
+
+use members::Member;
+
 fn database() -> String {
     std::env::var("LARAKIT_TEST_DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".into())
 }
@@ -821,4 +842,121 @@ fn login_hooks_without_sign_in_pages() {
     panel().auth(larakit::app_auth("/login")).check().unwrap();
     panel().check().unwrap();
     sso::sso("").check().unwrap();
+}
+
+#[test]
+fn no_password_checks() {
+    const NO_BUTTON: &str = "larakit: plugin sso: it turns passwords off, so it needs a button of its own at auth.login.before or auth.login.after, or one of them in the hooks of larakit.json";
+    const NO_PAGES: &str = "larakit: plugin sso: it turns passwords off, which needs a panel with sign-in pages of its own";
+    const DRAWS_BEFORE: &str = r#"{"id":"sso","name":"SSO","version":"1","protocol":1,"languages":["rust"],"ui":"ui","hooks":["auth.login.before"]}"#;
+    const DRAWS_AFTER: &str = r#"{"id":"sso","name":"SSO","version":"1","protocol":1,"languages":["rust"],"ui":"ui","hooks":["auth.login.after"]}"#;
+    const DRAWS_ELSEWHERE: &str = r#"{"id":"sso","name":"SSO","version":"1","protocol":1,"languages":["rust"],"ui":"ui","hooks":["topbar.end"]}"#;
+    let button = || HookItem::button("Sign in with Example", "/auth/example/redirect");
+    let sso = || Plugin::new(SSO).no_password();
+    let own = |panel: Panel| panel.auth(larakit::auth::<Member>());
+    let app = |panel: Panel| panel.auth(larakit::app_auth("/login"));
+    let none = |panel: Panel| panel;
+    type SignIn<'a> = &'a dyn Fn(Panel) -> Panel;
+    // What Panel::check says, then what Plugin::check says: None when the plugin is fine.
+    for (name, plugin, auth, want, alone) in [
+        (
+            "a button before",
+            sso().render_hook("auth.login.before", button()),
+            &own as SignIn,
+            None,
+            None,
+        ),
+        (
+            "a button after",
+            sso()
+                .render_hook("auth.login.after", HookItem::text("or"))
+                .render_hook("auth.login.after", button()),
+            &own,
+            None,
+            None,
+        ),
+        (
+            "draws before",
+            Plugin::new(DRAWS_BEFORE).no_password(),
+            &own,
+            None,
+            None,
+        ),
+        (
+            "draws after",
+            Plugin::new(DRAWS_AFTER).no_password(),
+            &own,
+            None,
+            None,
+        ),
+        ("nothing", sso(), &own, Some(NO_BUTTON), Some(NO_BUTTON)),
+        (
+            "a badge",
+            sso().render_hook(
+                "auth.login.after",
+                HookItem::badge("Example").href("/auth/example/redirect"),
+            ),
+            &own,
+            Some(NO_BUTTON),
+            Some(NO_BUTTON),
+        ),
+        (
+            "a banner",
+            sso().render_hook("auth.login.after", HookItem::banner("Example")),
+            &own,
+            Some(NO_BUTTON),
+            Some(NO_BUTTON),
+        ),
+        (
+            "a text",
+            sso().render_hook("auth.login.after", HookItem::text("Example")),
+            &own,
+            Some(NO_BUTTON),
+            Some(NO_BUTTON),
+        ),
+        (
+            "a button elsewhere",
+            sso().render_hook("topbar.end", button()),
+            &own,
+            Some(NO_BUTTON),
+            Some(NO_BUTTON),
+        ),
+        (
+            "draws elsewhere",
+            Plugin::new(DRAWS_ELSEWHERE).no_password(),
+            &own,
+            Some(NO_BUTTON),
+            Some(NO_BUTTON),
+        ),
+        (
+            "the application's page",
+            sso().render_hook("auth.login.after", button()),
+            &app,
+            Some(NO_PAGES),
+            None,
+        ),
+        (
+            "no sign-in",
+            sso().render_hook("auth.login.after", button()),
+            &none,
+            Some(NO_PAGES),
+            None,
+        ),
+    ] {
+        // The buttons of the panel and of another plugin are there in every case, and never count.
+        let other = Plugin::new(
+            r#"{"id":"other","name":"Other","version":"1","protocol":1,"languages":["rust"]}"#,
+        )
+        .render_hook("auth.login.after", button());
+        let panel = auth(Panel::new("Test", "/admin", |_| true))
+            .render_hook("auth.login.after", button())
+            .plugin(other)
+            .plugin(plugin.clone());
+        assert_eq!(panel.check().err().as_deref(), want, "{name}: Panel::check");
+        assert_eq!(
+            plugin.check().err().as_deref(),
+            alone,
+            "{name}: Plugin::check"
+        );
+    }
 }

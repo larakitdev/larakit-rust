@@ -6,7 +6,7 @@ use laravel::routing::Router;
 use serde::Deserialize;
 
 use crate::dashboard::Widget;
-use crate::hooks::HookItem;
+use crate::hooks::{HookItem, LOGIN_HOOKS};
 use crate::page::Page;
 use crate::resource::Screen;
 use crate::theme::Tokens;
@@ -29,6 +29,7 @@ pub struct Plugin {
     pub(crate) widgets: Vec<Widget>,
     pub(crate) pages: Vec<Page>,
     pub(crate) hooks: BTreeMap<&'static str, Vec<HookItem>>,
+    pub(crate) no_password: bool,
     presets: BTreeMap<&'static str, Preset>,
     pub(crate) routes: Option<Routes>,
     pub(crate) boot: Option<Boot>,
@@ -105,6 +106,7 @@ impl Plugin {
             widgets: Vec::new(),
             pages: Vec::new(),
             hooks: BTreeMap::new(),
+            no_password: false,
             presets: BTreeMap::new(),
             routes: None,
             boot: None,
@@ -134,6 +136,16 @@ impl Plugin {
         self
     }
 
+    /// Turns passwords off for the panel: its sign-in page keeps its message and render hooks but has no form, and no
+    /// endpoint of the panel signs anyone in with a password or changes one's own. The plugin must sign people in
+    /// another way, with a [`HookItem::button`] at `auth.login.before` or `auth.login.after`, or a component at one of
+    /// them, and the panel must have [`auth`](crate::auth()). Call it only when the application asked for it with an
+    /// option of the plugin.
+    pub fn no_password(mut self) -> Self {
+        self.no_password = true;
+        self
+    }
+
     /// Adds a look. The panel uses it as `id/name`.
     pub fn preset(mut self, name: &'static str, preset: Preset) -> Self {
         self.presets.insert(name, preset);
@@ -156,7 +168,11 @@ impl Plugin {
     /// Checks the plugin in a panel of its own, with every look it brings. Call it in a test.
     pub fn check(&self) -> Result<(), String> {
         let id = self.manifest()?.id;
-        let panel = || crate::Panel::new("Check", "/admin", |_| false).plugin(self.clone());
+        let panel = || {
+            let mut panel = crate::Panel::new("Check", "/admin", |_| false).plugin(self.clone());
+            panel.plugin_alone = true;
+            panel
+        };
         panel().check()?;
         for name in self.presets.keys() {
             let theme = crate::Theme {
@@ -166,6 +182,17 @@ impl Plugin {
             panel().theme(theme).check()?;
         }
         Ok(())
+    }
+
+    /// Whether the plugin itself draws a way to sign in around the sign-in form: a button, or a component of its ui.
+    fn fills_login_hook(&self, manifest: &Manifest) -> bool {
+        LOGIN_HOOKS.iter().any(|hook| {
+            manifest.hooks.iter().any(|drawn| drawn == hook)
+                || self
+                    .hooks
+                    .get(hook)
+                    .is_some_and(|items| items.iter().any(HookItem::is_button))
+        })
     }
 
     pub(crate) fn manifest(&self) -> Result<Manifest, String> {
@@ -259,6 +286,9 @@ impl Plugin {
                     "the page {name} has widgets, a form or a component, which are for a page of the panel; the plugin's ui draws it"
                 ));
             }
+        }
+        if self.no_password && !self.fills_login_hook(&m) {
+            return fail("it turns passwords off, so it needs a button of its own at auth.login.before or auth.login.after, or one of them in the hooks of larakit.json".into());
         }
         for name in self.presets.keys() {
             if !segment(name) {

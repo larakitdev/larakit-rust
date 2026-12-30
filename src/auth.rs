@@ -896,11 +896,19 @@ impl AuthPages {
         )
     }
 
-    pub(crate) async fn profile(&self, request: Request) -> laravel::Result<Value> {
+    pub(crate) async fn profile(
+        &self,
+        request: Request,
+        passwords_off: bool,
+    ) -> laravel::Result<Value> {
         let Some(user) = self.users.current(request).await? else {
             return Err(laravel::abort(401));
         };
-        Ok(json!({ "name": text(&user, &self.name), "email": text(&user, &self.email) }))
+        let mut out = json!({ "name": text(&user, &self.name), "email": text(&user, &self.email) });
+        if passwords_off {
+            out["passwords"] = json!(false);
+        }
+        Ok(out)
     }
 
     pub(crate) async fn save_profile(&self, request: Request) -> laravel::Result<Value> {

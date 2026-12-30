@@ -12,8 +12,9 @@ use larakit::{HookItem, Panel, Plugin};
 use laravel::auth::Auth;
 use laravel::axum::extract::FromRequestParts;
 use laravel::hash::Password;
-use laravel::http::{IntoResponse, Redirect, Request, Response};
+use laravel::http::{IntoResponse, Method, Redirect, Request, Response};
 use laravel::inertia::{self, RootPage};
+use laravel::routing::Router;
 use laravel::testing::prelude::*;
 use laravel::view::Html;
 use serde_json::{Value, json};
@@ -117,6 +118,10 @@ fn hooks_app() -> Application {
     sign_in_app("hooks")
 }
 
+fn nopassword_app() -> Application {
+    sign_in_app("nopassword")
+}
+
 /// A test app of conformance/signin.json.
 fn sign_in_app(name: &str) -> Application {
     let panel = members_panel();
@@ -124,16 +129,22 @@ fn sign_in_app(name: &str) -> Application {
         "pages" => panel.auth(larakit::auth::<Member>()),
         "app" => panel.auth(larakit::app_auth("/login").logout("/logout")),
         "none" => panel,
-        "hooks" => panel
-            .auth(larakit::auth::<Member>())
-            .icon("example", "M4 4h16v16H4z")
-            .render_hook("auth.login.before", HookItem::text("Staff only"))
-            .plugin(sso::sso("example"))
-            .plugin(Plugin::new(
-                r#"{"id":"badge","name":"Badge","version":"2.0.0","protocol":1,"languages":["go","rust"],"ui":"ui","hooks":["auth.login.after","topbar.end"]}"#,
-            )),
+        "hooks" => with_hooks(panel, sso::sso("example")),
+        "nopassword" => with_hooks(panel, sso::sso("example").no_password()),
         other => panic!("signin.json names the app {other:?}"),
     })
+}
+
+/// The panel with its own sign-in page, and items around the form from itself, `sso` and another plugin.
+fn with_hooks(panel: Panel, sso: Plugin) -> Panel {
+    panel
+        .auth(larakit::auth::<Member>())
+        .icon("example", "M4 4h16v16H4z")
+        .render_hook("auth.login.before", HookItem::text("Staff only"))
+        .plugin(sso)
+        .plugin(Plugin::new(
+            r#"{"id":"badge","name":"Badge","version":"2.0.0","protocol":1,"languages":["go","rust"],"ui":"ui","hooks":["auth.login.after","topbar.end"]}"#,
+        ))
 }
 
 /// The test panel, for everyone signed in but Bob.
@@ -154,14 +165,20 @@ fn members_panel() -> Panel {
 
 /// An application with the panel, members, and routes of its own to sign in and out.
 fn app_with(panel: Panel) -> Application {
+    app_with_routes(panel, |_| {})
+}
+
+/// The same, with more routes of the application.
+fn app_with_routes(panel: Panel, more: impl Fn(&mut Router) + 'static) -> Application {
     app::configure_with(panel)
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.append(inertia::middleware(Pages));
             });
         })
-        .with_routing(|routing, _| {
-            routing.web(|route| {
+        .with_routing(move |routing, _| {
+            routing.web(move |route| {
+                more(route);
                 route.get("/login", |_: Request| async {
                     "The application's sign-in page"
                 });
@@ -332,6 +349,109 @@ async fn no_sign_in(app: Application) {
 #[laravel::test(app = hooks_app)]
 async fn render_hooks_around_the_sign_in_form(app: Application) {
     run(&app, "hooks").await;
+}
+
+#[laravel::test(app = nopassword_app)]
+async fn a_plugin_turns_passwords_off(app: Application) {
+    run(&app, "nopassword").await;
+}
+
+/// The panel's endpoints that take a password or send a link to change one.
+const PASSWORD_ENDPOINTS: [&str; 4] = [
+    "/admin/api/auth/login",
+    "/admin/api/auth/forgot",
+    "/admin/api/auth/reset",
+    "/admin/api/profile/password",
+];
+
+const EVERY_METHOD: [Method; 7] = [
+    Method::GET,
+    Method::HEAD,
+    Method::POST,
+    Method::PUT,
+    Method::PATCH,
+    Method::DELETE,
+    Method::OPTIONS,
+];
+
+/// With passwords off, a guest finds none of the endpoints that take a password, whatever the method, and a right
+/// password makes no session.
+#[laravel::test(app = nopassword_app)]
+async fn without_passwords_a_guest_finds_no_password_endpoint(app: Application) {
+    seed_members().await;
+    let body = json!({ "email": "ada@example.com", "password": "password", "current_password": "password" });
+    for path in PASSWORD_ENDPOINTS {
+        for method in EVERY_METHOD {
+            let answer = app.request(method.clone(), path).json(body.clone()).await;
+            assert_eq!(answer.status().as_u16(), 404, "{method} {path}");
+        }
+    }
+    let tried = app.post("/admin/api/auth/login").json(body.clone()).await;
+    tried.assert_status(404);
+    app.get("/admin/api/panel")
+        .with_cookies_from(&tried)
+        .await
+        .assert_status(401);
+    // The cookies do carry a session: the application's own sign-in makes one that the panel takes.
+    let signed = app.post("/login").json(body).await;
+    app.get("/admin/api/panel")
+        .with_cookies_from(&signed)
+        .await
+        .assert_status(200);
+}
+
+#[laravel::test(app = nopassword_app)]
+async fn without_passwords_someone_signed_in_finds_no_password_endpoint(app: Application) {
+    seed_members().await;
+    let body = json!({ "email": "ada@example.com", "password": "password", "current_password": "password" });
+    let signed = app.post("/login").json(body.clone()).await;
+    app.get("/admin/api/panel")
+        .with_cookies_from(&signed)
+        .await
+        .assert_status(200);
+    for path in PASSWORD_ENDPOINTS {
+        for method in EVERY_METHOD {
+            let answer = app
+                .request(method.clone(), path)
+                .with_cookies_from(&signed)
+                .json(body.clone())
+                .await;
+            assert_eq!(answer.status().as_u16(), 404, "{method} {path}");
+        }
+    }
+}
+
+fn own_reset_pages_app() -> Application {
+    let panel = members_panel()
+        .auth(larakit::auth::<Member>().no_password_reset())
+        .plugin(sso::sso("").no_password());
+    app_with_routes(panel, |route| {
+        for path in ["/admin/forgot-password", "/admin/reset-password/{token}"] {
+            route.get(path, |_: Request| async { "The application's own page" });
+        }
+    })
+}
+
+/// With `no_password_reset` the addresses of the forgotten password pages are the application's, also with passwords
+/// off.
+#[laravel::test(app = own_reset_pages_app)]
+async fn no_password_leaves_the_application_its_own_reset_pages(app: Application) {
+    seed_members().await;
+    for path in ["/admin/forgot-password", "/admin/reset-password/abc"] {
+        let page = app.get(path).await;
+        page.assert_status(200);
+        assert_eq!(page.text(), "The application's own page", "{path}");
+    }
+    for path in [
+        "/admin/api/auth/login",
+        "/admin/api/auth/forgot",
+        "/admin/api/auth/reset",
+    ] {
+        app.post(path)
+            .json(json!({ "email": "ada@example.com", "password": "password" }))
+            .await
+            .assert_status(404);
+    }
 }
 
 fn icons_app() -> Application {

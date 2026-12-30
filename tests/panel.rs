@@ -2,6 +2,8 @@
 mod app;
 #[path = "support/schema.rs"]
 mod schema;
+#[path = "support/sso.rs"]
+mod sso;
 
 use larakit::{
     Panel, Point, Series, Stat, Theme, Widget, bar_chart, bar_series, column_chart, dates,
@@ -3696,7 +3698,18 @@ laravel::db::migrations!(fn member_migrations = "tests/auth_migrations");
 
 /// The test panel with its own sign-in page, for members.
 fn signing_in(pages: larakit::AuthPages) -> Application {
-    app::configure_with(app::panel_of(|r| larakit::user_id(r).is_some(), false).auth(pages))
+    members_app(members_panel().auth(pages))
+        .refresh_database()
+        .create()
+}
+
+fn members_panel() -> Panel {
+    app::panel_of(|r| larakit::user_id(r).is_some(), false)
+}
+
+/// An application with the panel and a table of members.
+fn members_app(panel: Panel) -> laravel::foundation::ApplicationBuilder {
+    app::configure_with(panel)
         .with_middleware(|middleware, _| with_inertia(middleware))
         .with_migrations(member_migrations())
         .with_auth(|auth, _| {
@@ -3704,8 +3717,6 @@ fn signing_in(pages: larakit::AuthPages) -> Application {
         })
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", database())
-        .refresh_database()
-        .create()
 }
 
 fn with_auth() -> Application {
@@ -4229,6 +4240,94 @@ async fn doctor_finds_passwords_that_are_not_hashed(app: Application) {
         .await
         .assert_error_output_missing(WARNING)
         .assert_error_output_contains("2 people can sign in at /admin/login.");
+}
+
+/// In production, a panel whose queue has no table and whose mailer only logs, which matters only to password reset
+/// emails. `refresh_database` runs only in `testing`, so the database is always one in memory, migrated by hand.
+fn doctor_without_reset_mail(sso: larakit::Plugin) -> Application {
+    let panel = members_panel()
+        .auth(larakit::auth::<members::Member>())
+        .plugin(sso);
+    members_app(panel)
+        .with_env("DATABASE_URL", "sqlite::memory:")
+        .with_env("APP_ENV", "production")
+        .with_env("APP_DEBUG", "false")
+        .with_config(|config, _| {
+            let mut queue = laravel::config::queue::DatabaseQueue::new();
+            queue.table = "no_jobs".into();
+            config.queue.default = "database".into();
+            config.queue.connections.insert(
+                "database".into(),
+                laravel::config::queue::ConnectionConfig::Database(queue),
+            );
+            config.mail.default = "log".into();
+        })
+        .create()
+}
+
+/// What `larakit:doctor` says of passwords, with one password of two not hashed.
+const PASSWORD_WARNINGS: [&str; 3] = [
+    "password isn't hashed",
+    "The table no_jobs is missing",
+    "MAIL_MAILER is log in production",
+];
+
+async fn doctor_with_an_unhashed_password(
+    app: &Application,
+) -> laravel::testing::TestCommandResult {
+    app.command("migrate --force").await.assert_successful();
+    seed_members().await;
+    laravel::db::table("members")
+        .filter(laravel::db::col("email").eq("ada@example.com"))
+        .update(laravel::db::Values::new().set("password", "password"))
+        .await
+        .unwrap();
+    app.command("larakit:doctor").await
+}
+
+fn doctor_passwords_on() -> Application {
+    doctor_without_reset_mail(sso::sso(""))
+}
+
+fn doctor_passwords_off() -> Application {
+    doctor_without_reset_mail(sso::sso("").no_password())
+}
+
+#[laravel::test(app = doctor_passwords_on)]
+async fn doctor_with_passwords_on(app: Application) {
+    let said = doctor_with_an_unhashed_password(&app).await;
+    for warning in PASSWORD_WARNINGS {
+        said.assert_error_output_contains(warning);
+    }
+    said.assert_error_output_contains("1 person can sign in at /admin/login.");
+}
+
+/// With passwords off, nobody's password matters and no reset email is sent, so the doctor says nothing of them.
+#[laravel::test(app = doctor_passwords_off)]
+async fn doctor_with_passwords_off(app: Application) {
+    let said = doctor_with_an_unhashed_password(&app).await;
+    for warning in PASSWORD_WARNINGS {
+        said.assert_error_output_missing(warning);
+    }
+    said.assert_error_output_missing("can sign in at")
+        .assert_error_output_contains(
+            "Passwords are off: a plugin signs people in at /admin/login. The users' table has 2 people.",
+        );
+    // The table says who has an account, not who can sign in, so an empty one is no reason to add someone.
+    for (email, left) in [
+        ("bob@example.com", "1 person"),
+        ("ada@example.com", "0 people"),
+    ] {
+        laravel::db::table("members")
+            .filter(laravel::db::col("email").eq(email))
+            .delete()
+            .await
+            .unwrap();
+        app.command("larakit:doctor")
+            .await
+            .assert_error_output_missing("Nobody can sign in yet")
+            .assert_error_output_contains(&format!("The users' table has {left}."));
+    }
 }
 
 #[laravel::test(app = create)]
