@@ -4,6 +4,7 @@ mod ask;
 mod auth;
 mod bar;
 mod choice;
+mod chosen;
 mod column;
 mod commands;
 mod custom;

@@ -562,12 +562,19 @@ impl<M: Model> Resource<M> {
             starts,
             all,
         )?;
+        let mut own: Vec<String> = fields.iter().map(|f| f.key.to_owned()).collect();
+        let choosers = self.choosers();
         if let Some(attach) = request
             .extension::<crate::relation_manager::AttachParent>()
             .cloned()
         {
-            (attach.0)(&mut request);
+            own.extend(crate::chosen::attach(&mut request, choosers, &*attach.0));
         }
+        crate::chosen::Known {
+            own,
+            now: Default::default(),
+        }
+        .put(&mut request);
         let sent = self.sent_roles(&request)?;
         let (request, visitor) = twice(request);
         let make = create(request).await?;
@@ -623,12 +630,19 @@ impl<M: Model> Resource<M> {
         let keys = fields.iter().map(|f| f.key).collect();
         let all = self.fields.iter().map(|f| f.key).collect();
         guard(&mut request, keys, before.clone(), all)?;
+        let mut own: Vec<String> = fields.iter().map(|f| f.key.to_owned()).collect();
+        let choosers = self.choosers();
         if let Some(attach) = request
             .extension::<crate::relation_manager::AttachParent>()
             .cloned()
         {
-            (attach.0)(&mut request);
+            own.extend(crate::chosen::attach(&mut request, choosers, &*attach.0));
         }
+        crate::chosen::Known {
+            own,
+            now: crate::chosen::now(&self.fields, &m),
+        }
+        .put(&mut request);
         let sent = self.sent_roles(&request)?;
         // The rules are asked again inside the lock, with a copy, as the update takes the request.
         let (request, visitor) = twice(request);

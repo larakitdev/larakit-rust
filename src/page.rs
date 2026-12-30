@@ -201,6 +201,11 @@ impl Page {
         SF: Future<Output = laravel::Result<String>> + Send + 'static,
     {
         let save = Arc::new(save);
+        let load: Load = Arc::new(move |request: &Request| {
+            let values = load(request);
+            Box::pin(async move { Ok(serde_json::to_value(values.await?)?) })
+        });
+        let again = load.clone();
         let items: Vec<Item<()>> = items.into_iter().map(Into::into).collect();
         let mut fields = Vec::new();
         let places = form::layout(items, &mut fields);
@@ -211,16 +216,18 @@ impl Page {
             places: Arc::new(places),
             columns: 1,
             input: crate::input::of::<In>(),
-            load: Arc::new(move |request: &Request| {
-                let values = load(request);
-                Box::pin(async move { Ok(serde_json::to_value(values.await?)?) })
-            }),
+            load,
             save: Arc::new(move |mut request: Request| {
-                let (save, named) = (save.clone(), named.clone());
+                let (save, named, load) = (save.clone(), named.clone(), again.clone());
                 clean_rich_input(&mut request, &rich);
                 Box::pin(async move {
                     let (request, copy) = crate::permission::twice(request);
-                    let input = crate::labels::validated::<In>(&request, &named).await?;
+                    let input = crate::labels::validated_with::<In>(
+                        &request,
+                        &named,
+                        Some(async { load(&copy).await }),
+                    )
+                    .await?;
                     save(&copy, input).await
                 })
             }),
@@ -288,8 +295,13 @@ impl Page {
             }
         }
         let mut request = request;
-        let keys = closed.iter().map(|f| f.key).collect();
+        let keys: Vec<_> = closed.iter().map(|f| f.key).collect();
         let all = form.fields.iter().map(|f| f.key).collect();
+        crate::chosen::Known {
+            own: keys.iter().map(|key| (*key).to_owned()).collect(),
+            ..Default::default()
+        }
+        .put(&mut request);
         form::guard(&mut request, keys, kept, all)?;
         let message = (form.save)(request).await?;
         Ok(json!({ "message": message }))

@@ -1,38 +1,67 @@
 //! Labels in place of paths in the errors of fields inside a list.
 
+use std::future::Future;
 use std::sync::Arc;
 
 use laravel::http::Request;
 use laravel::validation::{InvalidInput, ValidatesRequest, ValidationError};
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
+use crate::choice::Choosing;
 use crate::resource::Field;
 use crate::words::Words;
 
 /// The labels of a form's fields, with those of a repeater's subfields under it.
 #[derive(Default)]
-pub(crate) struct Labels(Vec<Label>);
+pub(crate) struct Labels(pub(crate) Vec<Label>);
 
-struct Label {
-    key: &'static str,
+pub(crate) struct Label {
+    pub(crate) key: &'static str,
     text: &'static str,
     /// The text was made from the key, so the visitor's language may have its own.
     made: bool,
-    inner: Labels,
+    pub(crate) inner: Labels,
+    /// The choices that the field's values must be among.
+    pub(crate) choices: Option<Choosing>,
 }
 
 /// Validates a form's input. An error of a field inside a list names it by its label, in the
-/// visitor's language.
+/// visitor's language, and a value that is not among the choices of its field is refused.
 pub(crate) async fn validated<In>(request: &Request, labels: &Labels) -> laravel::Result<In>
 where
     In: DeserializeOwned + ValidatesRequest + Send + 'static,
 {
+    validated_with(request, labels, None::<std::future::Ready<_>>).await
+}
+
+/// As [`validated`], for a page's form, where `load` gives the values that the page has. It is
+/// awaited only when they are needed.
+pub(crate) async fn validated_with<In>(
+    request: &Request,
+    labels: &Labels,
+    load: Option<impl Future<Output = laravel::Result<Value>> + Send>,
+) -> laravel::Result<In>
+where
+    In: DeserializeOwned + ValidatesRequest + Send + 'static,
+{
     let words = crate::words::of(request);
-    let input = request
-        .validate::<In>()
-        .await
-        .map_err(|e| label_nested(e, labels, &words))?;
-    Ok(input)
+    let (input, invalid) = match request.validate::<In>().await {
+        Ok(input) => (Some(input), None),
+        Err(e) => match label_nested(e, labels, &words) {
+            ValidationError::Invalid(invalid) => (None, Some(invalid)),
+            failed => return Err(failed.into()),
+        },
+    };
+    let wrong = crate::chosen::wrong(request, labels, load).await?;
+    match (
+        input,
+        crate::chosen::beside(invalid, wrong, &words.say("server.notOption", &[])),
+    ) {
+        (Some(input), None) => Ok(input),
+        (_, Some(error)) => Err(error.into()),
+        (None, None) => unreachable!("input that is not valid has errors"),
+    }
 }
 
 /// The labels of `fields`, for [`validated`].
@@ -49,6 +78,7 @@ fn tree<M>(fields: &[Field<M>]) -> Labels {
                 text: f.label,
                 made: f.made,
                 inner: f.repeater.as_ref().map(|r| tree(r)).unwrap_or_default(),
+                choices: crate::chosen::choices(f),
             })
             .collect(),
     )

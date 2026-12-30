@@ -295,6 +295,274 @@ async fn taken_conformance(app: Application) {
     run_cases(&app, "../protocol/conformance/taken.json").await;
 }
 
+/// Has rules for the title and the note only, so nothing but the choices can refuse the rest.
+#[laravel::input]
+#[validate(anyone)]
+struct PickInput {
+    #[validate(required)]
+    title: String,
+    #[validate(one_of(["a"]))]
+    note: Option<String>,
+    status: Option<String>,
+    visibility: Option<String>,
+    layout: Option<String>,
+    category: Option<String>,
+    priority: Option<i64>,
+    tags: Option<Vec<String>>,
+    user_id: Option<i64>,
+    topics: Option<Vec<i64>>,
+    credits: Option<Vec<Value>>,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct OptionInput {
+    name: String,
+    #[allow(dead_code)]
+    kind: Option<String>,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct MoodInput {
+    mood: String,
+    #[allow(dead_code)]
+    rows: Option<Vec<Value>>,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct ThemeInput {
+    theme: String,
+}
+
+/// How often the row's author was asked for, by the tests that count it.
+static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A screen of posts with every kind of field that has choices.
+fn picks() -> larakit::Resource<app::Post> {
+    use app::{Post, Topic, User};
+    use larakit::action::Action;
+    use larakit::{
+        CheckboxList, Choice, EDIT, Radio, Repeater, Select, SelectFrom, SelectMany, SelectSearch,
+        TextColumn, TextInput, ToggleButtons,
+    };
+    use laravel::db::Json;
+    use laravel::model::{create, update};
+    let options =
+        |values: &[&str]| -> Vec<Choice> { values.iter().map(|v| Choice::new(*v, *v)).collect() };
+    larakit::Resource::new("picks", "Picks", || Post::query().with(Post::topics))
+        .columns([TextColumn::make(Post::title)])
+        .form(
+            [
+                TextInput::make(Post::title),
+                Select::make(Post::note).choices(options(&["a", "b"])),
+                Select::make(Post::status).choices([
+                    Choice::new("draft", "Draft"),
+                    Choice::new("published", "Published"),
+                    Choice::new("archived", "Archived").disabled(),
+                ]),
+                Radio::make(Post::visibility)
+                    .choices(options(&["everyone", "members"]))
+                    .disabled_on(EDIT),
+                ToggleButtons::make(Post::layout).choices(options(&["narrow", "wide"])),
+                Select::make(Post::category)
+                    .choices(options(&["guide"]))
+                    .any_value(),
+                Select::make(Post::priority)
+                    .choices([Choice::new(9_007_199_254_740_992_i64, "Large")]),
+                CheckboxList::computed("tags", |p: &Post| p.tags.as_ref().map(|t| t.0.clone()))
+                    .choices(options(&["go", "rust"])),
+                SelectFrom::make(
+                    Post::user_id,
+                    || User::query().filter(User::id.le(2)),
+                    User::name,
+                ),
+                SelectMany::computed(
+                    "topics",
+                    || Topic::query().filter(Topic::id.ne(3)),
+                    Topic::name,
+                    |p: &Post| p.topics.iter().map(|t| t.id).collect(),
+                )
+                .creating(
+                    [
+                        TextInput::keyed("name"),
+                        Select::keyed("kind").choices(options(&["big", "small"])),
+                    ],
+                    |input: OptionInput| async move {
+                        let topic = create!(Topic { name: input.name }).await?;
+                        Ok(Choice::new(topic.id, topic.name))
+                    },
+                ),
+                Repeater::make(
+                    Post::credits,
+                    [
+                        SelectSearch::keyed(
+                            "user_id",
+                            |_| async { Ok(Vec::new()) },
+                            |values: Vec<String>| async move {
+                                ASKED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                                let known = |v: &String| ["1", "2"].contains(&v.as_str());
+                                Ok(values
+                                    .into_iter()
+                                    .filter(known)
+                                    .map(|v| Choice::new(v.clone(), v))
+                                    .collect())
+                            },
+                        ),
+                        Select::keyed("role").choices(options(&["writer", "editor"])),
+                    ],
+                ),
+            ],
+            |input: PickInput| async move {
+                let post = create!(Post {
+                    user_id: input.user_id.unwrap_or(1),
+                    title: input.title,
+                    status: input.status.unwrap_or_default(),
+                    note: input.note.unwrap_or_default(),
+                    group: "news".to_string(),
+                    rating: "0".to_string(),
+                    category: input.category.unwrap_or_default(),
+                    tags: Some(Json(input.tags.unwrap_or_default())),
+                    credits: Json(input.credits.unwrap_or_default()),
+                    featured: false,
+                    priority: input.priority.unwrap_or(0),
+                    visibility: input.visibility.unwrap_or_default(),
+                    layout: input.layout.unwrap_or_default(),
+                    publish_on: None,
+                    remind_at: None,
+                    code: String::new(),
+                    internal: String::new(),
+                    cover: String::new(),
+                })
+                .await?;
+                post.topics().sync(input.topics.unwrap_or_default()).await?;
+                Ok(post)
+            },
+            |mut post: Post, input: PickInput| async move {
+                let user_id = input.user_id.unwrap_or(post.user_id);
+                update!(post {
+                    title: input.title,
+                    status: input.status.unwrap_or_default(),
+                    visibility: input.visibility.unwrap_or_default(),
+                    user_id: user_id,
+                    tags: Some(Json(input.tags.unwrap_or_default())),
+                    credits: Json(input.credits.unwrap_or_default()),
+                })
+                .await?;
+                post.topics().sync(input.topics.unwrap_or_default()).await?;
+                Ok(post)
+            },
+        )
+        .header_actions([Action::ask(
+            "mark",
+            "Mark",
+            [
+                Select::keyed("mood").choices(options(&["good", "bad"])),
+                Repeater::keyed(
+                    "rows",
+                    [Select::keyed("mood").choices(options(&["good", "bad"]))],
+                ),
+            ],
+            |_: (), input: MoodInput| async move { Ok(format!("Marked {}", input.mood)) },
+        )])
+}
+
+/// The screen, the same as a relation manager of the users, and a page.
+fn with_picks() -> Application {
+    use larakit::{Choice, Page, Select};
+    let related = larakit::has_many::<app::User, app::Post, _>(
+        "picks",
+        "Picks",
+        "user_id",
+        picks(),
+        |request, user| {
+            let id = user.id;
+            request.transform_input(move |input| {
+                input.insert("user_id".into(), id.into());
+            });
+        },
+    );
+    let users = larakit::Resource::new("users", "Users", app::User::query)
+        .columns([text("name", "Name", |u: &app::User| u.name.clone())])
+        .relations([related]);
+    let look = Page::new("look", "Look").form(
+        [Select::keyed("theme")
+            .choices([Choice::new("light", "Light"), Choice::new("dark", "Dark")])],
+        || async { Ok(serde_json::json!({ "theme": "old" })) },
+        |input: ThemeInput| async move { Ok(format!("Saved {}", input.theme)) },
+    );
+    app::configure_with(
+        app::panel(|_| true)
+            .screen(picks())
+            .screen(users)
+            .page(look),
+    )
+    .with_middleware(|middleware, _| with_inertia(middleware))
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_env("DATABASE_URL", database())
+    .refresh_database()
+    .create()
+}
+
+/// A value that is not among the choices of its field is refused, in every form. Post 2 holds values that are no
+/// longer among the choices.
+#[laravel::test(app = with_picks)]
+async fn choices_conformance(app: Application) {
+    use laravel::db::Json;
+    let mut post = app::Post::query().find(2).await.unwrap().unwrap();
+    let credits = vec![serde_json::json!({ "user_id": 3, "topic_id": null, "role": "gone" })];
+    laravel::model::update!(post {
+        status: "legacy".to_string(),
+        visibility: "secret".to_string(),
+        user_id: 3,
+        tags: Some(Json(vec!["old".to_string(), "go".to_string()])),
+        credits: Json(credits),
+    })
+    .await
+    .unwrap();
+    post.topics().sync([3]).await.unwrap();
+    run_cases(&app, "../protocol/conformance/choices.json").await;
+}
+
+/// The records of a field are asked for once, however many rows and values there are, and not at all when nothing is
+/// chosen. A form that is not JSON can't go around the check, and a number is compared exactly as it was sent.
+#[laravel::test(app = with_picks)]
+async fn choices_ask_once_and_read_every_body(app: Application) {
+    use std::sync::atomic::Ordering::SeqCst;
+    let row = |id: i64| serde_json::json!({ "user_id": id, "role": "writer" });
+    for (want, rows) in [(1, vec![row(1), row(2), row(1), row(2)]), (0, vec![])] {
+        ASKED.store(0, SeqCst);
+        app.post("/admin/api/picks")
+            .json(serde_json::json!({ "title": "x", "status": "draft", "credits": rows }))
+            .await
+            .assert_created();
+        assert_eq!(ASKED.load(SeqCst), want);
+    }
+    for (mood, status) in [("nope", 422), ("bad", 200)] {
+        let answer = app
+            .post("/admin/api/picks/actions/mark")
+            .header("accept", "application/json")
+            .form([("mood", "good"), ("rows[0][mood]", mood)])
+            .await;
+        assert_eq!(answer.status().as_u16(), status);
+        if status == 422 {
+            let body: Value = answer.json();
+            assert!(body["errors"]["rows.0.mood"].is_array(), "{body}");
+        }
+    }
+    for (key, status) in [
+        (9_007_199_254_740_992_i64, 201),
+        (9_007_199_254_740_993, 422),
+    ] {
+        let answer = app
+            .post("/admin/api/picks")
+            .json(serde_json::json!({ "title": "x", "status": "draft", "priority": key }))
+            .await;
+        assert_eq!(answer.status().as_u16(), status);
+    }
+}
+
 /// What the action forms of conformance/action-uploads.json ask for.
 #[laravel::input]
 #[validate(anyone)]

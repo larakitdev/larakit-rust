@@ -18,12 +18,12 @@ pub(crate) const ASKED: usize = 200;
 /// One option of a select.
 #[derive(Clone)]
 pub struct Choice {
-    value: Value,
+    pub(crate) value: Value,
     label: String,
     group: String,
     description: String,
     pub icon: &'static str,
-    disabled: bool,
+    pub(crate) disabled: bool,
 }
 
 impl Choice {
@@ -158,6 +158,8 @@ pub(crate) struct Choosing {
     clearable: bool,
     pub max_items: usize,
     pub placeholder: &'static str,
+    /// Takes values that are not among the choices.
+    pub any_value: bool,
 }
 
 impl Choosing {
@@ -204,7 +206,11 @@ impl Choosing {
             return Ok(());
         }
         if !["select", "radio", "checkboxes", "buttons"].contains(&kind) {
-            if self.define(None).is_some() || self.creating.is_some() || !self.options.is_empty() {
+            if self.any_value
+                || self.define(None).is_some()
+                || self.creating.is_some()
+                || !self.options.is_empty()
+            {
                 return fail("it is not a select, so it has no choices".into());
             }
             return Ok(());
@@ -294,7 +300,7 @@ where
 
 /// Chooses a record of another model, such as the author of a post, and searches its column as
 /// the user types: `SelectFrom::make(Post::user_id, User::query, User::name)`.
-/// `query` limits the records. The form's input must still check the value.
+/// `query` limits the records: the server accepts only one of them, or the one that is saved already.
 ///
 /// Deprecated from 0.6.0 and gone in 0.7.0: use [`SelectFrom`](crate::SelectFrom).
 pub fn select_from<M, R: Model, V: Into<Value>>(
@@ -349,7 +355,7 @@ pub fn select_from<M, R: Model, V: Into<Value>>(
 /// `SelectMany::computed("tags", Tag::query, Tag::name, |p: &Post| p.tags.iter().map(|t| t.id).collect())`.
 ///
 /// The form's `create` and `update` link the records, with `post.tags().sync(input.tags)`. Both run
-/// in a transaction. The form's input must still check the keys.
+/// in a transaction. The server accepts only records of `query`, and those that are linked already.
 ///
 /// Deprecated from 0.6.0 and gone in 0.7.0: use [`SelectMany`](crate::SelectMany).
 pub fn select_many<M, R: Model, K: Into<Value> + Ord>(
@@ -420,6 +426,14 @@ impl<M> Field<M> {
     /// Sets the options of a select, in order.
     pub fn choices(mut self, choices: impl IntoIterator<Item = Choice>) -> Self {
         self.choosing.options = choices.into_iter().collect();
+        self
+    }
+
+    /// Lets a select, radio, toggle buttons or checkbox list save a value that is not one of its
+    /// choices, which the server refuses otherwise. The form's input must then check the value,
+    /// since anyone can send any text.
+    pub fn any_value(mut self) -> Self {
+        self.choosing.any_value = true;
         self
     }
 

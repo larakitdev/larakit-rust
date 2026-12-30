@@ -357,6 +357,12 @@ impl<M: Model> Resource<M> {
         Value::Object(form)
     }
 
+    /// The fields with choices, and the repeaters, whose rows may have some.
+    pub(crate) fn choosers(&self) -> Vec<&'static str> {
+        let has = |f: &&Field<M>| crate::chosen::choices(f).is_some() || f.repeater.is_some();
+        self.fields.iter().filter(has).map(|f| f.key).collect()
+    }
+
     /// The fields that this visitor may not change in a form.
     pub(crate) fn guarded(&self, form: &str, request: &Request) -> Vec<&Field<M>> {
         self.fields
